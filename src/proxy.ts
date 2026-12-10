@@ -33,6 +33,12 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // /hook is a client site (HOOK Fish & Chips) with its own root layout
+  // in src/app/hook. It isn't localised, so it must not be rewritten to /en.
+  if (pathname === "/hook" || pathname.startsWith("/hook/")) {
+    return NextResponse.next();
+  }
+
   const isPrefixedNonDefaultLocale = locales.some(
     (locale) =>
       locale !== defaultLocale &&

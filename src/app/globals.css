@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* src/app/hook is a client site with its own stylesheet (hook/hook.css). */
+@source not "./hook";
 
 /* ============================================================
    MTC design system: "Keynote"
