@@ -1,13 +1,16 @@
-import { BURGER_SCALE, FOOTPRINT, HEIGHT, LAYER_BOX, pieceBox } from "../_components/art/food";
-import type { LayerKind, PieceKind, SauceId } from "../_data/menu";
+import { BURGER_SCALE, CROWN_TOP, FOOTPRINT, HEIGHT, LAYER_BOX, pieceBox } from "../_components/art/food";
+import { isTray, type LayerKind, type PieceKind, type SauceId, type TrayId } from "../_data/menu";
 import { BED, FLOOR, project, scaleAt } from "./box-geometry";
 
 /**
- * Where things go in the box. Every portion is put down at a spot on the
- * floor and stays there: a tap finds a free spot (fries to the back, the
- * burger in the middle, dips to the front), a drop puts it where it was let
- * go. Loose food may land on loose food (a lemon on the fries) and then
- * sits a little higher; nothing goes into a burger or a dip cup.
+ * Where things go in the box, the way HOOK packs it (their photos on Wolt):
+ * the fries are a bed in the middle, the fish lies on them lengthwise, the
+ * dip cup and the lemon wedge go in the far left corner, a burger or a
+ * fries tray stands at one end. A tap finds that spot (or the nearest free
+ * one), a drop puts it where it was let go. Loose food may land on loose
+ * food (a fillet on the fries) and then sits a little higher; nothing goes
+ * into a burger, a dip cup or a tray. A box holds one plate's worth, give or
+ * take: ROOM says how much of it each thing takes.
  */
 
 export type Layer = { uid: number; kind: LayerKind | "crown" | "sauce"; sauce?: SauceId };
@@ -28,7 +31,26 @@ export type Item = {
 };
 
 /** Burger footprint: the bun is round, drawn a little flatter than the floor. */
-const BURGER_FP = { rx: 98, rz: 72 };
+const BURGER_FP = { rx: 108, rz: 80 };
+
+/** How much of the box each thing takes, in quarters of a plate: a box holds CAPACITY. */
+const ROOM: Record<Exclude<ItemKind, TrayId>, number> & { tray: number } = {
+  fries: 4,
+  fillet: 4,
+  fingers: 4,
+  nuggets: 4,
+  crispy: 4,
+  grilled: 4,
+  rings: 3,
+  lemon: 1,
+  dip: 1,
+  burger: 6,
+  tray: 6,
+};
+export const CAPACITY = 16;
+
+export const roomOf = (kind: ItemKind) => (isTray(kind) ? ROOM.tray : ROOM[kind]);
+export const roomUsed = (items: Item[]) => items.reduce((s, it) => s + roomOf(it.kind), 0);
 
 export function stackHeight(layers: Layer[]) {
   return layers.reduce((s, l) => s + HEIGHT[l.kind], 0);
@@ -36,27 +58,31 @@ export function stackHeight(layers: Layer[]) {
 
 function footprint(it: Pick<Item, "kind" | "layers">) {
   if (it.kind === "burger") {
-    const top = it.layers?.some((l) => l.kind === "crown") ? 70 : 0;
+    const top = it.layers?.some((l) => l.kind === "crown") ? CROWN_TOP : 0;
     return { ...BURGER_FP, h: (stackHeight(it.layers ?? []) + top) * BURGER_SCALE };
   }
   return FOOTPRINT[it.kind];
 }
 
 /** Things nothing is put on or into. */
-const solid = (k: ItemKind) => k === "burger" || k === "dip";
+const solid = (k: ItemKind) => k === "burger" || k === "dip" || isTray(k);
 
-/** Where each kind likes to go when tapped in (world units). */
-const PREFER: Record<ItemKind, [number, number]> = {
-  fries: [-120, -60],
-  burger: [70, -50],
-  lemon: [-40, -90],
-  dip: [-40, 50],
-  fillet: [110, 40],
-  fingers: [110, 30],
-  nuggets: [120, 40],
-  crispy: [110, 40],
-  grilled: [110, 40],
-  rings: [-60, 30],
+/** Food lies on the fries without minding them, and sinks in a little. */
+const bed = (k: ItemKind) => k === "fries";
+
+/** Where each kind likes to go when tapped in (world units: x across, z from the back). */
+const PREFER: Record<Exclude<ItemKind, TrayId>, [number, number]> & { tray: [number, number] } = {
+  fries: [-30, -30],
+  burger: [140, -40],
+  tray: [-120, -20],
+  lemon: [-196, -40],
+  dip: [-226, -112],
+  fillet: [70, -14],
+  fingers: [80, -6],
+  nuggets: [80, -6],
+  crispy: [80, -6],
+  grilled: [80, -6],
+  rings: [-90, 34],
 };
 
 /** How far apart two things are, 1 when their footprints just touch. */
@@ -80,7 +106,7 @@ export function placeNew(items: Item[], kind: ItemKind, target?: { x: number; z:
   const z0 = FLOOR.z0 + fp.rz * 0.7,
     z1 = FLOOR.z1 - fp.rz * 0.85 - (kind === "burger" ? 0 : 16);
   const others = items.map((it) => ({ ...footprint(it), x: it.x, z: it.z, it }));
-  const [px, pz] = PREFER[kind];
+  const [px, pz] = isTray(kind) ? PREFER.tray : PREFER[kind];
   let best = { x: 0, z: 0, score: -Infinity };
   for (let x = x0; x <= x1 + 0.1; x += (x1 - x0) / 24) {
     for (let z = z0; z <= z1 + 0.1; z += (z1 - z0) / 14) {
@@ -89,12 +115,19 @@ export function placeNew(items: Item[], kind: ItemKind, target?: { x: number; z:
       let blocked = 0;
       for (const o of others) {
         const a = apart(me, o);
-        clear = Math.min(clear, a);
-        if ((solid(o.it.kind) || solid(kind)) && a < 0.82) blocked += 0.82 - a;
+        const loose = !solid(kind) && !solid(o.it.kind);
+        const onBed = bed(o.it.kind) || bed(kind);
+        // Food lies on the fries as it likes, and a little over other food: HOOK fills the box.
+        // A burger, cup or tray only needs to stand at the edge of the fries.
+        if (!(loose && bed(o.it.kind) && !bed(kind)))
+          clear = Math.min(clear, loose ? Math.min(a, 0.85) : onBed ? Math.min(a, 0.62) : a);
+        // A burger, a cup or a tray keeps clear of the rest; the low bed of fries may tuck under its edge.
+        const keep = onBed ? 0.55 : 0.82;
+        if ((solid(o.it.kind) || solid(kind)) && a < keep) blocked += keep - a;
       }
       let score = Math.min(clear, 1.15) * 10 - blocked * 40;
-      // Low food at the very front hides behind the wall.
-      if (kind !== "burger") score -= Math.max(0, z - 40) / 12;
+      // Things at the very front hide behind the wall (low food most).
+      score -= Math.max(0, z - 40) / (kind === "burger" ? 24 : 12);
       if (target) score -= Math.hypot(x - target.x, (z - target.z) * 1.3) / 9;
       else score -= (((x - px) / 260) ** 2 + ((z - pz) / 160) ** 2) * 2.5;
       if (score > best.score) best = { x, z, score };
@@ -103,9 +136,10 @@ export function placeNew(items: Item[], kind: ItemKind, target?: { x: number; z:
   // Sitting on loose food underneath?
   let lift = 0;
   for (const o of others) {
-    if (solid(o.it.kind)) continue;
+    if (solid(o.it.kind) || solid(kind)) continue;
     const a = apart({ x: best.x, z: best.z, rx: fp.rx, rz: fp.rz }, o);
-    if (a < 0.9) lift = Math.max(lift, (o.h * 0.75 + o.it.lift) * Math.sqrt(1 - a / 0.9));
+    const sink = bed(o.it.kind) ? 0.4 : 0.75;
+    if (a < 0.9) lift = Math.max(lift, (o.h * sink + o.it.lift) * Math.sqrt(1 - a / 0.9));
   }
   return { x: Math.round(best.x), z: Math.round(best.z), lift: Math.round(lift) };
 }
@@ -137,7 +171,8 @@ function layerRect(y: number, s: number): Rect {
 export function sprite(item: Item): Sprite {
   const [px, py] = project(item.x, BED + item.lift, item.z);
   const s = scaleAt(item.z, BED + item.lift);
-  const z = Math.round((item.z + item.lift * 0.8) * 10);
+  // The fries are the bed: what lies on them is drawn over them.
+  const z = Math.round((item.z + item.lift * 0.8 - (bed(item.kind) ? FOOTPRINT.fries.rz * 0.7 : 0)) * 10);
   if (item.kind !== "burger") {
     const b = pieceBox(item.kind);
     return { item, z, rect: { left: px + b.x * s, top: py + b.y * s, width: b.w * s, height: b.h * s } };

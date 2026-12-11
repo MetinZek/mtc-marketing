@@ -1,4 +1,4 @@
-import { deals, pickById, type PieceKind, type SauceId } from "../_data/menu";
+import { deals, pickById, TRAYS, type PieceKind, type SauceId } from "../_data/menu";
 import { euro } from "../_data/venue";
 import type { Item } from "./packing";
 
@@ -6,7 +6,7 @@ export type ReceiptLine = { key: string; label: string; detail?: string; qty: nu
 export type ReceiptGroup = { id: string; label: string; lines: ReceiptLine[] };
 
 const MAINS: PieceKind[] = ["fillet", "fingers", "nuggets", "crispy", "grilled"];
-const SIDES: PieceKind[] = ["fries", "rings", "lemon"];
+const SIDES: PieceKind[] = ["fries", ...TRAYS, "rings", "lemon"];
 const DIPS: SauceId[] = ["tartar", "spicy", "chilli", "ketchup", "mayo"];
 
 /** A burger's name, what's in it and its price. */

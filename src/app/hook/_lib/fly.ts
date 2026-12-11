@@ -1,8 +1,9 @@
 /**
  * The little flights: food and dip cups arcing from the counter into the
- * box, a cup tipping its sauce over the burger, food hopping back out. Flyers are copies drawn in a fixed layer above the page, so nothing
- * clips them on the way; when one lands, the real thing (already in place,
- * hidden) takes over.
+ * box (a portion of shrimp or rings piece by piece), a cup tipping its
+ * sauce over the burger, food hopping back out. Flyers are copies drawn in
+ * a fixed layer above the page, so nothing clips them on the way; when one
+ * lands, the real thing (already in place, hidden) takes over.
  */
 
 export function reducedMotion() {
@@ -82,13 +83,13 @@ export function land(el: Element, strength = 1) {
   );
 }
 
-/** The whole box gives a little jolt when something lands in it. */
-export function jolt(el: Element) {
+/** The whole box gives a little jolt when something lands in it (less for one piece of a portion). */
+export function jolt(el: Element, k = 1) {
   el.animate(
     [
       { transform: "translateY(0) rotate(0deg)" },
-      { transform: "translateY(3px) rotate(-0.6deg)", offset: 0.3 },
-      { transform: "translateY(-1px) rotate(0.35deg)", offset: 0.65 },
+      { transform: `translateY(${3 * k}px) rotate(${-0.6 * k}deg)`, offset: 0.3 },
+      { transform: `translateY(${-1 * k}px) rotate(${0.35 * k}deg)`, offset: 0.65 },
       { transform: "translateY(0) rotate(0deg)" },
     ],
     { duration: 380, easing: "ease-out" },

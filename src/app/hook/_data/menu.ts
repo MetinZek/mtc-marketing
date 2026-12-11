@@ -3,8 +3,8 @@
  * fries, a lemon wedge and a dip); here every part of a plate is its own
  * thing, so people pack the box themselves.
  *
- * Prices are in euro cents. Fries, onion rings and a dip are HOOK's own
- * prices on Wolt (Dec 2026). A main costs its plate's Wolt price minus the
+ * Prices are in euro cents. Fries, the loaded fries boxes, onion rings and
+ * a dip are HOOK's own prices on Wolt (Dec 2026). A main costs its plate's Wolt price minus the
  * fries and the dip, so packing a plate yourself costs what the plate does;
  * the burger is split the same way (bun + fish = Fish Burger minus fries).
  * These split prices are ours, for HOOK to confirm.
@@ -14,8 +14,10 @@ export type SauceId = "ketchup" | "mayo" | "tartar" | "spicy" | "chilli";
 /** Fillings of a burger (the bun is the first and last layer). */
 export type Filling = "lettuce" | "tomato" | "pickles" | "cheese" | "fish";
 export type LayerKind = "bun" | Filling;
-/** Things that lie loose in the box. */
-export type PieceKind = "fries" | "rings" | "lemon" | "fillet" | "fingers" | "nuggets" | "crispy" | "grilled";
+/** HOOK's loaded fries, each in its own paper tray. */
+export type TrayId = "parmesan-box" | "spicy-box" | "ketchup-box" | "tartar-box" | "mayo-box";
+/** Things that lie loose in the box (a tray of loaded fries stands in it). */
+export type PieceKind = "fries" | "rings" | "lemon" | "fillet" | "fingers" | "nuggets" | "crispy" | "grilled" | TrayId;
 /** Everything a tap on the counter can be. */
 export type PickId = PieceKind | LayerKind | SauceId;
 /** Shelves of the counter (and tabs on phones). */
@@ -63,6 +65,46 @@ export const picks: Pick[] = [
   { id: "fries", name: "Patate", shelf: "anash", price: 150, toast: "Patate të freskëta." },
   { id: "rings", name: "Onion Rings", shelf: "anash", price: 150, note: "5 copë", toast: "Onion rings, rrumbullak." },
   { id: "lemon", name: "Limon", shelf: "anash", price: 0, toast: "Një fetë limon. Falas!" },
+  {
+    id: "parmesan-box",
+    name: "Parmesan Box",
+    shelf: "anash",
+    price: 270,
+    note: "me parmezan",
+    toast: "Patate me parmezan, në kutinë e vet.",
+  },
+  {
+    id: "spicy-box",
+    name: "Spicy Box",
+    shelf: "anash",
+    price: 270,
+    note: "me spicy",
+    toast: "Spicy Box! Patate që djegin pak.",
+  },
+  {
+    id: "ketchup-box",
+    name: "Ketchup Box",
+    shelf: "anash",
+    price: 270,
+    note: "me ketchup",
+    toast: "Ketchup Box, patate me ketchup.",
+  },
+  {
+    id: "tartar-box",
+    name: "Tartar Box",
+    shelf: "anash",
+    price: 270,
+    note: "me tartar",
+    toast: "Tartar Box, patate me tartar.",
+  },
+  {
+    id: "mayo-box",
+    name: "Mayo Box",
+    shelf: "anash",
+    price: 270,
+    note: "me majonezë",
+    toast: "Mayo Box, me majonezë.",
+  },
   { id: "bun", name: "Bukë", shelf: "burger", price: 100, toast: "Buka poshtë. Tash ndërtoje!" },
   { id: "lettuce", name: "Sallatë", shelf: "burger", price: 0, toast: "Sallatë e freskët." },
   { id: "tomato", name: "Domate", shelf: "burger", price: 0, toast: "Domate." },
@@ -82,6 +124,8 @@ export const SAUCES: SauceId[] = ["ketchup", "mayo", "tartar", "spicy", "chilli"
 export const FILLINGS: Filling[] = ["lettuce", "tomato", "pickles", "cheese", "fish"];
 export const isSauce = (id: PickId): id is SauceId => (SAUCES as string[]).includes(id);
 export const isLayer = (id: PickId): id is LayerKind => id === "bun" || (FILLINGS as string[]).includes(id);
+export const TRAYS: TrayId[] = ["parmesan-box", "spicy-box", "ketchup-box", "tartar-box", "mayo-box"];
+export const isTray = (id: string): id is TrayId => (TRAYS as string[]).includes(id);
 
 /**
  * HOOK's plates as they are on Wolt, as ready-made packs: one tap packs the

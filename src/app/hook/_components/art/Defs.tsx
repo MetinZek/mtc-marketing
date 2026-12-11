@@ -95,40 +95,7 @@ export function ArtDefs() {
       style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }}
     >
       <defs>
-        {/* ---- Bread -------------------------------------------------- */}
-        <Linear
-          id="hk-bun-side"
-          stops={[
-            ["0", "#eaa553"],
-            ["0.38", "#d4842f"],
-            ["1", "#99511a"],
-          ]}
-        />
-        <Linear
-          id="hk-bun-side-shine"
-          x2="1"
-          y2="0"
-          stops={[
-            ["0", "#ffffff", 0.32],
-            ["0.25", "#ffffff", 0.08],
-            ["0.7", "#000000", 0],
-            ["1", "#4a2205", 0.28],
-          ]}
-        />
-        <Radial
-          id="hk-bun-cut"
-          cx="46%"
-          cy="40%"
-          r="58%"
-          stops={[
-            ["0", "#fbe9c4"],
-            ["0.7", "#f2d39b"],
-            ["0.92", "#e2b36c"],
-            ["1", "#c98a3d"],
-          ]}
-        />
-
-        {/* ---- Cheese, greens, tomato, pickles, onion ------------------ */}
+        {/* ---- Cheese (the burger's other layers are photos) ------------ */}
         <Linear
           id="hk-cheese"
           x2="0.4"
@@ -139,53 +106,13 @@ export function ArtDefs() {
             ["1", "#e99a12"],
           ]}
         />
-        <Radial
-          id="hk-lettuce"
-          cx="50%"
-          cy="45%"
-          r="60%"
-          stops={[
-            ["0", "#b6d45a"],
-            ["0.55", "#86ad2f"],
-            ["0.9", "#5d8a1f"],
-            ["1", "#4a7418"],
-          ]}
-        />
+        {/* The paper wall of a loaded fries tray, in the light from above. */}
         <Linear
-          id="hk-lettuce-under"
+          id="hk-tray-wall"
           stops={[
-            ["0", "#6c9a26"],
-            ["1", "#3b6214"],
-          ]}
-        />
-        <Radial
-          id="hk-tomato-top"
-          cx="45%"
-          cy="40%"
-          r="60%"
-          stops={[
-            ["0", "#ea7a5c"],
-            ["0.5", "#d0452d"],
-            ["1", "#a82c1b"],
-          ]}
-        />
-        <Linear
-          id="hk-tomato-side"
-          stops={[
-            ["0", "#cf3322"],
-            ["1", "#8a1a0f"],
-          ]}
-        />
-        <Radial
-          id="hk-pickle"
-          cx="45%"
-          cy="40%"
-          r="60%"
-          stops={[
-            ["0", "#e2ec9e"],
-            ["0.45", "#b2cc5a"],
-            ["0.85", "#7e9f31"],
-            ["1", "#5b7d1f"],
+            ["0", "#e6e1d6"],
+            ["0.5", "#f6f3ec"],
+            ["1", "#cfc8b9"],
           ]}
         />
 
@@ -219,17 +146,6 @@ export function ArtDefs() {
             ["1", "#0d1117", 0],
           ]}
         />
-        {/* Fine speckle for bread crumb and leaf, kept inside the shape it's applied to. */}
-        <filter id="hk-grain-photo" x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.42" numOctaves="2" seed="4" result="n" />
-          <feColorMatrix
-            in="n"
-            type="matrix"
-            values="0 0 0 0 0.28  0 0 0 0 0.17  0 0 0 0 0.06  2.6 0 0 0 -1.15"
-            result="d"
-          />
-          <feComposite in="d" in2="SourceAlpha" operator="in" />
-        </filter>
       </defs>
     </svg>
   );

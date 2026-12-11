@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { LayerKind, PieceKind, SauceId } from "../../_data/menu";
+import { isTray, type LayerKind, type PieceKind, type SauceId, type TrayId } from "../../_data/menu";
 import { FLOOR_K, HEIGHT_K } from "../../_lib/box-geometry";
 import { SAUCE_COLORS } from "./Defs";
 
@@ -23,23 +23,6 @@ export function rnd(n: number) {
   return x - Math.floor(x);
 }
 
-/** A closed smooth path through points (Catmull-Rom turned into cubic Béziers). */
-function smoothClosed(pts: P[]) {
-  const n = pts.length;
-  const at = (i: number) => pts[((i % n) + n) % n]!;
-  let d = `M${f(at(0)[0])} ${f(at(0)[1])}`;
-  for (let i = 0; i < n; i++) {
-    const p0 = at(i - 1),
-      p1 = at(i),
-      p2 = at(i + 1),
-      p3 = at(i + 2);
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += `C${f(c1[0]!)} ${f(c1[1]!)} ${f(c2[0]!)} ${f(c2[1]!)} ${f(p2[0])} ${f(p2[1])}`;
-  }
-  return d + "Z";
-}
-
 /** An open smooth path through points. */
 function smoothOpen(pts: P[]) {
   const n = pts.length;
@@ -60,9 +43,19 @@ function smoothOpen(pts: P[]) {
 /** A point on the floor (x, z) raised by e, as drawn. */
 const at = (x: number, z: number, e = 0): P => [x, z * FK - e * HK];
 
-/** A soft shadow on the floor under a thing. */
+/** A soft shadow on the floor under a thing. Flights leave it behind: it shows once the thing has landed. */
 function Shadow({ rx, rz, x = 0, z = 0, o = 0.5 }: { rx: number; rz: number; x?: number; z?: number; o?: number }) {
-  return <ellipse cx={f(x)} cy={f(z * FK + 3)} rx={f(rx)} ry={f(rz * FK)} fill="url(#hk-shadow)" opacity={o} />;
+  return (
+    <ellipse
+      cx={f(x)}
+      cy={f(z * FK + 3)}
+      rx={f(rx)}
+      ry={f(rz * FK)}
+      fill="url(#hk-shadow)"
+      opacity={o}
+      data-shadow=""
+    />
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -97,9 +90,22 @@ const PHOTOS = {
   "shrimp-3": [200, 384],
   "shrimp-4": [200, 381],
   "shrimp-5": [200, 351],
-  crispy: [520, 248],
-  crown: [489, 276],
-  lettuce: [510, 162],
+  "crispy-1": [260, 212],
+  "crispy-2": [260, 222],
+  "crispy-3": [260, 208],
+  "crispy-4": [260, 141],
+  "crispy-5": [260, 154],
+  "burger-crown": [480, 180],
+  "burger-fish": [480, 121],
+  "burger-pickles": [480, 78],
+  "burger-tomato": [480, 117],
+  "burger-lettuce": [480, 104],
+  "burger-heel": [480, 133],
+  "tray-parmesan": [520, 355],
+  "tray-spicy": [520, 386],
+  "tray-ketchup": [520, 356],
+  "tray-tartar": [520, 368],
+  "tray-mayo": [520, 361],
   "cup-tartar": [240, 243],
   "cup-mayo": [240, 239],
   "cup-spicy": [240, 239],
@@ -220,8 +226,41 @@ function order(seed: number, n: number) {
   return Array.from({ length: n }, (_, i) => i + 1).sort((a, b) => rnd(seed + a * 3.1) - rnd(seed + b * 3.1));
 }
 
+/** How many pieces a portion is: they fly into the box one by one. */
+export const PIECE_COUNT: Partial<Record<PieceKind, number>> = {
+  nuggets: 6,
+  crispy: 6,
+  rings: 5,
+  grilled: 5,
+  fingers: 5,
+};
+
+/** A loaded fries tray from HOOK, photographed from above: laid back for the camera, on its own paper wall. */
+function Tray({ id, seed }: { id: TrayId; seed: number }) {
+  const name = `tray-${id.replace("-box", "")}` as PhotoName;
+  const [pw, ph] = PHOTOS[name];
+  const w = RAW_FOOTPRINT[id].rx * 2;
+  const h = ((w * ph) / pw) * FK;
+  const wall = RAW_FOOTPRINT[id].h * HK;
+  const top = h / 2 - wall - 12;
+  const bot = h / 2 - 1;
+  const a = w / 2 - 9,
+    b = w / 2 - 17;
+  return (
+    <g transform={`rotate(${f((rnd(seed * 2.3) - 0.5) * 4)})`}>
+      <Shadow rx={w / 2 + 6} rz={h / FK / 2 + 4} o={0.6} />
+      <path
+        d={`M${f(-a)} ${f(top)}L${f(a)} ${f(top)}L${f(b)} ${f(bot - 9)}Q${f(b - 1)} ${f(bot)} ${f(b - 12)} ${f(bot)}L${f(-b + 12)} ${f(bot)}Q${f(-b + 1)} ${f(bot)} ${f(-b)} ${f(bot - 9)}Z`}
+        fill="url(#hk-tray-wall)"
+      />
+      <Pic name={name} w={w} sy={FK} y={-wall} anchor={0.5} />
+    </g>
+  );
+}
+
 function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
   const flip = rnd(seed * 3.7) > 0.5;
+  if (isTray(kind)) return <Tray id={kind} seed={seed} />;
   switch (kind) {
     case "fries":
       return (
@@ -244,13 +283,35 @@ function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
           <Pic name={rnd(seed * 1.9) > 0.5 ? "fillet-2" : "fillet-1"} w={236} flip={flip} anchor={0.56} />
         </g>
       );
-    case "crispy":
+    case "crispy": {
+      // six panko shrimp, curled, in two loose rows (the sixth is the first one turned over)
+      const n = [...order(seed, 5), order(seed + 9, 5)[0]!];
       return (
         <g>
           <Shadow rx={90} rz={56} o={0.5} />
-          <Pic name="crispy" w={206} flip={flip} anchor={0.55} />
+          {cluster(seed, [
+            [-58, -26],
+            [2, -30],
+            [60, -22],
+            [-56, 20],
+            [4, 18],
+            [62, 24],
+          ]).map((s, i) => (
+            <g key={i} data-piece="">
+              <PicAt
+                name={`crispy-${n[i]!}` as PhotoName}
+                x={s.x}
+                z={s.z}
+                w={84}
+                flip={i === 5 ? rnd(s.seed) <= 0.5 : rnd(s.seed) > 0.5}
+                rot={s.yaw * 1.6}
+                anchor={0.6}
+              />
+            </g>
+          ))}
         </g>
       );
+    }
     case "rings": {
       // five rings, leaning on each other
       const n = order(seed, 5);
@@ -264,17 +325,18 @@ function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
             [-30, 16],
             [34, 20],
           ]).map((s, i) => (
-            <PicAt
-              key={i}
-              name={`ring-${n[i]!}` as PhotoName}
-              x={s.x}
-              z={s.z}
-              e={i === 3 || i === 4 ? 6 : 0}
-              w={86}
-              flip={rnd(s.seed) > 0.5}
-              rot={s.yaw * 1.4}
-              anchor={0.6}
-            />
+            <g key={i} data-piece="">
+              <PicAt
+                name={`ring-${n[i]!}` as PhotoName}
+                x={s.x}
+                z={s.z}
+                e={i === 3 || i === 4 ? 6 : 0}
+                w={86}
+                flip={rnd(s.seed) > 0.5}
+                rot={s.yaw * 1.4}
+                anchor={0.6}
+              />
+            </g>
           ))}
         </g>
       );
@@ -296,16 +358,17 @@ function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
             ],
             0.8,
           ).map((s, i) => (
-            <PicAt
-              key={i}
-              name={`shrimp-${n[i]!}` as PhotoName}
-              x={s.x}
-              z={s.z}
-              w={62}
-              flip={i % 2 === 1}
-              rot={(i % 2 ? 80 : -80) + s.yaw}
-              anchor={0.55}
-            />
+            <g key={i} data-piece="">
+              <PicAt
+                name={`shrimp-${n[i]!}` as PhotoName}
+                x={s.x}
+                z={s.z}
+                w={70}
+                flip={i % 2 === 1}
+                rot={(i % 2 ? 80 : -80) + s.yaw}
+                anchor={0.55}
+              />
+            </g>
           ))}
         </g>
       );
@@ -323,16 +386,17 @@ function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
             [2, 20],
             [58, 24],
           ]).map((s, i) => (
-            <PicAt
-              key={i}
-              name={`nugget-${n[i]!}` as PhotoName}
-              x={s.x}
-              z={s.z}
-              w={68}
-              flip={rnd(s.seed) > 0.5}
-              rot={s.yaw * 0.8}
-              anchor={0.62}
-            />
+            <g key={i} data-piece="">
+              <PicAt
+                name={`nugget-${n[i]!}` as PhotoName}
+                x={s.x}
+                z={s.z}
+                w={68}
+                flip={rnd(s.seed) > 0.5}
+                rot={s.yaw * 0.8}
+                anchor={0.62}
+              />
+            </g>
           ))}
         </g>
       );
@@ -354,16 +418,17 @@ function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
             ],
             0.8,
           ).map((s, i) => (
-            <PicAt
-              key={i}
-              name={`finger-${n[i]!}` as PhotoName}
-              x={s.x}
-              z={s.z}
-              w={118}
-              flip={rnd(s.seed) > 0.5}
-              rot={s.yaw * 0.8 + (i % 2 ? 8 : -8)}
-              anchor={0.58}
-            />
+            <g key={i} data-piece="">
+              <PicAt
+                name={`finger-${n[i]!}` as PhotoName}
+                x={s.x}
+                z={s.z}
+                w={118}
+                flip={rnd(s.seed) > 0.5}
+                rot={s.yaw * 0.8 + (i % 2 ? 8 : -8)}
+                anchor={0.58}
+              />
+            </g>
           ))}
         </g>
       );
@@ -376,7 +441,7 @@ function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
  * height), for packing; and the drawing's box around its floor point.
  */
 /** The portions are drawn at this size in the box, so they fill it the way HOOK packs it. */
-export const FOOD_SCALE = 1.36;
+export const FOOD_SCALE = 1.5;
 
 const RAW_FOOTPRINT: Record<PieceKind | "dip", { rx: number; rz: number; h: number }> = {
   fries: { rx: 100, rz: 62, h: 52 },
@@ -387,6 +452,11 @@ const RAW_FOOTPRINT: Record<PieceKind | "dip", { rx: number; rz: number; h: numb
   nuggets: { rx: 92, rz: 56, h: 22 },
   crispy: { rx: 86, rz: 56, h: 18 },
   grilled: { rx: 92, rz: 64, h: 22 },
+  "parmesan-box": { rx: 96, rz: 76, h: 16 },
+  "spicy-box": { rx: 96, rz: 76, h: 16 },
+  "ketchup-box": { rx: 96, rz: 76, h: 16 },
+  "tartar-box": { rx: 96, rz: 76, h: 16 },
+  "mayo-box": { rx: 96, rz: 76, h: 16 },
   dip: { rx: 40, rz: 34, h: 30 },
 };
 
@@ -443,269 +513,111 @@ export function PieceArt({
 
 /**
  * Every layer shares one coordinate system: (0, 0) is the middle of the
- * surface it rests on, y grows down, round things are ellipses squashed by
- * K. A layer adds HEIGHT[kind] to the stack; the next one sits that much
- * higher. Drawn big and shown at BURGER_SCALE in the box.
+ * surface it rests on, y grows down. The layers are HOOK's own burger
+ * taken apart in one photo, seen nearly from the side, so a round thing is
+ * an ellipse squashed by K. A layer adds HEIGHT[kind] to the stack; the next
+ * one sits that much higher. Drawn big and shown at BURGER_SCALE in the box.
  */
-const K = 0.5;
+const K = 0.24;
 
 export const LAYER_BOX = { x: -150, y: -150, w: 300, h: 220 } as const;
 export const LAYER_VIEWBOX = `${LAYER_BOX.x} ${LAYER_BOX.y} ${LAYER_BOX.w} ${LAYER_BOX.h}`;
+/** Just the layer, for the counter. */
+const TIGHT_VIEWBOX = "-150 -82 300 116";
 
 /** World units per drawing unit of a burger layer. */
-export const BURGER_SCALE = 0.84;
+export const BURGER_SCALE = 1;
 
 export const HEIGHT: Record<LayerKind | "crown" | "sauce", number> = {
   bun: 40,
-  fish: 36,
-  cheese: 9,
-  lettuce: 15,
-  tomato: 17,
-  pickles: 11,
-  sauce: 3,
+  fish: 24,
+  cheese: 6,
+  lettuce: 10,
+  tomato: 12,
+  pickles: 7,
+  sauce: 2,
   crown: 0,
 };
 
-/** Side band of a "puck" (bun, patty, slice): from the top outline's front half down to the bottom's. */
-function band(rxTop: number, ryTop: number, yTop: number, rxBot: number, ryBot: number, yBot: number) {
-  return (
-    `M${-rxTop} ${yTop}` +
-    `C${-rxTop} ${f(yTop + (yBot - yTop) * 0.55)} ${f(-rxBot - (rxTop - rxBot) * 0.3)} ${yBot} ${-rxBot} ${yBot}` +
-    `A${rxBot} ${f(ryBot)} 0 0 0 ${rxBot} ${yBot}` +
-    `C${f(rxBot + (rxTop - rxBot) * 0.3)} ${yBot} ${rxTop} ${f(yTop + (yBot - yTop) * 0.55)} ${rxTop} ${yTop}` +
-    `A${rxTop} ${f(ryTop)} 0 0 1 ${-rxTop} ${yTop}Z`
-  );
-}
+/** How tall the top bun stands over the stack. */
+export const CROWN_TOP = 78;
 
-function lettuceOutline(rx: number, ry: number, y: number, seed: number, droop: number) {
-  const pts: P[] = [];
-  const N = 64;
-  for (let i = 0; i < N; i++) {
-    const t = (i / N) * Math.PI * 2;
-    const rr =
-      1 + 0.06 * Math.sin(9 * t + seed) + 0.035 * Math.sin(17 * t + seed * 1.7) + 0.02 * Math.sin(31 * t + seed * 0.4);
-    const s = Math.sin(t);
-    const hang = s > 0 ? droop * s * (1 + 0.5 * Math.sin(13 * t + seed)) : 0;
-    pts.push([rx * rr * Math.cos(t), y + ry * rr * s + hang]);
-  }
-  return smoothClosed(pts);
-}
+/**
+ * Each photo layer: how wide it's drawn (all from one photo, so in
+ * proportion) and how far down the picture it rests on what's under it.
+ */
+const LAYER_PHOTO: Record<Exclude<LayerKind, "cheese"> | "crown", { name: PhotoName; w: number; anchor: number }> = {
+  bun: { name: "burger-heel", w: 228, anchor: 0.86 },
+  lettuce: { name: "burger-lettuce", w: 262, anchor: 0.6 },
+  tomato: { name: "burger-tomato", w: 206, anchor: 0.64 },
+  fish: { name: "burger-fish", w: 276, anchor: 0.66 },
+  pickles: { name: "burger-pickles", w: 190, anchor: 0.62 },
+  crown: { name: "burger-crown", w: 232, anchor: 0.9 },
+};
 
-const LETTUCE_UNDER = lettuceOutline(130, 130 * K, -2, 0.7, 12);
-const LETTUCE_TOP = lettuceOutline(127, 127 * K, -HEIGHT.lettuce, 0.7, 4);
-const LETTUCE_VEINS: [string, number][] = (() => {
-  const L = -HEIGHT.lettuce;
-  return [
-    [`M-6 ${L + 2}C-30 ${L + 14} -62 ${L + 22} -98 ${L + 22}`, 2.4],
-    [`M4 ${L + 2}C30 ${L + 15} 62 ${L + 24} 100 ${L + 20}`, 2.4],
-    [`M-40 ${L + 13}C-46 ${L + 25} -50 ${L + 34} -48 ${L + 42}`, 1.4],
-    [`M44 ${L + 14}C50 ${L + 27} 52 ${L + 34} 50 ${L + 43}`, 1.4],
-    [`M-70 ${L + 19}C-80 ${L + 6} -88 ${L - 9} -90 ${L - 18}`, 1.2],
-  ];
-})();
-
-/** Melted cheese slice with drips over the front corners. */
+/** Melted cheese slice with drips over the edges. */
 const CY = -HEIGHT.cheese;
-const CB = 126 * K;
+const CB = 112 * K;
 const CHEESE = (() => {
   const y = CY;
-  const a = 126,
+  const a = 112,
     b = CB;
   return (
     `M0 ${f(y - b)}` +
-    `C40 ${f(y - b * 0.8)} 96 ${f(y - b * 0.27)} ${a} ${f(y - 3)}` +
-    `C${a + 5} ${f(y + 2)} ${a + 4} ${f(y + 24)} ${a - 3} ${f(y + 29)}` +
-    `C${a - 9} ${f(y + 32)} ${a - 13} ${f(y + 20)} ${a - 18} ${f(y + 14)}` +
-    `C72 ${f(y + b * 0.5)} 40 ${f(y + b * 0.77)} 14 ${f(y + b + 2)}` +
-    `C11 ${f(y + b + 16)} 9 ${f(y + b + 32)} 1 ${f(y + b + 33)}` +
-    `C-7 ${f(y + b + 33)} -8 ${f(y + b + 18)} -10 ${f(y + b + 6)}` +
-    `C-38 ${f(y + b * 0.77)} -78 ${f(y + b * 0.5)} ${-a + 14} ${f(y + 15)}` +
-    `C${-a + 9} ${f(y + 26)} ${-a + 1} ${f(y + 27)} ${-a - 2} ${f(y + 19)}` +
-    `C${-a - 4} ${f(y + 9)} ${-a - 3} ${f(y + 1)} ${-a} ${f(y - 3)}` +
-    `C-96 ${f(y - b * 0.27)} -40 ${f(y - b * 0.8)} 0 ${f(y - b)}Z`
+    `C40 ${f(y - b * 0.8)} 86 ${f(y - b * 0.27)} ${a} ${f(y - 2)}` +
+    `C${a + 5} ${f(y + 2)} ${a + 4} ${f(y + 20)} ${a - 3} ${f(y + 24)}` +
+    `C${a - 9} ${f(y + 27)} ${a - 13} ${f(y + 16)} ${a - 18} ${f(y + 11)}` +
+    `C64 ${f(y + b * 0.8)} 36 ${f(y + b * 0.95)} 14 ${f(y + b + 2)}` +
+    `C11 ${f(y + b + 14)} 9 ${f(y + b + 27)} 1 ${f(y + b + 28)}` +
+    `C-7 ${f(y + b + 28)} -8 ${f(y + b + 15)} -10 ${f(y + b + 5)}` +
+    `C-38 ${f(y + b * 0.95)} -70 ${f(y + b * 0.8)} ${-a + 14} ${f(y + 12)}` +
+    `C${-a + 9} ${f(y + 22)} ${-a + 1} ${f(y + 23)} ${-a - 2} ${f(y + 16)}` +
+    `C${-a - 4} ${f(y + 8)} ${-a - 3} ${f(y + 1)} ${-a} ${f(y - 2)}` +
+    `C-86 ${f(y - b * 0.27)} -40 ${f(y - b * 0.8)} 0 ${f(y - b)}Z`
   );
 })();
 
-function TomatoSlice({ x = 0, y = 0, rot = 0 }: { x?: number; y?: number; rot?: number }) {
-  const rx = 54,
-    ry = 54 * K,
-    th = 11;
-  return (
-    <g transform={`translate(${x} ${y}) rotate(${rot})`}>
-      <path d={band(rx, ry, -th, rx - 1, ry - 0.5, 0)} fill="url(#hk-tomato-side)" />
-      <ellipse cx="0" cy={-th} rx={rx} ry={f(ry)} fill="url(#hk-tomato-top)" />
-      <ellipse
-        cx="0"
-        cy={-th}
-        rx={rx - 7}
-        ry={f(ry - 3.5)}
-        fill="none"
-        stroke="#ff9b7d"
-        strokeWidth="3"
-        opacity="0.3"
-      />
-      {[-1, 1].flatMap((sx) =>
-        [-1, 1].map((sy) => (
-          <g key={`${sx}${sy}`} transform={`translate(${sx * 21} ${-th + sy * 8})`}>
-            <ellipse rx="13" ry="6" fill="#f0826a" opacity="0.6" />
-            <ellipse cx={-3.4} cy={-0.4} rx="2.2" ry="1.3" fill="#f6d79a" opacity="0.7" />
-            <ellipse cx={3.2} cy={0.6} rx="2" ry="1.2" fill="#f6d79a" opacity="0.7" />
-          </g>
-        )),
-      )}
-      <ellipse cx="0" cy={-th} rx="8" ry="4" fill="#ff9a80" />
-    </g>
-  );
-}
-
-function PickleSlice({ x = 0, y = 0, rot = 0 }: { x?: number; y?: number; rot?: number }) {
-  const rx = 31,
-    ry = 31 * K,
-    th = 6;
-  return (
-    <g transform={`translate(${x} ${y}) rotate(${rot})`}>
-      <path d={band(rx, ry, -th, rx, ry, 0)} fill="#557a1b" />
-      <ellipse
-        cx="0"
-        cy={-th}
-        rx={rx}
-        ry={f(ry)}
-        fill="url(#hk-pickle)"
-        stroke="#4e7419"
-        strokeWidth="2.4"
-        strokeDasharray="2.6 2"
-      />
-      <ellipse
-        cx="0"
-        cy={-th}
-        rx={rx - 9}
-        ry={f(ry - 4.5)}
-        fill="none"
-        stroke="#f0f4c2"
-        strokeWidth="1.4"
-        opacity="0.7"
-      />
-      {[0, 1, 2, 3, 4, 5].map((i) => {
-        const a = (i / 6) * Math.PI * 2;
-        return (
-          <ellipse
-            key={i}
-            cx={f(Math.cos(a) * 13)}
-            cy={f(-th + Math.sin(a) * 6)}
-            rx="2.1"
-            ry="1.2"
-            fill="#fbfbe0"
-            opacity="0.85"
-          />
-        );
-      })}
-    </g>
-  );
-}
-
-/** The top bun: HOOK's own brioche, from the photo. */
-function Crown() {
-  return <Pic name="crown" w={246} y={22} anchor={1} />;
-}
-
-/** The bottom bun: a toasted cut face over the brioche's own crust, taken from the photo. */
-function BunHeel() {
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const rxT = 113,
-    ryT = 113 * K,
-    yT = -HEIGHT.bun;
-  const side = band(rxT, ryT, yT, 104, 104 * K, 0);
+function LayerShapes({ kind }: { kind: LayerKind | "crown" }) {
+  if (kind === "cheese") {
+    return (
+      <g>
+        <path d={CHEESE} fill="#d98a0f" transform="translate(0 3)" />
+        <path d={CHEESE} fill="url(#hk-cheese)" />
+        <path
+          d={`M-86 ${f(CY - CB * 0.29)}C-56 ${f(CY - CB * 0.65)} -28 ${f(CY - CB * 0.85)} 0 ${f(CY - CB * 0.96)}`}
+          fill="none"
+          stroke="#fff6cf"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          opacity="0.75"
+        />
+      </g>
+    );
+  }
+  const l = LAYER_PHOTO[kind];
   return (
     <g>
-      <defs>
-        <clipPath id={`h${uid}`}>
-          <path d={side} />
-        </clipPath>
-      </defs>
-      <ellipse cx="0" cy="6" rx="128" ry={f(128 * K)} fill="url(#hk-shadow)" opacity="0.6" />
-      <path d={side} fill="url(#hk-bun-side)" />
-      <g clipPath={`url(#h${uid})`}>
-        <Pic name="crown" w={250} y={60} sy={0.9} anchor={1} />
-      </g>
-      <path d={side} fill="url(#hk-bun-side-shine)" opacity="0.5" />
-      <ellipse cx="0" cy={yT} rx={rxT} ry={f(ryT)} fill="url(#hk-bun-cut)" />
-      <ellipse cx="0" cy={yT} rx={rxT} ry={f(ryT)} fill="#000" filter="url(#hk-grain-photo)" opacity="0.5" />
-      <ellipse cx="0" cy={yT} rx={rxT} ry={f(ryT)} fill="none" stroke="#b9772f" strokeWidth="3" opacity="0.8" />
+      {kind === "bun" && <ellipse cx="0" cy="4" rx="124" ry="44" fill="url(#hk-shadow)" opacity="0.6" />}
+      <Pic name={l.name} w={l.w} anchor={l.anchor} />
     </g>
   );
-}
-
-function LayerShapes({ kind }: { kind: LayerKind | "crown" }) {
-  switch (kind) {
-    case "bun":
-      return <BunHeel />;
-    case "fish":
-      // the battered fillet, sticking out past the bun the way HOOK makes it
-      return <Pic name="fillet-1" w={268} y={-HEIGHT.fish * 0.5} rot={-17} anchor={0.5} />;
-    case "cheese":
-      return (
-        <g>
-          <path d={CHEESE} fill="#d98a0f" transform="translate(0 4)" />
-          <path d={CHEESE} fill="url(#hk-cheese)" />
-          <path
-            d={`M-96 ${f(CY - CB * 0.29)}C-60 ${f(CY - CB * 0.65)} -30 ${f(CY - CB * 0.85)} 0 ${f(CY - CB * 0.96)}`}
-            fill="none"
-            stroke="#fff6cf"
-            strokeWidth="3"
-            strokeLinecap="round"
-            opacity="0.75"
-          />
-        </g>
-      );
-    case "lettuce":
-      return (
-        <g>
-          <path d={LETTUCE_UNDER} fill="url(#hk-lettuce-under)" />
-          <path d={LETTUCE_TOP} fill="url(#hk-lettuce)" />
-          <path d={LETTUCE_TOP} fill="#000" filter="url(#hk-grain-photo)" opacity="0.45" />
-          <Pic name="lettuce" w={270} y={30} anchor={0.5} />
-          <g fill="none" stroke="#e4f7b4" strokeLinecap="round" opacity="0.55">
-            {LETTUCE_VEINS.map(([d, w], i) => (
-              <path key={i} d={d} strokeWidth={w} />
-            ))}
-          </g>
-        </g>
-      );
-    case "tomato":
-      return (
-        <>
-          <TomatoSlice x={-34} y={-22} rot={-4} />
-          <TomatoSlice x={40} y={-20} rot={5} />
-          <TomatoSlice x={-58} y={8} rot={-3} />
-          <TomatoSlice x={58} y={10} rot={4} />
-          <TomatoSlice x={0} y={20} rot={1} />
-        </>
-      );
-    case "pickles":
-      return (
-        <>
-          <PickleSlice x={-40} y={-20} rot={-6} />
-          <PickleSlice x={34} y={-22} rot={5} />
-          <PickleSlice x={-88} y={0} rot={-8} />
-          <PickleSlice x={90} y={2} rot={7} />
-          <PickleSlice x={-50} y={24} rot={3} />
-          <PickleSlice x={58} y={26} rot={-5} />
-          <PickleSlice x={4} y={32} rot={-2} />
-        </>
-      );
-    case "crown":
-      return <Crown />;
-  }
 }
 
 /** One burger layer as its own SVG sprite. */
 export function LayerArt({
   kind,
+  tight = false,
   className,
   ...rest
-}: { kind: LayerKind | "crown"; className?: string } & React.SVGProps<SVGSVGElement>) {
+}: { kind: LayerKind | "crown"; tight?: boolean; className?: string } & React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox={LAYER_VIEWBOX} className={className} aria-hidden="true" overflow="visible" {...rest}>
+    <svg
+      viewBox={tight ? TIGHT_VIEWBOX : LAYER_VIEWBOX}
+      className={className}
+      aria-hidden="true"
+      overflow="visible"
+      {...rest}
+    >
       <LayerShapes kind={kind} />
     </svg>
   );
@@ -714,11 +626,11 @@ export function LayerArt({
 /** The zigzag of sauce across the top of the stack, in layer coordinates. */
 function zigzagPoints(seed: number): P[] {
   const pts: P[] = [];
-  const rx = 98,
-    ry = 98 * K;
+  const rx = 92,
+    ry = 92 * K;
   const n = 8;
   for (let i = 0; i <= n; i++) {
-    const x = -86 + (172 * i) / n + Math.sin(seed + i) * 4;
+    const x = -80 + (160 * i) / n + Math.sin(seed + i) * 4;
     const edge = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
     const y = (i % 2 === 0 ? -1 : 1) * edge * 0.8 + Math.sin(seed * 2 + i) * 2 - 2;
     pts.push([x, y]);
@@ -807,12 +719,12 @@ export function SauceArt({
 /** A whole bun (top and bottom) for the counter. */
 export function BunArt({ className, ...rest }: { className?: string } & React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="-150 -150 300 200" className={className} aria-hidden="true" overflow="visible" {...rest}>
-      <g transform="translate(-36 26) scale(0.78)">
-        <BunHeel />
+    <svg viewBox="-150 -100 300 140" className={className} aria-hidden="true" overflow="visible" {...rest}>
+      <g transform="translate(-30 26) scale(0.8)">
+        <LayerShapes kind="bun" />
       </g>
-      <g transform="translate(40 -6) scale(0.78)">
-        <Crown />
+      <g transform="translate(34 -4) scale(0.8)">
+        <LayerShapes kind="crown" />
       </g>
     </svg>
   );

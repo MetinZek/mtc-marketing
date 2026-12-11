@@ -1,22 +1,46 @@
 "use client";
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { isLayer, isSauce, offers, pickById, picks, shelves, type Offer, type PickId, type Shelf } from "../_data/menu";
+import {
+  isLayer,
+  isSauce,
+  isTray,
+  offers,
+  pickById,
+  picks,
+  shelves,
+  type Offer,
+  type PickId,
+  type Shelf,
+} from "../_data/menu";
 import { euro, venue } from "../_data/venue";
 import { BED, DROP_ZONE, LID_CENTRE, LID_OPEN, VIEW, inside, unproject } from "../_lib/box-geometry";
 import { arc, hopOut, jolt, land, makeFlyer, popIn, pour, reducedMotion, slideHome } from "../_lib/fly";
 import { burgerLine, orderText, receipt } from "../_lib/order";
-import { layoutItems, openBurger, placeNew, sprite, type Item, type Layer } from "../_lib/packing";
+import {
+  CAPACITY,
+  layoutItems,
+  openBurger,
+  placeNew,
+  roomOf,
+  roomUsed,
+  sprite,
+  type Item,
+  type ItemKind,
+  type Layer,
+} from "../_lib/packing";
 import { BOX_PHOTO_URLS, BoxBack, BoxFront, applyLid } from "./art/BoxArt";
-import { BunArt, FriesCupArt, LayerArt, PHOTO_URLS, PieceArt, SauceArt } from "./art/food";
+import { BunArt, FriesCupArt, LayerArt, PHOTO_URLS, PIECE_COUNT, PieceArt, SauceArt } from "./art/food";
 import { HookGlyph } from "./Logo";
 import { RollingPrice } from "./RollingPrice";
 
 /**
  * The game: HOOK's food laid out piece by piece on a steel counter around
- * HOOK's open kraft box. Tap a thing, or drag it into the box, and it lands
- * loose on the newspaper the way HOOK packs it: fries, shrimp, a lemon
- * wedge, a dip cup, each on its own. The burger is built in the box layer
+ * HOOK's open box (white outside, kraft inside). Tap a thing, or drag it
+ * into the box, and it lands loose on the newspaper the way HOOK packs it:
+ * fries as a bed, the fish on them, a lemon wedge and a dip cup in the
+ * corner; shrimp, nuggets and rings fly in one piece at a time. A box takes
+ * one plate's worth, give or take (the meter by "Kthe" shows how full). The burger is built in the box layer
  * by layer (bun, salad, fish, sauce, bun); a sauce cup tips onto it, or
  * goes in as a dip when there's no burger open. HOOK's plates
  * pack themselves in one tap, to change from there. "Mbylle" shuts the lid
@@ -55,12 +79,14 @@ const initial: State = {
   tab: "peshk",
 };
 
-/** How much a box takes. */
-const MAX_ITEMS = 12;
-const MAX_BURGERS = 3;
+/** How much a box takes: CAPACITY overall (one plate's worth, give or take), and these. */
+const MAX_BURGERS = 2;
 const MAX_FILLINGS = 6;
 const MAX_SAUCE_ON_BURGER = 2;
-const MAX_DIPS = 6;
+const MAX_DIPS = 4;
+
+/** Does `kind` still fit in the box? */
+const fits = (items: Item[], kind: ItemKind) => roomUsed(items) + roomOf(kind) <= CAPACITY;
 
 let toastKey = 0;
 const withToast = (text: string) => ({ key: ++toastKey, text });
@@ -171,6 +197,7 @@ export function BoxBuilder() {
 
   const sprites = layoutItems(items);
   const { total } = receipt(items);
+  const used = roomUsed(items);
   const inFlight = state.flying.length > 0;
   const building = phase === "build";
   const burgerOpen = openBurger(items);
@@ -194,6 +221,8 @@ export function BoxBuilder() {
       const layer = flyRef.current;
       const target = sceneRef.current?.querySelector<SVGSVGElement>(`[data-key="${f.key}"]`);
       const arrive = () => {
+        // Shown at once, not on the next render, so nothing blinks between the flyer and the real thing.
+        target?.removeAttribute("data-flying");
         const s = live.current;
         if (s.flying.includes(f.key)) commit({ ...s, flying: s.flying.filter((k) => k !== f.key) });
       };
@@ -213,6 +242,37 @@ export function BoxBuilder() {
             .querySelector(".hk-sauce-mask")
             ?.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 650, easing: "ease-out" });
         }).then(() => flyer.remove());
+        return;
+      }
+
+      const pieces = target.querySelectorAll("[data-piece]");
+      if (pieces.length > 1) {
+        // A portion goes in piece by piece: each flyer carries one, and they stay put until the last is in.
+        const gap = f.dropped ? 70 : 105;
+        const flyers = Array.from(pieces, (_, i) => {
+          const fl = makeFlyer(layer, target, to);
+          fl.querySelectorAll("[data-piece]").forEach((el, j) => j !== i && el.remove());
+          fl.querySelectorAll("[data-shadow]").forEach((el) => el.remove());
+          fl.style.visibility = "hidden";
+          return fl;
+        });
+        const one = (fl: HTMLElement, i: number) =>
+          new Promise<void>((done) => {
+            window.setTimeout(() => {
+              fl.style.visibility = "";
+              void arc(fl, f.from, to, f.dropped ? { duration: 420, spin: 4 } : { duration: 560, spin: 12 }).then(
+                () => {
+                  if (boxRef.current) jolt(boxRef.current, 0.35);
+                  done();
+                },
+              );
+            }, i * gap);
+          });
+        void Promise.all(flyers.map(one)).then(() => {
+          arrive();
+          flyers.forEach((fl) => fl.remove());
+          if (boxRef.current) jolt(boxRef.current);
+        });
         return;
       }
 
@@ -258,7 +318,7 @@ export function BoxBuilder() {
     let list = s.items;
     let toast = p.toast;
     const full = () => {
-      say("Box-i u mbush plot! Hiq diçka ose mbylle.");
+      say(`S'ka më vend për ${p.name} në box. Hiq diçka ose mbylle.`);
       return false;
     };
 
@@ -288,10 +348,10 @@ export function BoxBuilder() {
         toast = `${p.name} mbi burger. Mmm!`;
       } else {
         if (list.filter((it) => it.kind === "dip").length >= MAX_DIPS) {
-          say("Gjashtë salca mjaftojnë për një box!");
+          say("Katër salca mjaftojnë për një box!");
           return false;
         }
-        if (list.length >= MAX_ITEMS) return full();
+        if (!fits(list, "dip")) return full();
         const it: Item = { uid: next(), kind: "dip", sauce: id, seed: uid.current, ...placeNew(list, "dip", target) };
         list = [...list, it];
         fly(keyOf(it));
@@ -311,10 +371,10 @@ export function BoxBuilder() {
       } else {
         if (!burger) {
           if (list.filter((it) => it.kind === "burger").length >= MAX_BURGERS) {
-            say("Tre burgerë mjaftojnë për një box!");
+            say("Dy burgerë mjaftojnë për një box!");
             return false;
           }
-          if (list.length >= MAX_ITEMS) return full();
+          if (!fits(list, "burger")) return full();
           const bun: Layer = { uid: next(), kind: "bun" };
           burger = {
             uid: next(),
@@ -339,7 +399,7 @@ export function BoxBuilder() {
         }
       }
     } else {
-      if (list.length >= MAX_ITEMS) return full();
+      if (!fits(list, id)) return full();
       const it: Item = { uid: next(), kind: id, seed: uid.current * 7 + 3, ...placeNew(list, id, target) };
       if (list.some((x) => x.kind === id)) toast = `${p.name}, edhe një porcion!`;
       list = [...list, it];
@@ -379,15 +439,22 @@ export function BoxBuilder() {
       say("Mbylle burgerin që ke nisur, pastaj merr ofertën.");
       return;
     }
-    const room = o.pack.length;
-    if (s.items.length + room > MAX_ITEMS) {
-      say(`S'ka vend për ${o.name}. Hiq diçka nga box-i!`);
+    const room = o.pack.reduce(
+      (n, part) => n + roomOf(typeof part === "object" ? "burger" : isSauce(part) ? "dip" : part),
+      0,
+    );
+    if (roomUsed(s.items) + room > CAPACITY) {
+      say(`S'ka vend për ${o.name}: box-i do mbushej tepër. Hiq diçka ose mbylle!`);
       return;
     }
     packing.current = true;
     say(`Po paketoj ${o.name}…`);
-    const gap = reducedMotion() ? 0 : 320;
+    // One after the other; a portion that flies in piece by piece gets a little longer.
+    const quick = reducedMotion();
+    let at = 0;
     steps.forEach((step, i) => {
+      const when = at;
+      at += quick ? 0 : 320 + ((PIECE_COUNT[step.id as keyof typeof PIECE_COUNT] ?? 1) - 1) * 70;
       window.setTimeout(() => {
         const art = visibleArt(sceneRef.current, step.id);
         const from = (art ?? source).getBoundingClientRect();
@@ -396,7 +463,7 @@ export function BoxBuilder() {
           packing.current = false;
           say(`${o.name} në box (${euro(o.price)}). Tash ndrysho si të duash!`);
         }
-      }, i * gap);
+      }, when);
     });
   }
 
@@ -705,17 +772,25 @@ export function BoxBuilder() {
         <div className="hk-stage-area">
           <div className="hk-stage">
             <ul className="hk-shelf hk-shelf-left" aria-label="Peshk, karkaleca dhe anash">
-              {[...shelfPicks("peshk"), ...shelfPicks("anash")].map((p, i) => tile(p.id, i))}
+              {[...shelfPicks("peshk"), ...shelfPicks("anash").filter((p) => !isTray(p.id))].map((p, i) =>
+                tile(p.id, i),
+              )}
             </ul>
             <div className="hk-shelf-right">
               <ul className="hk-shelf hk-shelf-burger" aria-label="Burgeri, shtresë pas shtrese">
                 {shelfPicks("burger").map((p, i) => tile(p.id, i))}
               </ul>
+              <p className="hk-shelf-title">Patate me salcë, në kutinë e vet</p>
+              <ul className="hk-shelf hk-shelf-trays" aria-label="Patate me salcë, secila në kutinë e vet">
+                {shelfPicks("anash")
+                  .filter((p) => isTray(p.id))
+                  .map((p, i) => tile(p.id, i + 6))}
+              </ul>
               <div className="hk-offers">
                 <p className="hk-offers-title">Ofertat e HOOK, me një prekje</p>
                 <ul aria-label="Ofertat">
                   {offers.map((o, i) => (
-                    <li key={o.id} style={{ ["--i" as string]: i + 6 }}>
+                    <li key={o.id} style={{ ["--i" as string]: i + 11 }}>
                       <OfferButton o={o} disabled={!building} onPack={packOffer} />
                     </li>
                   ))}
@@ -879,6 +954,20 @@ export function BoxBuilder() {
             )}
           </div>
           <div className="hk-dock-actions">
+            <div
+              className="hk-room"
+              role="meter"
+              aria-label="Sa është mbushur box-i"
+              aria-valuemin={0}
+              aria-valuemax={CAPACITY}
+              aria-valuenow={used}
+              aria-valuetext={used >= CAPACITY ? "Plot" : `${Math.round((used / CAPACITY) * 100)}%`}
+              data-full={used >= CAPACITY ? "" : undefined}
+              style={{ ["--fill" as string]: Math.min(1, used / CAPACITY) }}
+            >
+              <span className="hk-room-label">{used >= CAPACITY ? "Plot" : "Vendi"}</span>
+              <span className="hk-room-bar" />
+            </div>
             <button
               type="button"
               className="hk-undo"
@@ -928,7 +1017,7 @@ function PickArt({ id, className }: { id: PickId; className?: string }) {
   if (isSauce(id)) return <PieceArt kind="dip" seed={1} sauce={id} className={className} data-art="" />;
   if (id === "fries") return <FriesCupArt className={className} data-art="" />;
   if (id === "bun") return <BunArt className={className} data-art="" />;
-  if (isLayer(id)) return <LayerArt kind={id} className={className} data-art="" />;
+  if (isLayer(id)) return <LayerArt kind={id} tight className={className} data-art="" />;
   return <PieceArt kind={id} seed={5} className={className} data-art="" />;
 }
 
