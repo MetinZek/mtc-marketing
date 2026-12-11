@@ -57,36 +57,8 @@ function smoothOpen(pts: P[]) {
   return d;
 }
 
-const polyD = (pts: P[]) => `M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join("L")}Z`;
-
-/** Convex hull (monotone chain), for the silhouette of a little block seen from above. */
-function hull(points: P[]) {
-  const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (o: P, a: P, b: P) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lower: P[] = [];
-  for (const p of pts) {
-    while (lower.length >= 2 && cross(lower[lower.length - 2]!, lower[lower.length - 1]!, p) <= 0) lower.pop();
-    lower.push(p);
-  }
-  const upper: P[] = [];
-  for (const p of pts.reverse()) {
-    while (upper.length >= 2 && cross(upper[upper.length - 2]!, upper[upper.length - 1]!, p) <= 0) upper.pop();
-    upper.push(p);
-  }
-  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
-}
-
 /** A point on the floor (x, z) raised by e, as drawn. */
 const at = (x: number, z: number, e = 0): P => [x, z * FK - e * HK];
-
-/** An outline drawn flat on the floor (local x, z around cx, cz, turned by yaw), raised by e. */
-function onFloor(local: P[], cx: number, cz: number, yaw: number, e = 0): P[] {
-  const c = Math.cos(yaw),
-    s = Math.sin(yaw);
-  return local.map(([x, z]) => at(cx + x * c - z * s, cz + x * s + z * c, e));
-}
-
-const shift = (pts: P[], dy: number): P[] => pts.map(([x, y]) => [x, y + dy]);
 
 /** A soft shadow on the floor under a thing. */
 function Shadow({ rx, rz, x = 0, z = 0, o = 0.5 }: { rx: number; rz: number; x?: number; z?: number; o?: number }) {
@@ -94,501 +66,122 @@ function Shadow({ rx, rz, x = 0, z = 0, o = 0.5 }: { rx: number; rz: number; x?:
 }
 
 /* ------------------------------------------------------------------ */
-/* Fries                                                                */
+/* The food itself: HOOK's own photos, every piece cut out on its own   */
 /* ------------------------------------------------------------------ */
 
-const FRY_TOPS = ["#f7d77a", "#f3c95e", "#efbd4c", "#f6d06c", "#e9b043"];
+/** The cut-outs in /hook/pieces and their pixel sizes (for the aspect ratio). */
+const PHOTOS = {
+  fillet: [520, 299],
+  fries: [560, 205],
+  lemon: [240, 242],
+  "nugget-1": [180, 127],
+  "nugget-2": [180, 169],
+  "finger-1": [150, 265],
+  "finger-2": [150, 253],
+  rings: [520, 170],
+  crispy: [520, 248],
+  grilled: [520, 221],
+  crown: [489, 276],
+  lettuce: [510, 162],
+  "dip-tartar": [200, 149],
+  "dip-mayo": [200, 149],
+  "dip-spicy": [200, 149],
+  "dip-ketchup": [200, 149],
+  "dip-chilli": [200, 149],
+} as const;
 
-function Fries({ seed }: { seed: number }) {
-  const rx = 92,
-    rz = 62,
-    H = 44;
-  const fries = Array.from({ length: 40 }, (_, i) => {
-    const a = rnd(seed + i * 3.1) * Math.PI * 2;
-    const rr = Math.sqrt(rnd(seed + i * 5.7));
-    const x = Math.cos(a) * rr * rx * 0.8;
-    const z = Math.sin(a) * rr * rz * 0.8;
-    const e = H * (1 - rr * rr) * (0.5 + 0.5 * rnd(seed + i * 7.3));
-    return {
-      x,
-      z,
-      e,
-      yaw: rnd(seed + i * 11.1) * Math.PI,
-      len: 58 + rnd(seed + i * 13.7) * 44,
-      w: 9 + rnd(seed + i * 17.3) * 2.5,
-      tone: Math.floor(rnd(seed + i * 19.9) * FRY_TOPS.length),
-      brown: rnd(seed + i * 23.3) < 0.12,
-    };
-  }).sort((a, b) => a.e - b.e || a.z - b.z);
+type PhotoName = keyof typeof PHOTOS;
+
+/** Every cut-out, for preloading. */
+export const PHOTO_URLS = Object.keys(PHOTOS).map((n) => `/hook/pieces/${n}.webp`);
+
+/**
+ * A cut-out, w world units wide. (x, y) is where it rests, as drawn: that
+ * point sits `anchor` of the way down the picture.
+ */
+function Pic({
+  name,
+  x = 0,
+  y = 0,
+  w,
+  anchor = 0.6,
+  flip = false,
+  flipY = false,
+  sy = 1,
+  rot = 0,
+}: {
+  name: PhotoName;
+  x?: number;
+  y?: number;
+  w: number;
+  anchor?: number;
+  flip?: boolean;
+  flipY?: boolean;
+  /** Squash (or stretch) it upright. */
+  sy?: number;
+  rot?: number;
+}) {
+  const [pw, ph] = PHOTOS[name];
+  const h = ((w * ph) / pw) * sy;
+  const t = [
+    `translate(${f(x)} ${f(y)})`,
+    rot ? `rotate(${f(rot)})` : "",
+    flip || flipY ? `scale(${flip ? -1 : 1} ${flipY ? -1 : 1})` : "",
+  ]
+    .join(" ")
+    .trim();
   return (
-    <g>
-      <Shadow rx={rx + 6} rz={rz + 6} o={0.55} />
-      {fries.map((fr, i) => {
-        const half = fr.len / 2,
-          hw = fr.w / 2;
-        const top = onFloor(
-          [
-            [half, hw],
-            [half, -hw],
-            [-half, -hw],
-            [-half, hw],
-          ],
-          fr.x,
-          fr.z,
-          fr.yaw,
-          fr.e + fr.w,
-        );
-        const body = hull([...top, ...shift(top, fr.w * 0.9 * HK)]);
-        const shine = onFloor(
-          [
-            [half - 5, -hw * 0.45],
-            [-half + 5, -hw * 0.45],
-          ],
-          fr.x,
-          fr.z,
-          fr.yaw,
-          fr.e + fr.w,
-        );
-        return (
-          <g key={i}>
-            <path
-              d={polyD(body)}
-              fill={fr.brown ? "#bd7a22" : "#d6a03a"}
-              stroke="#b98a3a"
-              strokeWidth="0.6"
-              strokeLinejoin="round"
-            />
-            <path d={polyD(top)} fill={fr.brown ? "#e3a23a" : FRY_TOPS[fr.tone]} />
-            <path
-              d={`M${f(shine[0]![0])} ${f(shine[0]![1])}L${f(shine[1]![0])} ${f(shine[1]![1])}`}
-              stroke="#fff4c4"
-              strokeWidth="2"
-              strokeLinecap="round"
-              opacity="0.55"
-            />
-          </g>
-        );
-      })}
-    </g>
+    <image
+      href={`/hook/pieces/${name}.webp`}
+      x={f(-w / 2)}
+      y={f(-h * anchor)}
+      width={f(w)}
+      height={f(h)}
+      transform={t}
+      preserveAspectRatio="none"
+    />
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Onion rings                                                          */
-/* ------------------------------------------------------------------ */
-
-const ellipseD = (cx: number, cy: number, rx: number, ry: number) =>
-  `M${f(cx - rx)} ${f(cy)}a${f(rx)} ${f(ry)} 0 1 0 ${f(2 * rx)} 0a${f(rx)} ${f(ry)} 0 1 0 ${f(-2 * rx)} 0Z`;
-
-function Ring({
+/** A cut-out resting on the floor at (x, z), raised by e. */
+function PicAt({
   x,
   z,
-  e,
-  R = 31,
-  r = 17,
-  th = 11,
-}: {
-  x: number;
-  z: number;
-  e: number;
-  R?: number;
-  r?: number;
-  th?: number;
-}) {
-  const [cx, cy] = at(x, z, e + th);
-  const d = th * HK;
-  return (
-    <g>
-      <path d={ellipseD(cx, cy + d, R, R * FK) + ellipseD(cx, cy + d, r, r * FK)} fill="#9a5216" fillRule="evenodd" />
-      <path d={ellipseD(cx, cy, R, R * FK) + ellipseD(cx, cy, r, r * FK)} fill="url(#hk-ring)" fillRule="evenodd" />
-      <path d={ellipseD(cx, cy, R, R * FK) + ellipseD(cx, cy, r, r * FK)} fill="url(#hk-crumbs)" fillRule="evenodd" />
-      <path
-        d={`M${f(cx - R * 0.78)} ${f(cy - R * FK * 0.45)}A${f(R * 0.9)} ${f(R * FK * 0.9)} 0 0 1 ${f(cx + R * 0.2)} ${f(cy - R * FK * 0.88)}`}
-        fill="none"
-        stroke="#ffe3a0"
-        strokeWidth="3"
-        strokeLinecap="round"
-        opacity="0.6"
-      />
-    </g>
-  );
+  e = 0,
+  ...rest
+}: { x: number; z: number; e?: number } & Omit<Parameters<typeof Pic>[0], "x" | "y">) {
+  const [px, py] = at(x, z, e);
+  return <Pic x={px} y={py} {...rest} />;
 }
 
-function Rings({ seed }: { seed: number }) {
-  const rings = Array.from({ length: 5 }, (_, i) => ({
-    x: -56 + i * 28 + (rnd(seed + i) - 0.5) * 10,
-    z: (i % 2 ? 14 : -10) + (rnd(seed + i * 3) - 0.5) * 12,
-    e: i === 2 ? 10 : 0,
-  })).sort((a, b) => a.e - b.e || a.z - b.z);
-  return (
-    <g>
-      <Shadow rx={94} rz={44} o={0.45} />
-      {rings.map((g, i) => (
-        <Ring key={i} {...g} />
-      ))}
-    </g>
-  );
-}
+const DIP_PHOTO: Record<SauceId, PhotoName> = {
+  tartar: "dip-tartar",
+  mayo: "dip-mayo",
+  spicy: "dip-spicy",
+  ketchup: "dip-ketchup",
+  chilli: "dip-chilli",
+};
 
-/* ------------------------------------------------------------------ */
-/* Lemon wedge                                                          */
-/* ------------------------------------------------------------------ */
-
-function Lemon({ seed }: { seed: number }) {
-  const flip = rnd(seed) < 0.5 ? -1 : 1;
-  const L = 44;
-  // Lying on its rind: the cut face looks up at us, the rind curls underneath.
-  const face = `M${-L} -8Q0 ${f(-46 * HK)} ${L} -8Q0 10 ${-L} -8Z`;
-  const rind = `M${-L} -8Q0 10 ${L} -8Q${L + 2} 4 ${L - 8} 10Q0 30 ${-L + 8} 10Q${-L - 2} 4 ${-L} -8Z`;
-  return (
-    <g transform={`scale(${flip} 1)`}>
-      <Shadow rx={46} rz={24} o={0.5} />
-      <path d={rind} fill="url(#hk-rind)" />
-      <path d={`M${-L + 10} 12Q0 26 ${L - 10} 12`} fill="none" stroke="#b48606" strokeWidth="2" opacity="0.35" />
-      <path d={face} fill="#fffbe8" />
-      <path d={`M${-L + 4} -8.5Q0 ${f(-41 * HK)} ${L - 4} -8.5Q0 6 ${-L + 4} -8.5Z`} fill="url(#hk-lemon)" />
-      <g stroke="#fffbe8" strokeWidth="1.6" strokeLinecap="round" opacity="0.9">
-        {[-0.75, -0.45, -0.15, 0.15, 0.45, 0.75].map((k) => (
-          <path key={k} d={`M0 2L${f(k * L * 0.92)} ${f(-8 - (1 - k * k) * 22 * HK * 0.9)}`} />
-        ))}
-      </g>
-      <ellipse cx="-12" cy={f(-14 * HK - 6)} rx="10" ry="2.4" fill="#ffffff" opacity="0.5" />
-      <circle cx="9" cy="-12" r="1.4" fill="#ffffff" opacity="0.8" />
-    </g>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Dip cup                                                              */
-/* ------------------------------------------------------------------ */
-
+/** A little black dip cup, filled. */
 export function Dip({ sauce }: { sauce: SauceId }) {
-  const c = SAUCE_COLORS[sauce];
-  const rT = 32,
-    rB = 25,
-    H = 30;
-  const yT = -H * HK;
-  const flecks = sauce === "tartar" ? "#6f9a45" : sauce === "chilli" ? "#8d1a08" : null;
-  const bodyD =
-    `M${-rT} ${f(yT)}L${-rB} 0A${rB} ${f(rB * FK)} 0 0 0 ${rB} 0L${rT} ${f(yT)}` +
-    `A${rT} ${f(rT * FK)} 0 0 1 ${-rT} ${f(yT)}Z`;
-  const surfaceY = yT + 5;
   return (
     <g>
-      <Shadow rx={36} rz={30} o={0.55} />
-      <path d={bodyD} fill={c.sauce} />
-      <path d={bodyD} fill={c.dark} opacity="0.25" />
-      <ellipse cx="0" cy={f(yT)} rx={rT} ry={f(rT * FK)} fill="#ffffff" opacity="0.35" />
-      <ellipse cx="0" cy={f(surfaceY)} rx={rT - 4} ry={f((rT - 4) * FK)} fill={c.sauce} />
-      <ellipse cx="-7" cy={f(surfaceY - 4)} rx="12" ry="5" fill={c.light} opacity="0.55" />
-      {flecks &&
-        Array.from({ length: 9 }, (_, i) => (
-          <circle
-            key={i}
-            cx={f((rnd(i * 2.3) - 0.5) * 40)}
-            cy={f(surfaceY + (rnd(i * 4.1) - 0.5) * 22)}
-            r="1.3"
-            fill={flecks}
-            opacity="0.75"
-          />
-        ))}
-      <path d={bodyD} fill="url(#hk-tub-front)" />
-      <ellipse
-        cx="0"
-        cy={f(yT)}
-        rx={rT}
-        ry={f(rT * FK)}
-        fill="none"
-        stroke="#ffffff"
-        strokeWidth="2.6"
-        opacity="0.85"
-      />
-      <ellipse
-        cx="0"
-        cy={f(yT + 1.5)}
-        rx={rT}
-        ry={f(rT * FK)}
-        fill="none"
-        stroke="#000000"
-        strokeWidth="0.8"
-        opacity="0.15"
-      />
+      <Shadow rx={38} rz={30} o={0.6} />
+      <Pic name={DIP_PHOTO[sauce]} w={78} anchor={0.74} />
     </g>
   );
-}
-
-/* ------------------------------------------------------------------ */
-/* Shrimp: grilled (shell on, head on) and crispy (breaded, tail out)   */
-/* ------------------------------------------------------------------ */
-
-/** A curled body along an arc: outline points (local floor units) and the spine. */
-function curl(len: number, bend: number, width: (t: number) => number) {
-  const R = len / bend;
-  const N = 16;
-  const spine: P[] = [];
-  const normal: P[] = [];
-  for (let i = 0; i <= N; i++) {
-    const th = -bend / 2 + (bend * i) / N;
-    spine.push([R * Math.sin(th), R - R * Math.cos(th)]);
-    normal.push([-Math.sin(th), Math.cos(th)]);
-  }
-  const left = spine.map((p, i): P => {
-    const w = width(i / N) / 2;
-    return [p[0] + normal[i]![0] * w, p[1] + normal[i]![1] * w];
-  });
-  const right = spine.map((p, i): P => {
-    const w = width(i / N) / 2;
-    return [p[0] - normal[i]![0] * w, p[1] - normal[i]![1] * w];
-  });
-  return { spine, normal, left, right, N };
 }
 
 type Placed = { x: number; z: number; yaw: number; e: number; seed: number };
 
-function GrilledShrimp({ x, z, yaw, e, seed }: Placed) {
-  const len = 78;
-  const c = curl(len, 1.9 + rnd(seed) * 0.5, (t) => (t < 0.32 ? 19 - t * 6 : t > 0.92 ? 5 : 17 - (t - 0.32) * 17));
-  const tr = (pts: P[], lift = e + 12) => onFloor(pts, x, z, yaw, lift);
-  const outline = tr([...c.left, ...[...c.right].reverse()]);
-  const under = shift(outline, 7 * HK);
-  const head = tr([...c.left.slice(0, 6), ...[...c.right.slice(0, 6)].reverse()]);
-  const tail = c.spine[c.N]!;
-  const tn = c.normal[c.N]!;
-  const fan = tr([
-    [tail[0] - tn[0] * 2, tail[1] - tn[1] * 2],
-    [tail[0] + tn[1] * 14 + tn[0] * 9, tail[1] - tn[0] * 14 + tn[1] * 9],
-    [tail[0] + tn[1] * 16, tail[1] - tn[0] * 16],
-    [tail[0] + tn[1] * 14 - tn[0] * 9, tail[1] - tn[0] * 14 - tn[1] * 9],
-  ]);
-  const seg = [0.38, 0.48, 0.58, 0.68, 0.78, 0.87].map((t) => Math.round(t * c.N));
-  const front = c.spine[0]!;
-  const fnorm = c.normal[0]!;
-  const ant = (k: number) =>
-    tr([
-      [front[0], front[1]],
-      [front[0] - fnorm[1] * 20 + fnorm[0] * 8 * k, front[1] + fnorm[0] * 20 + fnorm[1] * 8 * k],
-      [front[0] - fnorm[1] * 40 + fnorm[0] * 4 * k, front[1] + fnorm[0] * 40 + fnorm[1] * 20 * k],
-    ]);
-  const eye = tr([[front[0] - fnorm[1] * 2 + fnorm[0] * 6, front[1] + fnorm[0] * 2 + fnorm[1] * 6]])[0]!;
-  return (
-    <g>
-      <path d={smoothClosed(under)} fill="#a8371a" />
-      <path d={polyD(fan)} fill="#d9552c" stroke="#a8371a" strokeWidth="1" />
-      <path d={smoothClosed(outline)} fill="url(#hk-shrimp)" />
-      <path d={smoothClosed(head)} fill="#e2603a" opacity="0.85" />
-      <g stroke="#b13a1c" strokeWidth="1.6" fill="none" opacity="0.6">
-        {seg.map((i) => {
-          const [a, b] = tr([c.left[i]!, c.right[i]!]);
-          return <path key={i} d={`M${f(a![0])} ${f(a![1])}L${f(b![0])} ${f(b![1])}`} />;
-        })}
-      </g>
-      <path d={smoothOpen(ant(1))} stroke="#c64a26" strokeWidth="1.2" fill="none" opacity="0.8" />
-      <path d={smoothOpen(ant(-1))} stroke="#c64a26" strokeWidth="1" fill="none" opacity="0.7" />
-      <path
-        d={smoothOpen(
-          tr(c.spine.slice(5, 14).map((p, i) => [p[0] + c.normal[i + 5]![0] * 3, p[1] + c.normal[i + 5]![1] * 3])),
-        )}
-        stroke="#ffd2a8"
-        strokeWidth="3"
-        fill="none"
-        strokeLinecap="round"
-        opacity="0.55"
-      />
-      {[0.2, 0.5, 0.72].map((t, i) => {
-        const p = tr([c.spine[Math.round(t * c.N)]!])[0]!;
-        return (
-          <ellipse
-            key={i}
-            cx={f(p[0] + (rnd(seed + i) - 0.5) * 6)}
-            cy={f(p[1] + (rnd(seed + i * 2) - 0.5) * 4)}
-            rx="5"
-            ry="2.2"
-            fill="#5a2410"
-            opacity="0.45"
-          />
-        );
-      })}
-      <circle cx={f(eye[0])} cy={f(eye[1])} r="2.2" fill="#2a0e06" />
-    </g>
-  );
-}
-
-function CrispyShrimp({ x, z, yaw, e, seed }: Placed) {
-  const c = curl(64, 2.5 + rnd(seed) * 0.4, (t) => (t > 0.9 ? 12 : 24 - t * 10));
-  const tr = (pts: P[], lift = e + 14) => onFloor(pts, x, z, yaw, lift);
-  const outline = tr([...c.left, ...[...c.right].reverse()]);
-  const under = shift(outline, 9 * HK);
-  const tail = c.spine[c.N]!;
-  const tn = c.normal[c.N]!;
-  const fan = tr([
-    [tail[0] - tn[1] * 4, tail[1] + tn[0] * 4],
-    [tail[0] + tn[1] * 16 + tn[0] * 10, tail[1] - tn[0] * 16 + tn[1] * 10],
-    [tail[0] + tn[1] * 20, tail[1] - tn[0] * 20],
-    [tail[0] + tn[1] * 16 - tn[0] * 10, tail[1] - tn[0] * 16 - tn[1] * 10],
-  ]);
-  const bumps = c.left.map((p, i): P => [p[0] + (rnd(seed + i) - 0.5) * 3, p[1] + (rnd(seed + i * 7) - 0.5) * 3]);
-  const lumpy = tr([...bumps, ...[...c.right].reverse()]);
-  return (
-    <g>
-      <path d={polyD(fan)} fill="#e0482a" stroke="#9a2a12" strokeWidth="1" />
-      <path d={smoothClosed(under)} fill="#9c5016" />
-      <path d={smoothClosed(lumpy)} fill="url(#hk-crumb-top)" />
-      <path d={smoothClosed(lumpy)} fill="url(#hk-crumbs)" />
-      <path
-        d={smoothOpen(
-          tr(c.spine.slice(2, 12).map((p, i) => [p[0] + c.normal[i + 2]![0] * 5, p[1] + c.normal[i + 2]![1] * 5])),
-        )}
-        stroke="#ffd08a"
-        strokeWidth="3.5"
-        fill="none"
-        strokeLinecap="round"
-        opacity="0.45"
-      />
-    </g>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Nuggets, fish fingers, the fillet                                    */
-/* ------------------------------------------------------------------ */
-
-function Nugget({ x, z, yaw, e, seed }: Placed) {
-  const rx = 30 + rnd(seed) * 6,
-    rz = 23 + rnd(seed + 1) * 5,
-    th = 18;
-  const local: P[] = Array.from({ length: 14 }, (_, i) => {
-    const a = (i / 14) * Math.PI * 2;
-    const k = 1 + 0.1 * Math.sin(3 * a + seed) + 0.06 * Math.sin(5 * a + seed * 2);
-    return [Math.cos(a) * rx * k, Math.sin(a) * rz * k];
-  });
-  const top = onFloor(local, x, z, yaw, e + th);
-  const under = shift(top, th * HK * 0.85);
-  const [hx, hy] = at(x - 6, z - 6, e + th + 2);
-  return (
-    <g>
-      <path d={smoothClosed(under)} fill="#9a4b15" />
-      <path d={smoothClosed(top)} fill="url(#hk-crumb-top)" />
-      <path d={smoothClosed(top)} fill="url(#hk-crumbs)" />
-      <ellipse cx={f(hx)} cy={f(hy)} rx="13" ry="5" fill="#ffd9a0" opacity="0.35" />
-    </g>
-  );
-}
-
-function Finger({ x, z, yaw, e, seed }: Placed) {
-  const L = 44 + rnd(seed) * 4,
-    W = 12,
-    th = 14,
-    rc = 6;
-  const local: P[] = [];
-  for (const [cx, cz, a0] of [
-    [L - rc, W - rc, 0],
-    [-L + rc, W - rc, 90],
-    [-L + rc, -W + rc, 180],
-    [L - rc, -W + rc, 270],
-  ] as const) {
-    for (let k = 0; k <= 3; k++) {
-      const a = ((a0 + k * 30) * Math.PI) / 180;
-      local.push([cx + Math.cos(a) * rc, cz + Math.sin(a) * rc]);
-    }
-  }
-  const top = onFloor(local, x, z, yaw, e + th);
-  const body = hull([...top, ...shift(top, th * HK)]);
-  const shine = onFloor(
-    [
-      [L - 8, -4],
-      [-L + 8, -4],
-    ],
-    x,
-    z,
-    yaw,
-    e + th,
-  );
-  return (
-    <g>
-      <path d={polyD(body)} fill="#a0561a" />
-      <path d={smoothClosed(top)} fill="url(#hk-crumb-top)" />
-      <path d={smoothClosed(top)} fill="url(#hk-crumbs)" />
-      <path
-        d={`M${f(shine[0]![0])} ${f(shine[0]![1])}L${f(shine[1]![0])} ${f(shine[1]![1])}`}
-        stroke="#ffd59a"
-        strokeWidth="3"
-        strokeLinecap="round"
-        opacity="0.4"
-      />
-    </g>
-  );
-}
-
-function Fillet({ seed }: { seed: number }) {
-  const th = 20;
-  const yaw = (rnd(seed) - 0.5) * 0.35;
-  const N = 18;
-  // u from 0 (the thick, rounded head end) to 1 (the thin tail).
-  const half = (u: number) => 4 + 44 * Math.pow(Math.sin(Math.PI * Math.min(0.985, u)), 0.5) * (1 - 0.5 * u);
-  const top: P[] = [];
-  const bot: P[] = [];
-  for (let i = 0; i <= N; i++) {
-    const u = i / N;
-    const xx = -96 + u * 196;
-    const w = half(u);
-    top.push([xx, -w - (rnd(seed + i) - 0.5) * 5]);
-    bot.push([xx, w + (rnd(seed + i * 3) - 0.5) * 5]);
-  }
-  const local = [...top, ...bot.reverse()];
-  const face = onFloor(local, 0, 0, yaw, th);
-  const under = shift(face, th * HK);
-  const bubbles = Array.from(
-    { length: 9 },
-    (_, i): P => [(rnd(seed + i * 2.2) - 0.5) * 150, (rnd(seed + i * 3.7) - 0.5) * 44],
-  );
-  return (
-    <g>
-      <Shadow rx={104} rz={48} o={0.5} />
-      <path d={smoothClosed(under)} fill="#a65c1a" />
-      <path d={smoothClosed(face)} fill="url(#hk-batter)" />
-      <path d={smoothClosed(face)} fill="url(#hk-pores)" opacity="0.8" />
-      {onFloor(bubbles, 0, 0, yaw, th).map(([bx, by], i) => (
-        <ellipse
-          key={i}
-          cx={f(bx)}
-          cy={f(by)}
-          rx={f(4 + rnd(seed + i) * 5)}
-          ry={f(2 + rnd(seed + i) * 2)}
-          fill="#ffe2a6"
-          opacity="0.55"
-        />
-      ))}
-      <path
-        d={smoothOpen(
-          onFloor(
-            top.slice(3, 15).map(([xx, zz]) => [xx, zz + 9]),
-            0,
-            0,
-            yaw,
-            th,
-          ),
-        )}
-        stroke="#fff0c8"
-        strokeWidth="4"
-        fill="none"
-        strokeLinecap="round"
-        opacity="0.45"
-      />
-    </g>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Portions: a tap puts in a handful, laid out loosely                  */
-/* ------------------------------------------------------------------ */
-
-function cluster(seed: number, slots: [number, number][], yaw: number, jitter = 0.4) {
+/** A handful laid out loosely: slots jittered by the seed, back to front. */
+function cluster(seed: number, slots: [number, number][], jitter = 1) {
   return slots
     .map(
       ([x, z], i): Placed => ({
-        x: x + (rnd(seed + i * 1.3) - 0.5) * 8,
-        z: z + (rnd(seed + i * 2.9) - 0.5) * 6,
-        yaw: yaw + (rnd(seed + i * 4.1) - 0.5) * jitter,
+        x: x + (rnd(seed + i * 1.3) - 0.5) * 8 * jitter,
+        z: z + (rnd(seed + i * 2.9) - 0.5) * 6 * jitter,
+        yaw: (rnd(seed + i * 4.1) - 0.5) * 10 * jitter,
         e: 0,
         seed: seed + i * 17,
       }),
@@ -597,103 +190,105 @@ function cluster(seed: number, slots: [number, number][], yaw: number, jitter = 
 }
 
 function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
+  const flip = rnd(seed * 3.7) > 0.5;
   switch (kind) {
     case "fries":
-      return <Fries seed={seed} />;
+      // handfuls heaped back to front make the mound
+      return (
+        <g>
+          <Shadow rx={104} rz={70} o={0.6} />
+          <PicAt name="fries" x={-10} z={-40} w={196} flip={!flip} rot={-2} anchor={0.6} />
+          <PicAt name="fries" x={12} z={-18} e={12} w={206} flip={flip} rot={3} anchor={0.6} />
+          <PicAt name="fries" x={-8} z={6} e={16} w={210} flip={!flip} rot={-4} anchor={0.6} />
+          <PicAt name="fries" x={6} z={30} e={6} w={200} flip={flip} rot={2} anchor={0.6} />
+        </g>
+      );
     case "rings":
-      return <Rings seed={seed} />;
+      return (
+        <g>
+          <Shadow rx={94} rz={44} o={0.5} />
+          <Pic name="rings" w={194} flip={flip} anchor={0.56} />
+        </g>
+      );
     case "lemon":
-      return <Lemon seed={seed} />;
+      return (
+        <g>
+          <Shadow rx={42} rz={24} o={0.5} />
+          <Pic name="lemon" w={90} flip={flip} anchor={0.6} />
+        </g>
+      );
     case "fillet":
-      return <Fillet seed={seed} />;
+      return (
+        <g>
+          <Shadow rx={104} rz={46} o={0.55} />
+          <Pic name="fillet" w={226} flip={flip} anchor={0.56} />
+        </g>
+      );
     case "grilled":
       return (
         <g>
-          <Shadow rx={92} rz={56} o={0.45} />
-          {cluster(
-            seed,
-            [
-              [-60, -14],
-              [-30, -6],
-              [0, 2],
-              [30, 8],
-              [58, 16],
-            ],
-            1.25,
-            0.3,
-          ).map((s, i) => (
-            <GrilledShrimp key={i} {...s} />
-          ))}
-          {Array.from({ length: 6 }, (_, i) => {
-            const [px, py] = at((rnd(seed + i * 5) - 0.5) * 150, (rnd(seed + i * 9) - 0.5) * 70, 16);
-            return (
-              <g key={i}>
-                <circle cx={f(px)} cy={f(py)} r="3.2" fill="#1d1712" />
-                <circle cx={f(px - 1)} cy={f(py - 1)} r="1" fill="#8d8378" />
-              </g>
-            );
-          })}
+          <Shadow rx={94} rz={54} o={0.5} />
+          <Pic name="grilled" w={212} flip={flip} anchor={0.55} />
         </g>
       );
     case "crispy":
       return (
         <g>
-          <Shadow rx={90} rz={58} o={0.45} />
-          {cluster(
-            seed,
-            [
-              [-50, -22],
-              [0, -24],
-              [50, -20],
-              [-52, 20],
-              [0, 22],
-              [52, 22],
-            ],
-            0.3,
-            1.4,
-          ).map((s, i) => (
-            <CrispyShrimp key={i} {...s} />
-          ))}
+          <Shadow rx={90} rz={56} o={0.5} />
+          <Pic name="crispy" w={206} flip={flip} anchor={0.55} />
         </g>
       );
     case "nuggets":
       return (
         <g>
-          <Shadow rx={90} rz={56} o={0.45} />
-          {cluster(
-            seed,
-            [
-              [-56, -22],
-              [0, -26],
-              [56, -20],
-              [-54, 22],
-              [2, 20],
-              [58, 24],
-            ],
-            0,
-            1.2,
-          ).map((s, i) => (
-            <Nugget key={i} {...s} />
+          <Shadow rx={90} rz={56} o={0.5} />
+          {cluster(seed, [
+            [-56, -22],
+            [0, -26],
+            [56, -20],
+            [-54, 22],
+            [2, 20],
+            [58, 24],
+          ]).map((s, i) => (
+            <PicAt
+              key={i}
+              name={i % 2 ? "nugget-2" : "nugget-1"}
+              x={s.x}
+              z={s.z}
+              w={i % 2 ? 62 : 70}
+              flip={rnd(s.seed) > 0.5}
+              rot={s.yaw * 0.6}
+              anchor={0.62}
+            />
           ))}
         </g>
       );
     case "fingers":
+      // five fingers side by side, leaning together like on HOOK's plate
       return (
         <g>
-          <Shadow rx={84} rz={60} o={0.45} />
+          <Shadow rx={82} rz={56} o={0.55} />
           {cluster(
             seed,
             [
-              [-10, -44],
-              [-4, -22],
-              [2, 0],
-              [8, 22],
-              [14, 44],
+              [-52, -4],
+              [-26, 4],
+              [0, -2],
+              [26, 6],
+              [52, 0],
             ],
-            -0.32,
-            0.2,
+            0.6,
           ).map((s, i) => (
-            <Finger key={i} {...s} />
+            <PicAt
+              key={i}
+              name={i % 2 ? "finger-2" : "finger-1"}
+              x={s.x}
+              z={s.z}
+              w={i % 2 ? 50 : 52}
+              flip={flip}
+              rot={s.yaw * 0.8 + (i - 2) * 3}
+              anchor={0.55}
+            />
           ))}
         </g>
       );
@@ -705,7 +300,7 @@ function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
  * height), for packing; and the drawing's box around its floor point.
  */
 /** The portions are drawn at this size in the box, so they fill it the way HOOK packs it. */
-export const FOOD_SCALE = 1.22;
+export const FOOD_SCALE = 1.36;
 
 const RAW_FOOTPRINT: Record<PieceKind | "dip", { rx: number; rz: number; h: number }> = {
   fries: { rx: 96, rz: 66, h: 44 },
@@ -806,45 +401,6 @@ function band(rxTop: number, ryTop: number, yTop: number, rxBot: number, ryBot: 
   );
 }
 
-/** A wobbly superellipse outline, for the breaded fish patty. */
-function patty(a: number, b: number, y: number, seed: number) {
-  const pts: P[] = [];
-  const N = 40;
-  for (let i = 0; i < N; i++) {
-    const t = (i / N) * Math.PI * 2;
-    const c = Math.cos(t),
-      s = Math.sin(t);
-    const n = 3.2;
-    const rr =
-      1 + 0.03 * Math.sin(t * 5 + seed) + 0.018 * Math.sin(t * 11 + seed * 2) + 0.01 * Math.sin(t * 23 + seed * 3);
-    pts.push([
-      a * rr * Math.sign(c) * Math.pow(Math.abs(c), 2 / n),
-      y + b * rr * Math.sign(s) * Math.pow(Math.abs(s), 2 / n),
-    ]);
-  }
-  return pts;
-}
-
-/** Front half of an outline (points below its centre), left to right. */
-function frontHalf(pts: P[], cy: number) {
-  return pts.filter((p) => p[1] >= cy - 0.01).sort((p, q) => p[0] - q[0]);
-}
-
-const FISH_TOP = patty(122, 122 * K, -HEIGHT.fish, 1.3);
-const FISH_BOT = patty(117, 117 * K, 0, 2.1);
-const FISH_SIDE = (() => {
-  const top = frontHalf(FISH_TOP, -HEIGHT.fish);
-  const bot = frontHalf(FISH_BOT, 0);
-  const left = top[0]!,
-    right = top[top.length - 1]!;
-  return (
-    smoothOpen([left, ...bot, right]) +
-    `L${f(right[0])} ${f(right[1])}` +
-    smoothOpen([...top].reverse()).replace(/^M[^C]*/, "") +
-    "Z"
-  );
-})();
-
 function lettuceOutline(rx: number, ry: number, y: number, seed: number, droop: number) {
   const pts: P[] = [];
   const N = 64;
@@ -894,29 +450,6 @@ const CHEESE = (() => {
   );
 })();
 
-const CROWN_W = 116;
-const CROWN_H = 98;
-const CROWN =
-  `M${-CROWN_W} 0` +
-  `C${-CROWN_W} ${-CROWN_H * 0.58} ${-CROWN_W * 0.6} ${-CROWN_H} 0 ${-CROWN_H}` +
-  `C${CROWN_W * 0.6} ${-CROWN_H} ${CROWN_W} ${-CROWN_H * 0.58} ${CROWN_W} 0` +
-  `A${CROWN_W} ${f(CROWN_W * K)} 0 0 1 ${-CROWN_W} 0Z`;
-/** Seeds on the crown: x, height as a share of the dome, tilt. */
-const SESAME = [
-  [-62, -0.42, -20],
-  [-30, -0.77, -6],
-  [6, -0.87, 4],
-  [40, -0.75, 14],
-  [70, -0.46, 24],
-  [-6, -0.58, 0],
-  [28, -0.46, 10],
-  [-44, -0.19, -14],
-  [-86, -0.29, -24],
-  [88, -0.27, 26],
-  [-16, -0.33, -6],
-].map(([x, h, r]) => [x!, f(h! * CROWN_H), r!] as const);
-const CROWN_BASE_ARC = `M${-CROWN_W + 3} 2A${CROWN_W - 3} ${f((CROWN_W - 3) * K)} 0 0 0 ${CROWN_W - 3} 2`;
-
 function TomatoSlice({ x = 0, y = 0, rot = 0 }: { x?: number; y?: number; rot?: number }) {
   const rx = 54,
     ry = 54 * K,
@@ -933,14 +466,14 @@ function TomatoSlice({ x = 0, y = 0, rot = 0 }: { x?: number; y?: number; rot?: 
         fill="none"
         stroke="#ff9b7d"
         strokeWidth="3"
-        opacity="0.55"
+        opacity="0.3"
       />
       {[-1, 1].flatMap((sx) =>
         [-1, 1].map((sy) => (
           <g key={`${sx}${sy}`} transform={`translate(${sx * 21} ${-th + sy * 8})`}>
-            <ellipse rx="13" ry="6" fill="#ffb59b" opacity="0.85" />
-            <ellipse cx={-3.4} cy={-0.4} rx="2.4" ry="1.5" fill="#ffe7a8" />
-            <ellipse cx={3.2} cy={0.6} rx="2.2" ry="1.4" fill="#ffe7a8" />
+            <ellipse rx="13" ry="6" fill="#f0826a" opacity="0.6" />
+            <ellipse cx={-3.4} cy={-0.4} rx="2.2" ry="1.3" fill="#f6d79a" opacity="0.7" />
+            <ellipse cx={3.2} cy={0.6} rx="2" ry="1.2" fill="#f6d79a" opacity="0.7" />
           </g>
         )),
       )}
@@ -994,42 +527,34 @@ function PickleSlice({ x = 0, y = 0, rot = 0 }: { x?: number; y?: number; rot?: 
   );
 }
 
+/** The top bun: HOOK's own brioche, from the photo. */
 function Crown() {
-  return (
-    <g>
-      <path d={CROWN} fill="url(#hk-crown)" />
-      <path d={CROWN} fill="url(#hk-crown-base)" />
-      <path d={CROWN_BASE_ARC} fill="none" stroke="#f5d9a3" strokeWidth="3" opacity="0.9" />
-      <ellipse cx="-38" cy="-68" rx="46" ry="17" fill="url(#hk-gloss)" transform="rotate(-14 -38 -68)" />
-      <ellipse cx="44" cy="-60" rx="17" ry="6" fill="url(#hk-gloss)" opacity="0.5" transform="rotate(18 44 -60)" />
-      {SESAME.map(([sx, sy, r], i) => (
-        <ellipse
-          key={i}
-          cx={sx}
-          cy={sy}
-          rx="2.2"
-          ry="1"
-          fill="#fff1d2"
-          opacity="0.55"
-          transform={`rotate(${r} ${sx} ${sy})`}
-        />
-      ))}
-    </g>
-  );
+  return <Pic name="crown" w={246} y={22} anchor={1} />;
 }
 
+/** The bottom bun: a toasted cut face over the brioche's own crust, taken from the photo. */
 function BunHeel() {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const rxT = 113,
     ryT = 113 * K,
     yT = -HEIGHT.bun;
+  const side = band(rxT, ryT, yT, 104, 104 * K, 0);
   return (
     <g>
+      <defs>
+        <clipPath id={`h${uid}`}>
+          <path d={side} />
+        </clipPath>
+      </defs>
       <ellipse cx="0" cy="6" rx="128" ry={f(128 * K)} fill="url(#hk-shadow)" opacity="0.6" />
-      <path d={band(rxT, ryT, yT, 104, 104 * K, 0)} fill="url(#hk-bun-side)" />
-      <path d={band(rxT, ryT, yT, 104, 104 * K, 0)} fill="url(#hk-bun-side-shine)" />
+      <path d={side} fill="url(#hk-bun-side)" />
+      <g clipPath={`url(#h${uid})`}>
+        <Pic name="crown" w={250} y={60} sy={0.9} anchor={1} />
+      </g>
+      <path d={side} fill="url(#hk-bun-side-shine)" opacity="0.5" />
       <ellipse cx="0" cy={yT} rx={rxT} ry={f(ryT)} fill="url(#hk-bun-cut)" />
-      <ellipse cx="0" cy={yT} rx={rxT - 4} ry={f(ryT - 2)} fill="url(#hk-pores)" />
-      <ellipse cx="0" cy={yT} rx={rxT} ry={f(ryT)} fill="none" stroke="#c98a3d" strokeWidth="2.4" />
+      <ellipse cx="0" cy={yT} rx={rxT} ry={f(ryT)} fill="#000" filter="url(#hk-grain-photo)" opacity="0.5" />
+      <ellipse cx="0" cy={yT} rx={rxT} ry={f(ryT)} fill="none" stroke="#b9772f" strokeWidth="3" opacity="0.8" />
     </g>
   );
 }
@@ -1039,17 +564,8 @@ function LayerShapes({ kind }: { kind: LayerKind | "crown" }) {
     case "bun":
       return <BunHeel />;
     case "fish":
-      return (
-        <g>
-          <path d={FISH_SIDE} fill="url(#hk-fish-side)" />
-          <path d={FISH_SIDE} fill="url(#hk-crumbs)" />
-          <path d={FISH_SIDE} fill="url(#hk-fish-side-shade)" />
-          <path d={smoothClosed(FISH_TOP)} fill="url(#hk-fish-top)" />
-          <path d={smoothClosed(FISH_TOP)} fill="url(#hk-crumbs)" />
-          <path d={smoothClosed(FISH_TOP)} fill="none" stroke="#f7c062" strokeWidth="2" opacity="0.7" />
-          <ellipse cx="-34" cy={-HEIGHT.fish - 18} rx="48" ry="11" fill="#fff3cf" opacity="0.3" />
-        </g>
-      );
+      // the battered fillet, sticking out past the bun the way HOOK makes it
+      return <Pic name="fillet" w={268} y={-HEIGHT.fish * 0.5} rot={-17} anchor={0.5} />;
     case "cheese":
       return (
         <g>
@@ -1070,6 +586,8 @@ function LayerShapes({ kind }: { kind: LayerKind | "crown" }) {
         <g>
           <path d={LETTUCE_UNDER} fill="url(#hk-lettuce-under)" />
           <path d={LETTUCE_TOP} fill="url(#hk-lettuce)" />
+          <path d={LETTUCE_TOP} fill="#000" filter="url(#hk-grain-photo)" opacity="0.45" />
+          <Pic name="lettuce" w={270} y={30} anchor={0.5} />
           <g fill="none" stroke="#e4f7b4" strokeLinecap="round" opacity="0.55">
             {LETTUCE_VEINS.map(([d, w], i) => (
               <path key={i} d={d} strokeWidth={w} />
@@ -1172,12 +690,12 @@ export function SauceArt({
           d={d}
           fill="none"
           stroke={c.dark}
-          strokeWidth="10"
+          strokeWidth="7.5"
           strokeLinecap="round"
           opacity="0.4"
           transform="translate(0 2.6)"
         />
-        <path d={d} fill="none" stroke={c.sauce} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={d} fill="none" stroke={c.sauce} strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
         {drips.map(([x, y], i) => (
           <path
             key={i}
@@ -1200,7 +718,7 @@ export function SauceArt({
           d={d}
           fill="none"
           stroke={c.light}
-          strokeWidth="2.4"
+          strokeWidth="1.6"
           strokeLinecap="round"
           opacity="0.65"
           transform="translate(-0.8 -2)"

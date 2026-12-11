@@ -29,14 +29,14 @@ Where things are:
 - `_lib/box-geometry.ts`: the box is a real 3D box projected through a small pinhole camera into SVG. The floor, the lid, the paper flap, the drop zone and where the hook catches the box all come from there; `unproject` turns a drop point back into a spot on the floor.
 - `_lib/fly.ts`: the flights (Web Animations API), the landing squash, the bottle squeeze and the hop out of the box.
 - `_lib/order.ts`: the receipt (kinds, burgers, deals, total) and the text copied for Wolt.
-- `_components/art/`: the kraft box (`BoxArt`), all the food as SVG drawn for the box's camera (`food.tsx`: fries, shrimp, nuggets, fingers, fillet, rings, lemon, dip cup, burger layers and the sauce zigzag) and the bottles; shared gradients in `art/Defs.tsx`.
+- `_components/art/`: the kraft box (`BoxArt`), the food (`food.tsx`) and the bottles; shared gradients and filters in `art/Defs.tsx`. The food is HOOK's own photos: every piece is cut out on its own (`public/hook/pieces/`: fries, fillet, fingers, nuggets, crispy and grilled shrimp, onion rings, lemon, the dip cup in five sauces, the top bun, the lettuce) and laid out in the box, so a portion of nuggets is six separate nuggets. The burger's top bun, fish and lettuce come from the photo too; the bottom bun's crust is the photo's, cut to shape; cheese, tomato, pickles and the sauce zigzag are still drawn.
 - `prefers-reduced-motion` turns the flights and the lid swing off; things then appear in place.
 
 ## Content and prices
 
 - `_data/menu.ts` holds every piece and its price, HOOK's plates as packs, and the deals.
 - Fries (€1.50), onion rings (€1.50) and a dip (€0.50) are HOOK's Wolt prices (December 2026). HOOK doesn't sell the other pieces alone, so their prices are split from the plates: a main costs its plate's Wolt price minus fries and dip (fillet, fingers and nuggets €3.90, crispy shrimp €5.90, grilled shrimp €4.90), and the burger is a €1.00 bun plus a €1.60 fish (with fries that's the €4.10 Fish Burger plate). Cheese is €0.50, salad, tomato, pickles and lemon are free. **These split prices are placeholders: confirm them with HOOK before launch.**
-- The plate photos in `public/hook/products/` are HOOK's own product shots, cut out of their backgrounds, used on the offer buttons.
+- The plate photos in `public/hook/products/` are HOOK's own product shots, cut out of their backgrounds, used on the offer buttons. The pieces in `public/hook/pieces/` are cut from the same shots (the dips are one cup recoloured per sauce). They are small (the shots are 600 px wide); sharper originals from HOOK would make them crisper.
 - `_data/venue.ts` holds the address, phone and links.
 - **The logo is a redraw**: `_components/Logo.tsx`, plus `public/hook/brand/` as standalone SVGs. The wordmark is rebuilt from the packaging using Titan One and Fredoka outlines. Swap in HOOK's original logo file once the client provides it.
 - Fonts (Titan One, Anton, Rubik and Courier Prime, all under the OFL) are self-hosted in `_fonts/`.

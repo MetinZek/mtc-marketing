@@ -78,7 +78,7 @@ export function placeNew(items: Item[], kind: ItemKind, target?: { x: number; z:
   const x0 = FLOOR.x0 + mx,
     x1 = FLOOR.x1 - mx;
   const z0 = FLOOR.z0 + fp.rz * 0.7,
-    z1 = FLOOR.z1 - fp.rz * 0.85;
+    z1 = FLOOR.z1 - fp.rz * 0.85 - (kind === "burger" ? 0 : 16);
   const others = items.map((it) => ({ ...footprint(it), x: it.x, z: it.z, it }));
   const [px, pz] = PREFER[kind];
   let best = { x: 0, z: 0, score: -Infinity };
@@ -94,7 +94,7 @@ export function placeNew(items: Item[], kind: ItemKind, target?: { x: number; z:
       }
       let score = Math.min(clear, 1.15) * 10 - blocked * 40;
       // Low food at the very front hides behind the wall; the paper flap covers the front left.
-      if (fp.h < 40) score -= Math.max(0, z - 60) / 18;
+      if (kind !== "burger") score -= Math.max(0, z - 40) / 12;
       const under = x - fp.rx * 0.5 < flap.hides.x1 && z + fp.rz * 0.3 > flap.hides.z0;
       if (under) score -= 7;
       if (target) score -= Math.hypot(x - target.x, (z - target.z) * 1.3) / 9;

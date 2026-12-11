@@ -27,10 +27,10 @@ export const FLOOR_K = SIN_E;
 export const HEIGHT_K = COS_E;
 
 /** Outer width, depth and wall height; wall thickness. One big compartment, like HOOK's real box. */
-export const BOX = { w: 560, d: 330, h: 74, t: 6 } as const;
+export const BOX = { w: 560, d: 330, h: 98, t: 6 } as const;
 
 /** The box art's viewBox, and where the world origin lands in it. */
-export const VIEW = { w: 620, h: 560, ox: 310, oy: 404 } as const;
+export const VIEW = { w: 620, h: 560, ox: 310, oy: 412 } as const;
 
 /** How far the lid opens, in degrees from shut. */
 export const LID_OPEN = 94;

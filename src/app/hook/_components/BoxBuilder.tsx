@@ -9,7 +9,7 @@ import { burgerLine, orderText, receipt } from "../_lib/order";
 import { layoutItems, openBurger, placeNew, sprite, type Item, type Layer } from "../_lib/packing";
 import { BoxBack, BoxFront, applyLid } from "./art/BoxArt";
 import { BottleArt } from "./art/BottleArt";
-import { BunArt, LayerArt, PieceArt, SauceArt } from "./art/food";
+import { BunArt, LayerArt, PHOTO_URLS, PieceArt, SauceArt } from "./art/food";
 import { HookGlyph } from "./Logo";
 import { RollingPrice } from "./RollingPrice";
 
@@ -140,6 +140,10 @@ function visibleArt(root: ParentNode | null, id: PickId) {
 /* ------------------------------------------------------------------ */
 
 export function BoxBuilder() {
+  // the food photos, fetched once the page is up so nothing pops in mid-flight
+  useEffect(() => {
+    for (const href of PHOTO_URLS) new Image().src = href;
+  }, []);
   const [state, setState] = useState(initial);
   /** The latest state, for handlers that run between renders (a plate packing itself). */
   const live = useRef(initial);
