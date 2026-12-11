@@ -1,4 +1,4 @@
-import type { BottleId } from "../../_data/products";
+import type { SauceId } from "../../_data/menu";
 import { SAUCE_COLORS } from "./Defs";
 
 /**
@@ -14,14 +14,21 @@ export function BottleArt({
   sauce,
   className,
   shadow = true,
+  ...rest
 }: {
-  sauce: BottleId;
+  sauce: SauceId;
   className?: string;
   shadow?: boolean;
-}) {
+} & React.SVGProps<SVGSVGElement>) {
   const c = SAUCE_COLORS[sauce];
   return (
-    <svg viewBox={`0 0 ${BOTTLE_BOX.w} ${BOTTLE_BOX.h}`} className={className} aria-hidden="true" overflow="visible">
+    <svg
+      viewBox={`0 0 ${BOTTLE_BOX.w} ${BOTTLE_BOX.h}`}
+      className={className}
+      aria-hidden="true"
+      overflow="visible"
+      {...rest}
+    >
       {shadow && <ellipse cx="44" cy="211" rx="40" ry="8" fill="url(#hk-shadow)" />}
       <path d="M38.2 1.5Q40 0 41.8 1.5L47 28H33Z" fill={c.cap} />
       <path d="M40 2L43.5 27" stroke="#ffffff" strokeOpacity="0.35" strokeWidth="1.2" />

@@ -1,7 +1,7 @@
 /**
- * The little flights: a product arcing from the counter into the box, a
- * bottle swooping over the box to fill a sauce cup, a product hopping back
- * out. Flyers are copies drawn in a fixed layer above the page, so nothing
+ * The little flights: food arcing from the counter into the box, a bottle
+ * swooping over the box to fill a dip cup or dress the burger, food hopping
+ * back out. Flyers are copies drawn in a fixed layer above the page, so nothing
  * clips them on the way; when one lands, the real thing (already in place,
  * hidden) takes over.
  */
@@ -24,6 +24,14 @@ export function makeFlyer(layer: HTMLElement, art: Element, at: DOMRect) {
   // The original may be dimmed or hidden while it's away; the copy isn't.
   copy.style.removeProperty("opacity");
   copy.style.removeProperty("visibility");
+  copy.removeAttribute("data-flying");
+  copy.removeAttribute("data-key");
+  // Sprites in the box are placed with inline left/top; the flyer box does that.
+  copy.style.removeProperty("position");
+  copy.style.removeProperty("left");
+  copy.style.removeProperty("top");
+  copy.style.removeProperty("width");
+  copy.style.removeProperty("height");
   el.appendChild(copy);
   layer.appendChild(el);
   return el;
@@ -171,7 +179,7 @@ export function slideHome(el: HTMLElement, home: DOMRect) {
   return anim.finished.then(() => el.remove());
 }
 
-/** A sauce cup popping up under the nozzle. */
+/** A sauce cup popping up under the nozzle, or something "Kthe" put back. */
 export function popIn(el: Element) {
   el.animate(
     [

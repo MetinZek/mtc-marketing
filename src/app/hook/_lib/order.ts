@@ -1,44 +1,96 @@
-import { categories, productById, type Category } from "../_data/products";
+import { deals, pickById, type PieceKind, type SauceId } from "../_data/menu";
 import { euro } from "../_data/venue";
-import type { Line } from "./box-layout";
+import type { Item } from "./packing";
 
-export type ReceiptLine = {
-  id: string;
-  label: string;
-  qty: number;
-  cents: number;
-  /** What the same would have cost before the offer. */
-  was?: number;
-};
-export type ReceiptGroup = { id: Category; label: string; lines: ReceiptLine[] };
+export type ReceiptLine = { key: string; label: string; detail?: string; qty: number; cents: number };
+export type ReceiptGroup = { id: string; label: string; lines: ReceiptLine[] };
 
-/** The receipt: what's in the box by menu section, the total and what the offers saved. */
-export function receipt(lines: Line[]) {
-  const groups: ReceiptGroup[] = categories.map((c) => ({ id: c.id, label: c.label, lines: [] }));
-  let total = 0;
-  let saved = 0;
-  let count = 0;
-  for (const l of lines) {
-    const p = productById[l.id];
-    if (!p || l.qty <= 0) continue;
-    const cents = p.price * l.qty;
-    total += cents;
-    count += l.qty;
-    if (p.was) saved += (p.was - p.price) * l.qty;
-    groups
-      .find((g) => g.id === p.category)
-      ?.lines.push({ id: p.id, label: p.name, qty: l.qty, cents, was: p.was ? p.was * l.qty : undefined });
+const MAINS: PieceKind[] = ["fillet", "fingers", "nuggets", "crispy", "grilled"];
+const SIDES: PieceKind[] = ["fries", "rings", "lemon"];
+const DIPS: SauceId[] = ["tartar", "spicy", "chilli", "ketchup", "mayo"];
+
+/** A burger's name, what's in it and its price. */
+export function burgerLine(item: Item) {
+  const layers = item.layers ?? [];
+  const fish = layers.filter((l) => l.kind === "fish").length;
+  const parts = layers
+    .filter((l) => l.kind !== "bun" && l.kind !== "crown" && l.kind !== "fish")
+    .map((l) => (l.kind === "sauce" ? pickById[l.sauce!].name : pickById[l.kind as "cheese"].name).toLowerCase());
+  const cents = layers.reduce((s, l) => s + (l.kind === "sauce" || l.kind === "crown" ? 0 : pickById[l.kind].price), 0);
+  const label =
+    fish === 0
+      ? "Burger pa peshk"
+      : fish === 1
+        ? "Fish Burger"
+        : fish === 2
+          ? "Double Fish Burger"
+          : `Fish Burger me ${fish} peshq`;
+  return { label, detail: parts.length ? parts.join(" · ") : undefined, cents };
+}
+
+/** The receipt: what's in the box by kind, the total and what HOOK's deals took off. */
+export function receipt(items: Item[]) {
+  const count = new Map<string, number>();
+  for (const it of items) {
+    const k = it.kind === "dip" ? `dip:${it.sauce}` : it.kind;
+    count.set(k, (count.get(k) ?? 0) + 1);
   }
-  return { groups: groups.filter((g) => g.lines.length > 0), total, saved, count };
+  const portion = (k: PieceKind): ReceiptLine[] => {
+    const qty = count.get(k) ?? 0;
+    if (!qty) return [];
+    const p = pickById[k];
+    return [{ key: k, label: p.name, detail: p.note, qty, cents: p.price * qty }];
+  };
+  const groups: ReceiptGroup[] = [
+    { id: "peshk", label: "Peshk & karkaleca", lines: MAINS.flatMap(portion) },
+    {
+      id: "burger",
+      label: "Burger",
+      lines: items.filter((it) => it.kind === "burger").map((it) => ({ key: `b${it.uid}`, qty: 1, ...burgerLine(it) })),
+    },
+    { id: "anash", label: "Anash", lines: SIDES.flatMap(portion) },
+    {
+      id: "salca",
+      label: "Salca",
+      lines: DIPS.flatMap((s) => {
+        const qty = count.get(`dip:${s}`) ?? 0;
+        return qty ? [{ key: `dip:${s}`, label: pickById[s].name, qty, cents: pickById[s].price * qty }] : [];
+      }),
+    },
+  ].filter((g) => g.lines.length > 0);
+
+  const subtotal = groups.reduce((s, g) => s + g.lines.reduce((t, l) => t + l.cents, 0), 0);
+
+  // HOOK's deals, as many times as the box holds them.
+  const have: Record<string, number> = {
+    ...Object.fromEntries(count),
+    dip: items.filter((it) => it.kind === "dip").length,
+  };
+  const applied: { name: string; times: number; saved: number }[] = [];
+  for (const d of deals) {
+    const parts = Object.entries(d.needs) as [PieceKind | "dip", number][];
+    const times = Math.min(...parts.map(([k, n]) => Math.floor((have[k] ?? 0) / n)));
+    if (times <= 0) continue;
+    const full = parts.reduce((s, [k, n]) => s + (k === "dip" ? pickById.tartar.price : pickById[k].price) * n, 0);
+    const saved = (full - d.price) * times;
+    if (saved <= 0) continue;
+    for (const [k, n] of parts) have[k] = (have[k] ?? 0) - n * times;
+    applied.push({ name: d.name, times, saved });
+  }
+  const saved = applied.reduce((s, a) => s + a.saved, 0);
+  return { groups, deals: applied, subtotal, saved, total: subtotal - saved, count: items.length };
 }
 
 /** The order as plain text, for pasting into the note on Wolt or reading out on the phone. */
-export function orderText(lines: Line[], mode: "pickup" | "delivery") {
-  const r = receipt(lines);
-  const rows = r.groups.flatMap((g) => g.lines.map((l) => `${l.qty}× ${l.label}: ${euro(l.cents)}`));
+export function orderText(items: Item[], mode: "pickup" | "delivery") {
+  const r = receipt(items);
+  const rows = r.groups.flatMap((g) =>
+    g.lines.map((l) => `${l.qty}× ${l.label}${l.detail ? ` (${l.detail})` : ""}: ${euro(l.cents)}`),
+  );
   return [
-    "HOOK Fish & Chips: porosia ime",
+    "HOOK Fish & Chips: box-i im (çdo gjë ndaras)",
     ...rows,
+    ...r.deals.map((d) => `Oferta ${d.name}${d.times > 1 ? ` ×${d.times}` : ""}: −${euro(d.saved)}`),
     `Totali: ${euro(r.total)}`,
     mode === "delivery" ? "Me dërgesë" : "E marr vetë",
   ].join("\n");

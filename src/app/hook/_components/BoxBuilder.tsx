@@ -1,23 +1,28 @@
 "use client";
 
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useReducer, useRef } from "react";
-import { categories, productById, products, shelves, squashOf, type Category, type Product } from "../_data/products";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { isLayer, isSauce, offers, pickById, picks, shelves, type Offer, type PickId, type Shelf } from "../_data/menu";
 import { euro, venue } from "../_data/venue";
-import { DROP_ZONE, LID_CENTRE, LID_OPEN, VIEW, inside } from "../_lib/box-geometry";
-import { layoutBox, type Line, type Spot } from "../_lib/box-layout";
+import { DROP_ZONE, LID_CENTRE, LID_OPEN, VIEW, inside, unproject } from "../_lib/box-geometry";
 import { arc, hopOut, jolt, land, makeFlyer, popIn, reducedMotion, slideHome, squeeze } from "../_lib/fly";
-import { orderText, receipt } from "../_lib/order";
+import { burgerLine, orderText, receipt } from "../_lib/order";
+import { layoutItems, openBurger, placeNew, sprite, type Item, type Layer } from "../_lib/packing";
 import { BoxBack, BoxFront, applyLid } from "./art/BoxArt";
 import { BottleArt } from "./art/BottleArt";
+import { BunArt, LayerArt, PieceArt, SauceArt } from "./art/food";
 import { HookGlyph } from "./Logo";
 import { RollingPrice } from "./RollingPrice";
 
 /**
- * The game: HOOK's products on a steel counter around an open HOOK box.
- * Tap one, or drag it over the box, and it flies in; sauces are squeezed
- * in from the bottles. Tap something in the box to take it out. "Mbylle"
- * shuts the lid and the receipt slides out; "Porosit" copies the order and
- * a fishing line hooks the box away.
+ * The game: HOOK's food laid out piece by piece on a steel counter around
+ * an open HOOK kraft box. Tap a thing, or drag it into the box, and it
+ * lands loose on the newspaper the way HOOK packs it: fries, shrimp, a
+ * lemon wedge, a dip cup, each on its own. The burger is built in the box
+ * layer by layer (bun, salad, fish, sauce, bun), and the bottles squeeze
+ * onto it, or into a dip cup when there's no burger open. HOOK's plates
+ * pack themselves in one tap, to change from there. "Mbylle" shuts the lid
+ * and the receipt slides out; "Porosit" copies the order and a fishing line
+ * hooks the box away.
  */
 
 /* ------------------------------------------------------------------ */
@@ -26,151 +31,89 @@ import { RollingPrice } from "./RollingPrice";
 
 type Phase = "intro" | "opening" | "build" | "closing" | "receipt" | "reopening" | "sending" | "sent";
 type Mode = "pickup" | "delivery";
-type Step = { type: "add" | "remove"; id: string };
 
 type State = {
   phase: Phase;
-  /** What's in the box: one line per product, in the order they first went in. */
-  lines: Line[];
-  /** Adds and removes, newest last, for "Kthe". */
-  history: Step[];
+  /** What's in the box, in the order it went in. */
+  items: Item[];
+  /** What the box held before each change, newest last, for "Kthe". */
+  history: Item[][];
+  /** Things still in the air: drawn in place, hidden until they land. */
+  flying: string[];
   toast: { key: number; text: string } | null;
   mode: Mode;
   /** The shelf the phone strip shows. */
-  tab: Category;
+  tab: Shelf;
 };
 
-type Action =
-  | { type: "phase"; phase: Phase; toast?: string }
-  | { type: "add"; id: string; uid: number; fly: boolean; undo?: boolean }
-  | { type: "landed"; id: string }
-  | { type: "remove"; id: string; undo?: boolean }
-  | { type: "toast"; text: string }
-  | { type: "reset" }
-  | { type: "mode"; mode: Mode }
-  | { type: "tab"; tab: Category };
+const initial: State = {
+  phase: "intro",
+  items: [],
+  history: [],
+  flying: [],
+  toast: null,
+  mode: "delivery",
+  tab: "peshk",
+};
 
-const initial: State = { phase: "intro", lines: [], history: [], toast: null, mode: "delivery", tab: "pjatat" };
-
-/** The most of one product a box takes. */
-const MAX_QTY = 9;
-
-/** What the toast adds when the same thing goes in again. */
-const AGAIN = ["", "", "Edhe një!", "Tre! Për gjithë shoqërinë?", "Kjo po bëhet festë!"];
+/** How much a box takes. */
+const MAX_ITEMS = 12;
+const MAX_BURGERS = 3;
+const MAX_FILLINGS = 6;
+const MAX_SAUCE_ON_BURGER = 2;
+const MAX_DIPS = 6;
 
 let toastKey = 0;
 const withToast = (text: string) => ({ key: ++toastKey, text });
 
-function reducer(state: State, action: Action): State {
-  switch (action.type) {
-    case "phase":
-      return {
-        ...state,
-        phase: action.phase,
-        toast: action.toast ? withToast(action.toast) : action.phase === "sending" ? null : state.toast,
-      };
-    case "add": {
-      const p = productById[action.id];
-      if (!p) return state;
-      const line = state.lines.find((l) => l.id === action.id);
-      const qty = (line?.qty ?? 0) + 1;
-      const shown = (line?.shown ?? 0) + (action.fly ? 0 : 1);
-      const lines = line
-        ? state.lines.map((l) => (l.id === action.id ? { ...l, qty, shown } : l))
-        : [...state.lines, { id: action.id, qty, shown, uid: action.uid }];
-      const text = action.undo
-        ? `${p.name}, u kthye në box.`
-        : qty > 1
-          ? `${p.name} ×${qty}. ${AGAIN[Math.min(qty, AGAIN.length - 1)]}`
-          : p.toast;
-      return {
-        ...state,
-        lines,
-        history: action.undo ? state.history.slice(0, -1) : [...state.history, { type: "add", id: action.id }],
-        toast: withToast(text),
-      };
-    }
-    case "landed":
-      return {
-        ...state,
-        lines: state.lines.map((l) => (l.id === action.id ? { ...l, shown: Math.min(l.qty, l.shown + 1) } : l)),
-      };
-    case "remove": {
-      const p = productById[action.id];
-      const line = state.lines.find((l) => l.id === action.id);
-      if (!p || !line) return state;
-      const lines =
-        line.qty > 1
-          ? state.lines.map((l) =>
-              l.id === action.id ? { ...l, qty: l.qty - 1, shown: Math.min(l.shown, l.qty - 1) } : l,
-            )
-          : state.lines.filter((l) => l.id !== action.id);
-      return {
-        ...state,
-        lines,
-        history: action.undo ? state.history.slice(0, -1) : [...state.history, { type: "remove", id: action.id }],
-        toast: withToast(`${p.name}, jashtë.`),
-      };
-    }
-    case "toast":
-      return { ...state, toast: withToast(action.text) };
-    case "reset":
-      return {
-        ...initial,
-        phase: "build",
-        mode: state.mode,
-        tab: state.tab,
-        toast: withToast("Box i ri, bosh e gati. Mbushe!"),
-      };
-    case "mode":
-      return { ...state, mode: action.mode };
-    case "tab":
-      return { ...state, tab: action.tab };
-  }
-}
+/** Ids of the drawings that make up the box's content (a burger is its layers). */
+const keyOf = (it: Item) => `i${it.uid}`;
+const layerKey = (l: Layer) => `l${l.uid}`;
+const keysOf = (items: Item[]) =>
+  items.flatMap((it) => (it.kind === "burger" ? (it.layers ?? []).map(layerKey) : [keyOf(it)]));
+
+const addLayer = (items: Item[], uid: number, layer: Layer) =>
+  items.map((it) => (it.uid === uid ? { ...it, layers: [...(it.layers ?? []), layer] } : it));
+
+const layerName = (l: Layer) =>
+  l.kind === "crown" ? "Buka sipër" : l.kind === "sauce" ? pickById[l.sauce!].name : pickById[l.kind].name;
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                              */
 /* ------------------------------------------------------------------ */
 
-/** Box art units (design pixels) to stage ems, rounded so the browser keeps the value exactly as written. */
+/** Box art units (design pixels) to ems, rounded so the browser keeps the value exactly as written. */
 const em = (px: number) => `${Math.round((px / 16) * 1000) / 1000}em`;
-const ems = (n: number) => `${Math.round(n * 1000) / 1000}em`;
-
-/** A photo's size fitted into a w x h frame; flat shots are squashed so they lie on the counter. */
-function fitPhoto(p: Product, w: number, h: number) {
-  const a = (p.h / p.w) * squashOf(p);
-  return a * w > h ? { width: h / a, height: h } : { width: w, height: a * w };
-}
-
-/** "Extra Tartar" is just "Tartar" on its bottle. */
-const shortName = (p: Product) => p.name.replace(/^Extra /, "");
-
-/** A fresh <img> of a product for a flyer. */
-function photoEl(p: Product) {
-  const img = document.createElement("img");
-  img.src = p.image;
-  img.alt = "";
-  img.draggable = false;
-  return img;
-}
 
 const easeOutBack = (t: number) => 1 + 2.5 * Math.pow(t - 1, 3) + 1.5 * Math.pow(t - 1, 2);
 const easeIn = (t: number) => t * t * t;
 
-/** A flight into the box, asked for by a tap or a drop and started once the box shows the new spot. */
+/** A flight into the box, asked for by a tap or a drop and started once the box shows its target. */
 type Flight = {
-  id: string;
+  key: string;
   /** Where it takes off, on screen. */
   from: DOMRect;
-  /** Sauces: the bottle drawing that flies, and where it goes back to. */
+  /** Sauces: the bottle that flies and squeezes, and where it goes back to. */
   bottle?: { art: SVGSVGElement; home: DOMRect };
   /** Let go over the box: a shorter hop. */
   dropped?: boolean;
+  /** Wait this long before taking off (the bun goes in before what's on it). */
+  delay?: number;
+};
+
+type PutOptions = {
+  from?: DOMRect;
+  bottle?: { art: SVGSVGElement; home: DOMRect };
+  /** Where it was dropped, in box art coordinates. */
+  drop?: { x: number; y: number };
+  /** Sauce into a dip cup even if a burger is open (the plates' dips). */
+  asDip?: boolean;
+  /** No toast (a plate packing itself says its own). */
+  quiet?: boolean;
 };
 
 type Drag = {
-  id: string;
+  id: PickId;
   source: HTMLElement;
   art: HTMLElement | SVGSVGElement;
   pointerId: number;
@@ -182,170 +125,349 @@ type Drag = {
   over: boolean;
 };
 
+/** The visible copy of a thing's drawing on the counter (the shelf on wide screens, the strip on phones). */
+function visibleArt(root: ParentNode | null, id: PickId) {
+  if (!root) return null;
+  for (const el of root.querySelectorAll<SVGSVGElement>(`[data-pick="${id}"] [data-art]`)) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.bottom > 0 && r.top < window.innerHeight && el.style.visibility !== "hidden") return el;
+  }
+  return null;
+}
+
 /* ------------------------------------------------------------------ */
 /* The game                                                             */
 /* ------------------------------------------------------------------ */
 
 export function BoxBuilder() {
-  const [state, dispatch] = useReducer(reducer, initial);
-  const { phase, lines } = state;
+  const [state, setState] = useState(initial);
+  /** The latest state, for handlers that run between renders (a plate packing itself). */
+  const live = useRef(initial);
+  const { phase, items } = state;
   const sceneRef = useRef<HTMLDivElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const flyRef = useRef<HTMLDivElement>(null);
   const hookRef = useRef<HTMLDivElement>(null);
+  const sealRef = useRef<HTMLButtonElement>(null);
   const uid = useRef(0);
   const queue = useRef<Flight[]>([]);
-  /** Things "Kthe" put back, to pop in once they are drawn. */
+  /** Things "Kthe" or the lid put back, to pop in once they are drawn. */
   const pops = useRef<string[]>([]);
   const drag = useRef<Drag | null>(null);
   const justDragged = useRef(false);
   const lidBusy = useRef(false);
-  const sealRef = useRef<HTMLButtonElement>(null);
+  const packing = useRef(false);
 
-  const spots = useMemo(() => layoutBox(lines), [lines]);
-  const { total } = receipt(lines);
-  const inFlight = lines.some((l) => l.shown < l.qty);
+  const commit = (next: State) => {
+    live.current = next;
+    setState(next);
+  };
+  const say = (text: string) => commit({ ...live.current, toast: withToast(text) });
+
+  const sprites = layoutItems(items);
+  const { total } = receipt(items);
+  const inFlight = state.flying.length > 0;
   const building = phase === "build";
+  const burgerOpen = openBurger(items);
 
-  /* ---- Where a spot in the box is on screen ------------------------- */
-  function screenRect(spot: Spot) {
+  /* ---- Screen and box coordinates ----------------------------------- */
+  function toArt(x: number, y: number) {
     const r = slotRef.current!.getBoundingClientRect();
     const k = r.width / VIEW.w;
-    return new DOMRect(r.left + spot.left * k, r.top + spot.top * k, spot.width * k, spot.height * k);
+    return { x: (x - r.left) / k, y: (y - r.top) / k };
   }
 
   function overBox(x: number, y: number) {
-    const slot = slotRef.current;
-    if (!slot) return false;
-    const r = slot.getBoundingClientRect();
-    const k = r.width / VIEW.w;
-    return inside(DROP_ZONE, (x - r.left) / k, (y - r.top) / k);
+    if (!slotRef.current) return false;
+    const p = toArt(x, y);
+    return inside(DROP_ZONE, p.x, p.y);
   }
 
   /* ---- Flights ------------------------------------------------------- */
   function launch(f: Flight) {
-    const layer = flyRef.current;
-    const p = productById[f.id];
-    const spot = spots.find((s) => s.id === f.id);
-    const target = sceneRef.current?.querySelector<HTMLElement>(`[data-item="${f.id}"]`);
-    const arrive = () => {
-      target?.removeAttribute("data-flying");
-      dispatch({ type: "landed", id: f.id });
-    };
-    if (!layer || !p || !spot || !target || !slotRef.current) {
-      if (f.bottle) f.bottle.art.style.visibility = "";
-      arrive();
-      return;
-    }
-    const to = screenRect(spot);
+    const run = () => {
+      const layer = flyRef.current;
+      const target = sceneRef.current?.querySelector<SVGSVGElement>(`[data-key="${f.key}"]`);
+      const arrive = () => {
+        const s = live.current;
+        if (s.flying.includes(f.key)) commit({ ...s, flying: s.flying.filter((k) => k !== f.key) });
+      };
+      if (!layer || !target) {
+        if (f.bottle) f.bottle.art.style.visibility = "";
+        arrive();
+        return;
+      }
+      const to = target.getBoundingClientRect();
 
-    if (f.bottle) {
-      // The bottle does the travelling; the cup pops up under the nozzle.
-      const { art, home } = f.bottle;
-      const flyer = makeFlyer(layer, art, f.from);
-      art.style.visibility = "hidden";
-      const c = { x: to.left + to.width / 2, y: to.top + to.height * 0.45 };
-      const path = Array.from({ length: 7 }, (_, i) => {
-        const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
-        return { x: c.x + Math.cos(a) * to.width * 0.2, y: c.y + Math.sin(a) * to.height * 0.16 };
-      });
-      const slot = slotRef.current.getBoundingClientRect();
-      const grow = Math.max(1, (slot.height * 0.3) / Math.max(1, f.from.height));
-      void squeeze(
-        flyer,
-        f.from,
-        path,
-        () => {
-          arrive();
-          popIn(target);
-        },
-        { home, grow },
-      ).then(() => {
+      if (f.bottle) {
+        // The bottle does the travelling; the sauce appears under the nozzle.
+        const { art, home } = f.bottle;
+        const flyer = makeFlyer(layer, art, f.from);
+        art.style.visibility = "hidden";
+        const onBurger = f.key.startsWith("l");
+        const c = { x: to.left + to.width / 2, y: to.top + to.height * (onBurger ? 0.68 : 0.42) };
+        const path = onBurger
+          ? Array.from({ length: 7 }, (_, i) => ({
+              x: c.x + (i / 6 - 0.5) * to.width * 0.56,
+              y: c.y + (i % 2 ? 1 : -1) * to.height * 0.05,
+            }))
+          : Array.from({ length: 7 }, (_, i) => {
+              const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+              return { x: c.x + Math.cos(a) * to.width * 0.16, y: c.y + Math.sin(a) * to.height * 0.12 };
+            });
+        const slot = slotRef.current?.getBoundingClientRect();
+        const grow = slot ? Math.max(1, (slot.height * 0.3) / Math.max(1, f.from.height)) : 1;
+        void squeeze(
+          flyer,
+          f.from,
+          path,
+          () => {
+            arrive();
+            if (onBurger) {
+              target
+                .querySelector(".hk-sauce-mask")
+                ?.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 650, easing: "ease-out" });
+            } else popIn(target);
+          },
+          { home, grow },
+        ).then(() => {
+          flyer.remove();
+          art.style.visibility = "";
+        });
+        return;
+      }
+
+      const flyer = makeFlyer(layer, target, to);
+      void arc(flyer, f.from, to, f.dropped ? { duration: 440, spin: 4 } : undefined).then(() => {
         flyer.remove();
-        art.style.visibility = "";
+        arrive();
+        land(target);
+        if (boxRef.current) jolt(boxRef.current);
       });
-      return;
-    }
-
-    const flyer = makeFlyer(layer, photoEl(p), to);
-    flyer.style.rotate = `${spot.rot}deg`;
-    void arc(flyer, f.from, to, f.dropped ? { duration: 440, spin: 4 } : undefined).then(() => {
-      flyer.remove();
-      arrive();
-      land(target);
-      if (boxRef.current) jolt(boxRef.current);
-    });
+    };
+    if (f.delay) window.setTimeout(run, f.delay);
+    else run();
   }
 
   useLayoutEffect(() => {
     if (queue.current.length > 0) queue.current.splice(0).forEach(launch);
-    for (const id of pops.current.splice(0)) {
-      const el = sceneRef.current?.querySelector(`[data-item="${id}"]`);
+    for (const key of pops.current.splice(0)) {
+      const el = sceneRef.current?.querySelector(`[data-key="${key}"]`);
       if (el) popIn(el);
     }
   });
 
-  /* ---- Putting things in and taking them out ------------------------ */
-  function add(id: string, source: HTMLElement | null, dropped?: DOMRect) {
-    if (phase !== "build") return;
-    const p = productById[id];
-    if (!p) return;
-    if ((lines.find((l) => l.id === id)?.qty ?? 0) >= MAX_QTY) {
-      dispatch({ type: "toast", text: `${MAX_QTY} herë ${p.name}? Mjaft për një box!` });
+  /** A thing leaving the box (taken out, or undone) hops out and vanishes. */
+  function hop(key: string) {
+    const el = sceneRef.current?.querySelector<SVGSVGElement>(`[data-key="${key}"]`);
+    if (!el || !flyRef.current || reducedMotion() || live.current.flying.includes(key)) return;
+    void hopOut(makeFlyer(flyRef.current, el, el.getBoundingClientRect()));
+  }
+
+  /* ---- Putting things in ------------------------------------------- */
+  function put(id: PickId, o: PutOptions = {}) {
+    const s = live.current;
+    if (s.phase !== "build") return false;
+    const p = pickById[id];
+    const animate = !!o.from && !reducedMotion();
+    const target = o.drop ? unproject(o.drop.x, o.drop.y) : undefined;
+    const flights: Flight[] = [];
+    const fly = (key: string, extra?: Partial<Flight>) => {
+      if (animate) flights.push({ key, from: o.from!, dropped: !!o.drop, ...extra });
+    };
+    const next = () => ++uid.current;
+    let list = s.items;
+    let toast = p.toast;
+    const full = () => {
+      say("Box-i u mbush plot! Hiq diçka ose mbylle.");
+      return false;
+    };
+
+    if (isSauce(id)) {
+      const burger = o.asDip ? undefined : openBurger(list);
+      const onBurger =
+        burger &&
+        (!o.drop ||
+          (() => {
+            const r = sprite(burger).rect;
+            const m = 40;
+            return (
+              o.drop.x > r.left - m &&
+              o.drop.x < r.left + r.width + m &&
+              o.drop.y > r.top - m &&
+              o.drop.y < r.top + r.height + m
+            );
+          })());
+      if (burger && onBurger) {
+        if ((burger.layers ?? []).filter((l) => l.kind === "sauce").length >= MAX_SAUCE_ON_BURGER) {
+          say("Mjaft salcë për këtë burger! Vendos bukën sipër.");
+          return false;
+        }
+        const layer: Layer = { uid: next(), kind: "sauce", sauce: id };
+        list = addLayer(list, burger.uid, layer);
+        fly(layerKey(layer), { bottle: o.bottle });
+        toast = `${p.name} mbi burger. Mmm!`;
+      } else {
+        if (list.filter((it) => it.kind === "dip").length >= MAX_DIPS) {
+          say("Gjashtë salca mjaftojnë për një box!");
+          return false;
+        }
+        if (list.length >= MAX_ITEMS) return full();
+        const it: Item = { uid: next(), kind: "dip", sauce: id, seed: uid.current, ...placeNew(list, "dip", target) };
+        list = [...list, it];
+        fly(keyOf(it), { bottle: o.bottle });
+        toast = `${p.name} në gotë, për ta ngjyer.`;
+      }
+    } else if (isLayer(id)) {
+      let burger = openBurger(list);
+      if (id === "bun" && burger) {
+        if ((burger.layers ?? []).length < 2) {
+          say("Shto diçka mbi bukë fillimisht: sallatë, peshk…");
+          return false;
+        }
+        const layer: Layer = { uid: next(), kind: "crown" };
+        list = addLayer(list, burger.uid, layer);
+        fly(layerKey(layer));
+        toast = `${burgerLine(burger).label} gati! Buka sipër.`;
+      } else {
+        if (!burger) {
+          if (list.filter((it) => it.kind === "burger").length >= MAX_BURGERS) {
+            say("Tre burgerë mjaftojnë për një box!");
+            return false;
+          }
+          if (list.length >= MAX_ITEMS) return full();
+          const bun: Layer = { uid: next(), kind: "bun" };
+          burger = {
+            uid: next(),
+            kind: "burger",
+            seed: uid.current,
+            layers: [bun],
+            ...placeNew(list, "burger", target),
+          };
+          list = [...list, burger];
+          fly(layerKey(bun));
+          if (id !== "bun") toast = `Së pari buka poshtë, pastaj ${p.name.toLowerCase()}.`;
+        }
+        if (id !== "bun") {
+          const fillings = (burger.layers ?? []).filter((l) => l.kind !== "bun" && l.kind !== "sauce").length;
+          if (fillings >= MAX_FILLINGS) {
+            say("Ky burger s'ka më vend! Mbylle me bukë sipër.");
+            return false;
+          }
+          const layer: Layer = { uid: next(), kind: id };
+          list = addLayer(list, burger.uid, layer);
+          fly(layerKey(layer), { delay: flights.length ? 300 : 0 });
+        }
+      }
+    } else {
+      if (list.length >= MAX_ITEMS) return full();
+      const it: Item = { uid: next(), kind: id, seed: uid.current * 7 + 3, ...placeNew(list, id, target) };
+      if (list.some((x) => x.kind === id)) toast = `${p.name}, edhe një porcion!`;
+      list = [...list, it];
+      fly(keyOf(it));
+    }
+
+    queue.current.push(...flights);
+    commit({
+      ...s,
+      items: list,
+      history: [...s.history, s.items],
+      flying: [...s.flying, ...flights.map((f) => f.key)],
+      toast: o.quiet ? s.toast : withToast(toast),
+    });
+    return true;
+  }
+
+  /** A tap on something on the counter. */
+  function pick(id: PickId, source: HTMLElement) {
+    if (justDragged.current || packing.current) return;
+    const art = source.querySelector<SVGSVGElement>("[data-art]");
+    const from = art?.getBoundingClientRect();
+    if (isSauce(id) && art) {
+      // That bottle is still out squeezing.
+      if (art.style.visibility === "hidden") return;
+      put(id, { from, bottle: { art, home: from! } });
       return;
     }
-    const art = source?.querySelector<HTMLElement | SVGSVGElement>("img, svg") ?? null;
-    const fly = !!art && !reducedMotion();
-    if (fly && art) {
-      if (p.bottle) {
-        const svg = art as SVGSVGElement;
-        // That bottle is still out pouring.
-        if (!dropped && svg.style.visibility === "hidden") return;
-        const home = svg.getBoundingClientRect();
-        queue.current.push({ id, from: dropped ?? home, bottle: { art: svg, home } });
-      } else {
-        queue.current.push({ id, from: dropped ?? art.getBoundingClientRect(), dropped: !!dropped });
-      }
-    }
-    dispatch({ type: "add", id, uid: ++uid.current, fly });
+    put(id, { from });
   }
 
-  function pick(id: string, source: HTMLElement) {
-    if (justDragged.current) return;
-    add(id, source);
+  /** One of HOOK's plates packs itself, piece by piece. */
+  function packOffer(o: Offer, source: HTMLElement) {
+    const s = live.current;
+    if (s.phase !== "build" || packing.current || s.flying.length > 0) return;
+    const steps: { id: PickId; asDip?: boolean }[] = [];
+    for (const part of o.pack) {
+      if (typeof part === "object") {
+        part.burger.forEach((id) => steps.push({ id }));
+        steps.push({ id: "bun" });
+      } else steps.push({ id: part, asDip: isSauce(part) });
+    }
+    if (o.pack.some((part) => typeof part === "object") && openBurger(s.items)) {
+      say("Mbylle burgerin që ke nisur, pastaj merr ofertën.");
+      return;
+    }
+    const room = o.pack.length;
+    if (s.items.length + room > MAX_ITEMS) {
+      say(`S'ka vend për ${o.name}. Hiq diçka nga box-i!`);
+      return;
+    }
+    packing.current = true;
+    say(`Po paketoj ${o.name}…`);
+    const gap = reducedMotion() ? 0 : 320;
+    steps.forEach((step, i) => {
+      window.setTimeout(() => {
+        const art = visibleArt(sceneRef.current, step.id);
+        const from = (art ?? source).getBoundingClientRect();
+        const bottle = isSauce(step.id) && art && art.style.visibility !== "hidden" ? { art, home: from } : undefined;
+        put(step.id, { from, bottle, asDip: step.asDip, quiet: true });
+        if (i === steps.length - 1) {
+          packing.current = false;
+          say(`${o.name} në box (${euro(o.price)}). Tash ndrysho si të duash!`);
+        }
+      }, i * gap);
+    });
   }
 
-  function takeOut(id: string, undo = false) {
-    if (phase !== "build") return;
-    const line = lines.find((l) => l.id === id);
-    const p = productById[id];
-    const spot = spots.find((s) => s.id === id);
-    if (!line || !p) return;
-    if (spot && line.shown > 0 && flyRef.current && !reducedMotion()) {
-      const flyer = makeFlyer(flyRef.current, photoEl(p), screenRect(spot));
-      flyer.style.rotate = `${spot.rot}deg`;
-      void hopOut(flyer);
+  /* ---- Taking things out --------------------------------------------- */
+  function takeOut(itemUid: number) {
+    const s = live.current;
+    if (s.phase !== "build" || s.flying.length > 0 || packing.current) return;
+    const it = s.items.find((x) => x.uid === itemUid);
+    if (!it) return;
+    let list: Item[];
+    let text: string;
+    const layers = it.layers ?? [];
+    if (it.kind === "burger" && layers.length > 1) {
+      const top = layers[layers.length - 1]!;
+      hop(layerKey(top));
+      list = s.items.map((x) => (x.uid === itemUid ? { ...x, layers: layers.slice(0, -1) } : x));
+      text = `${layerName(top)}, jashtë.`;
+    } else {
+      keysOf([it]).forEach(hop);
+      list = s.items.filter((x) => x.uid !== itemUid);
+      text = `${it.kind === "burger" ? "Buka" : it.kind === "dip" ? pickById[it.sauce!].name : pickById[it.kind].name}, jashtë.`;
     }
-    dispatch({ type: "remove", id, undo });
+    commit({ ...s, items: list, history: [...s.history, s.items], toast: withToast(text) });
   }
 
   function undo() {
-    const last = state.history[state.history.length - 1];
-    if (!last || phase !== "build" || inFlight) return;
-    if (last.type === "add") {
-      takeOut(last.id, true);
-      return;
-    }
-    if (!reducedMotion()) pops.current.push(last.id);
-    dispatch({ type: "add", id: last.id, uid: ++uid.current, fly: false, undo: true });
+    const s = live.current;
+    const prev = s.history[s.history.length - 1];
+    if (!prev || s.phase !== "build" || s.flying.length > 0 || packing.current) return;
+    const now = new Set(keysOf(s.items));
+    const then = new Set(keysOf(prev));
+    now.forEach((k) => !then.has(k) && hop(k));
+    if (!reducedMotion()) pops.current.push(...[...then].filter((k) => !now.has(k)));
+    commit({ ...s, items: prev, history: s.history.slice(0, -1), toast: withToast("U kthye një hap prapa.") });
   }
 
   /* ---- Dragging things over the box --------------------------------- */
-  function pickDown(e: React.PointerEvent<HTMLElement>, id: string, strip = false) {
-    if (phase !== "build" || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
-    const art = e.currentTarget.querySelector<HTMLElement | SVGSVGElement>("img, svg");
-    if (!art) return;
+  function pickDown(e: React.PointerEvent<HTMLElement>, id: PickId, strip = false) {
+    if (phase !== "build" || packing.current || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const art = e.currentTarget.querySelector<SVGSVGElement>("[data-art]");
+    if (!art || art.style.visibility === "hidden") return;
     drag.current = {
       id,
       source: e.currentTarget,
@@ -366,7 +488,7 @@ export function BoxBuilder() {
     const dy = e.clientY - d.y0;
     if (!d.ghost) {
       if (Math.hypot(dx, dy) < 8) return;
-      if ((d.strip && (Math.abs(dx) > Math.abs(dy) || dy > 0)) || phase !== "build" || !flyRef.current) {
+      if ((d.strip && (Math.abs(dx) > Math.abs(dy) || dy > 0)) || live.current.phase !== "build" || !flyRef.current) {
         drag.current = null;
         return;
       }
@@ -395,11 +517,20 @@ export function BoxBuilder() {
     window.setTimeout(() => (justDragged.current = false), 0);
     sceneRef.current?.removeAttribute("data-dragging");
     sceneRef.current?.removeAttribute("data-over");
-    if (!cancelled && d.over && phase === "build") {
+    if (!cancelled && d.over && live.current.phase === "build") {
       const from = ghost.getBoundingClientRect();
       ghost.remove();
       d.art.style.opacity = "";
-      add(d.id, d.source, from);
+      // Food lands where its bottom was; a bottle pours where the pointer is.
+      const point = isSauce(d.id)
+        ? toArt(e.clientX, e.clientY)
+        : toArt(from.left + from.width / 2, from.top + from.height * 0.72);
+      const art = d.art as SVGSVGElement;
+      put(d.id, {
+        from,
+        drop: point,
+        bottle: isSauce(d.id) ? { art, home: art.getBoundingClientRect() } : undefined,
+      });
       return;
     }
     void slideHome(ghost, d.art.getBoundingClientRect()).then(() => {
@@ -441,9 +572,9 @@ export function BoxBuilder() {
   }
 
   function openBox() {
-    if (phase !== "intro" || lidBusy.current) return;
+    if (live.current.phase !== "intro" || lidBusy.current) return;
     lidBusy.current = true;
-    dispatch({ type: "phase", phase: "opening" });
+    commit({ ...live.current, phase: "opening" });
     if (!reducedMotion()) {
       boxRef.current?.animate(
         [{ transform: "translateY(0)" }, { transform: "translateY(-6px)" }, { transform: "translateY(0)" }],
@@ -452,28 +583,53 @@ export function BoxBuilder() {
     }
     void swingLid(0, LID_OPEN, 900, easeOutBack).then(() => {
       lidBusy.current = false;
-      dispatch({ type: "phase", phase: "build", toast: "Box-i është hapur. Mbushe si të duash!" });
+      commit({ ...live.current, phase: "build", toast: withToast("Box-i është hapur. Paketoje vetë!") });
+    });
+  }
+
+  function shut() {
+    lidBusy.current = true;
+    commit({ ...live.current, phase: "closing" });
+    void swingLid(LID_OPEN, 0, 620, easeIn).then(() => {
+      lidBusy.current = false;
+      if (boxRef.current && !reducedMotion()) jolt(boxRef.current);
+      commit({ ...live.current, phase: "receipt" });
     });
   }
 
   function closeBox() {
-    if (phase !== "build" || lines.length === 0 || inFlight || lidBusy.current) return;
+    const s = live.current;
+    if (s.phase !== "build" || s.items.length === 0 || s.flying.length > 0 || lidBusy.current || packing.current)
+      return;
+    // A burger left open gets its top bun first.
+    const open = s.items.filter((it) => it.kind === "burger" && !it.layers?.some((l) => l.kind === "crown"));
+    if (open.length === 0) {
+      shut();
+      return;
+    }
+    let list = s.items;
+    for (const b of open) {
+      const crown: Layer = { uid: ++uid.current, kind: "crown" };
+      list = addLayer(list, b.uid, crown);
+      if (!reducedMotion()) pops.current.push(layerKey(crown));
+    }
     lidBusy.current = true;
-    dispatch({ type: "phase", phase: "closing" });
-    void swingLid(LID_OPEN, 0, 620, easeIn).then(() => {
-      lidBusy.current = false;
-      if (boxRef.current && !reducedMotion()) jolt(boxRef.current);
-      dispatch({ type: "phase", phase: "receipt" });
+    commit({
+      ...s,
+      items: list,
+      history: [...s.history, s.items],
+      toast: withToast("Burgerit i vura bukën sipër. Po e mbyll!"),
     });
+    window.setTimeout(shut, reducedMotion() ? 0 : 650);
   }
 
   function reopen() {
-    if (phase !== "receipt" || lidBusy.current) return;
+    if (live.current.phase !== "receipt" || lidBusy.current) return;
     lidBusy.current = true;
-    dispatch({ type: "phase", phase: "reopening" });
+    commit({ ...live.current, phase: "reopening" });
     void swingLid(0, LID_OPEN, 800, easeOutBack).then(() => {
       lidBusy.current = false;
-      dispatch({ type: "phase", phase: "build", toast: "Box-i u hap sërish. Vazhdo!" });
+      commit({ ...live.current, phase: "build", toast: withToast("Box-i u hap sërish. Vazhdo!") });
       // The receipt's buttons are gone; carry on from the dock.
       requestAnimationFrame(() => sealRef.current?.focus({ preventScroll: true }));
     });
@@ -481,13 +637,14 @@ export function BoxBuilder() {
 
   /* ---- Sending ------------------------------------------------------ */
   function send() {
-    if (phase !== "receipt") return;
-    navigator.clipboard?.writeText(orderText(lines, state.mode)).catch(() => undefined);
-    dispatch({ type: "phase", phase: "sending" });
+    const s = live.current;
+    if (s.phase !== "receipt") return;
+    navigator.clipboard?.writeText(orderText(s.items, s.mode)).catch(() => undefined);
+    commit({ ...s, phase: "sending", toast: null });
     const box = boxRef.current;
     const hook = hookRef.current;
     if (!box || !hook || reducedMotion()) {
-      dispatch({ type: "phase", phase: "sent" });
+      commit({ ...live.current, phase: "sent" });
       return;
     }
     const down = hook.animate(
@@ -508,7 +665,7 @@ export function BoxBuilder() {
         ],
         { duration: 1200, easing: "cubic-bezier(.55,0,.75,.4)", fill: "forwards" },
       );
-      void up.finished.then(() => dispatch({ type: "phase", phase: "sent" }));
+      void up.finished.then(() => commit({ ...live.current, phase: "sent" }));
     });
   }
 
@@ -516,7 +673,13 @@ export function BoxBuilder() {
     const box = boxRef.current;
     box?.getAnimations().forEach((a) => a.cancel());
     hookRef.current?.getAnimations().forEach((a) => a.cancel());
-    dispatch({ type: "reset" });
+    commit({
+      ...initial,
+      phase: "build",
+      mode: live.current.mode,
+      tab: live.current.tab,
+      toast: withToast("Box i ri, bosh e gati. Paketoje!"),
+    });
     if (box && !reducedMotion()) {
       box.animate(
         [
@@ -534,18 +697,21 @@ export function BoxBuilder() {
   const theta = phase === "build" || phase === "closing" ? LID_OPEN : 0;
   const hint =
     phase === "build"
-      ? lines.length === 0
-        ? "Kliko ose tërhiq një produkt në box."
-        : "Kliko diçka në box për ta nxjerrë."
+      ? items.length === 0
+        ? "Kliko ose tërhiq ushqimin në box."
+        : burgerOpen
+          ? "Burgeri është hapur: shto shtresa e salcë, pastaj bukën sipër."
+          : "Kliko diçka në box për ta hequr."
       : phase === "receipt"
         ? "Shiko faturën dhe porosit."
         : phase === "sending" || phase === "sent"
           ? "Porosia u kopjua. Ngjite te shënimi në Wolt."
           : "";
 
-  const tile = (id: string, i: number) => {
-    const p = productById[id]!;
-    const size = fitPhoto(p, 11, 7.8);
+  const shelfPicks = (shelf: Shelf) => picks.filter((p) => p.shelf === shelf);
+
+  const tile = (id: PickId, i: number) => {
+    const p = pickById[id];
     return (
       <li key={id} style={{ ["--i" as string]: i }}>
         <button
@@ -555,13 +721,16 @@ export function BoxBuilder() {
           disabled={!building}
           onClick={(e) => pick(id, e.currentTarget)}
           onPointerDown={(e) => pickDown(e, id)}
-          aria-label={`Shto ${p.name} në box, ${euro(p.price)}${p.was ? `, ofertë (ishte ${euro(p.was)})` : ""}`}
+          aria-label={`Vendos ${p.name}${p.note ? ` (${p.note})` : ""} në box, ${p.price ? euro(p.price) : "falas"}`}
         >
           <span className="hk-tile-photo">
-            <Photo p={p} style={{ width: ems(size.width), height: ems(size.height) }} />
+            <PickArt id={id} className="hk-tile-art" />
           </span>
-          <span className="hk-tag">{p.name}</span>
-          <Price p={p} />
+          <span className="hk-tag">
+            {p.name}
+            {p.note && <small>{p.note}</small>}
+          </span>
+          <Price cents={p.price} />
         </button>
       </li>
     );
@@ -572,35 +741,42 @@ export function BoxBuilder() {
       <div className="hk-scene" ref={sceneRef} data-phase={phase}>
         <div className="hk-stage-area">
           <div className="hk-stage">
-            <ul className="hk-shelf hk-shelf-left" aria-label="Pjatat">
-              {shelves.left.map(tile)}
+            <ul className="hk-shelf hk-shelf-left" aria-label="Peshk, karkaleca dhe anash">
+              {[...shelfPicks("peshk"), ...shelfPicks("anash")].map((p, i) => tile(p.id, i))}
             </ul>
-            <ul className="hk-shelf hk-shelf-right" aria-label="Box-et dhe anash">
-              {shelves.right.map(tile)}
-            </ul>
+            <div className="hk-shelf-right">
+              <ul className="hk-shelf hk-shelf-burger" aria-label="Burgeri, shtresë pas shtrese">
+                {shelfPicks("burger").map((p, i) => tile(p.id, i))}
+              </ul>
+              <div className="hk-offers">
+                <p className="hk-offers-title">Ofertat e HOOK, me një prekje</p>
+                <ul aria-label="Ofertat">
+                  {offers.map((o, i) => (
+                    <li key={o.id} style={{ ["--i" as string]: i + 6 }}>
+                      <OfferButton o={o} disabled={!building} onPack={packOffer} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
 
             <ul className="hk-bottles" aria-label="Salcat">
-              {shelves.bottles.map((id, i) => {
-                const p = productById[id]!;
-                return (
-                  <li key={id} style={{ ["--i" as string]: i }}>
-                    <button
-                      type="button"
-                      className="hk-pick hk-bottle"
-                      data-pick={id}
-                      disabled={!building}
-                      onClick={(e) => pick(id, e.currentTarget)}
-                      onPointerDown={(e) => pickDown(e, id)}
-                      aria-label={`Shtrydh ${p.name} në box, ${euro(p.price)}`}
-                    >
-                      <BottleArt sauce={p.bottle!} className="hk-bottle-art" />
-                      <span className="hk-tag hk-tag-sm">
-                        {shortName(p)} <b>{euro(p.price)}</b>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
+              {shelfPicks("salca").map((p, i) => (
+                <li key={p.id} style={{ ["--i" as string]: i }}>
+                  <button
+                    type="button"
+                    className="hk-pick hk-bottle"
+                    data-pick={p.id}
+                    disabled={!building}
+                    onClick={(e) => pick(p.id, e.currentTarget)}
+                    onPointerDown={(e) => pickDown(e, p.id)}
+                    aria-label={`Shtrydh ${p.name}: mbi burgerin e hapur, ose në gotë (${euro(p.price)})`}
+                  >
+                    <BottleArt sauce={p.id as never} className="hk-bottle-art" data-art="" />
+                    <span className="hk-tag hk-tag-sm">{p.name}</span>
+                  </button>
+                </li>
+              ))}
             </ul>
 
             {(phase === "intro" || phase === "opening") && (
@@ -609,48 +785,76 @@ export function BoxBuilder() {
 
             <div className="hk-box-slot" ref={slotRef}>
               <div className="hk-box" ref={boxRef}>
-                <BoxBack theta={theta} showNote={lines.length === 0} />
+                <BoxBack theta={theta} showNote={items.length === 0} />
                 <div className="hk-items">
-                  {lines.map((l) => {
-                    const s = spots.find((x) => x.uid === l.uid);
-                    const p = productById[l.id];
-                    if (!s || !p) return null;
+                  {sprites.map((sp, order) => {
+                    const it = sp.item;
+                    const r = sp.rect;
+                    const style = {
+                      left: em(r.left),
+                      top: em(r.top),
+                      width: em(r.width),
+                      height: em(r.height),
+                      zIndex: order + 1,
+                    };
+                    if (it.kind === "burger") {
+                      const layers = sp.layers ?? [];
+                      const top = it.layers?.[it.layers.length - 1];
+                      return (
+                        <button
+                          key={it.uid}
+                          type="button"
+                          className="hk-item hk-item--burger"
+                          disabled={!building}
+                          onClick={() => takeOut(it.uid)}
+                          aria-label={
+                            top && (it.layers?.length ?? 0) > 1
+                              ? `Hiq shtresën e sipërme të burgerit: ${layerName(top)}`
+                              : "Hiq burgerin nga box-i"
+                          }
+                          style={style}
+                        >
+                          {layers.map((l) => {
+                            const key = `l${l.uid}`;
+                            const props = {
+                              "data-key": key,
+                              "data-flying": state.flying.includes(key) ? "" : undefined,
+                              style: {
+                                left: em(l.rect.left),
+                                top: em(l.rect.top),
+                                width: em(l.rect.width),
+                                height: em(l.rect.height),
+                              },
+                            };
+                            return l.kind === "sauce" ? (
+                              <SauceArt key={key} sauce={l.sauce!} seed={l.uid} {...props} />
+                            ) : (
+                              <LayerArt key={key} kind={l.kind} {...props} />
+                            );
+                          })}
+                        </button>
+                      );
+                    }
+                    const key = keyOf(it);
+                    const name = it.kind === "dip" ? `gotën me ${pickById[it.sauce!].name}` : pickById[it.kind].name;
                     return (
                       <button
-                        key={l.uid}
+                        key={it.uid}
                         type="button"
                         className="hk-item"
-                        data-item={l.id}
-                        data-flying={l.shown === 0 ? "" : undefined}
                         disabled={!building}
-                        onClick={() => takeOut(l.id)}
-                        aria-label={`Nxirr një ${p.name} nga box-i${l.qty > 1 ? ` (${l.qty} brenda)` : ""}`}
-                        style={{
-                          left: em(s.left),
-                          top: em(s.top),
-                          width: em(s.width),
-                          height: em(s.height),
-                          zIndex: s.z,
-                          ["--r" as string]: `${s.rot}deg`,
-                        }}
+                        onClick={() => takeOut(it.uid)}
+                        aria-label={`Hiq ${name} nga box-i`}
+                        style={style}
                       >
-                        <Photo p={p} />
+                        <PieceArt
+                          kind={it.kind}
+                          seed={it.seed}
+                          sauce={it.sauce}
+                          data-key={key}
+                          data-flying={state.flying.includes(key) ? "" : undefined}
+                        />
                       </button>
-                    );
-                  })}
-                  {/* Counts float above everything, so a dish at the back still shows its ×2. */}
-                  {lines.map((l) => {
-                    const s = spots.find((x) => x.uid === l.uid);
-                    if (!s || l.shown < 2) return null;
-                    return (
-                      <span
-                        key={`${l.uid}-${l.shown}`}
-                        className="hk-qty"
-                        aria-hidden="true"
-                        style={{ left: em(s.left + s.width / 2), top: em(s.top + s.height * 0.08) }}
-                      >
-                        ×{l.shown}
-                      </span>
                     );
                   })}
                 </div>
@@ -677,25 +881,23 @@ export function BoxBuilder() {
         {/* Phones: the shelves as tabs and a strip under the box */}
         <div className="hk-strip">
           <div className="hk-strip-tabs" role="tablist" aria-label="Menyja">
-            {categories.map((c) => (
+            {shelves.map((c) => (
               <button
                 key={c.id}
                 type="button"
                 role="tab"
                 aria-selected={state.tab === c.id}
                 className="hk-strip-tab"
-                onClick={() => dispatch({ type: "tab", tab: c.id })}
+                onClick={() => commit({ ...live.current, tab: c.id })}
               >
                 {c.label}
               </button>
             ))}
           </div>
           <div className="hk-strip-list" role="tabpanel">
-            {products
-              .filter((p) => p.category === state.tab)
-              .map((p) => {
-                const size = fitPhoto(p, 78, 50);
-                return (
+            {state.tab === "oferta"
+              ? offers.map((o) => <OfferButton key={o.id} o={o} disabled={!building} onPack={packOffer} strip />)
+              : shelfPicks(state.tab).map((p) => (
                   <button
                     key={p.id}
                     type="button"
@@ -704,25 +906,17 @@ export function BoxBuilder() {
                     disabled={!building}
                     onClick={(e) => pick(p.id, e.currentTarget)}
                     onPointerDown={(e) => pickDown(e, p.id, true)}
-                    aria-label={`${p.bottle ? "Shtrydh" : "Shto"} ${p.name} në box, ${euro(p.price)}`}
+                    aria-label={`${isSauce(p.id) ? "Shtrydh" : "Vendos"} ${p.name} në box, ${p.price ? euro(p.price) : "falas"}`}
                   >
                     <span className="hk-strip-photo">
-                      {p.bottle ? (
-                        <BottleArt sauce={p.bottle} className="hk-strip-bottle" shadow={false} />
-                      ) : (
-                        <Photo
-                          p={p}
-                          style={{ width: `${Math.round(size.width)}px`, height: `${Math.round(size.height)}px` }}
-                        />
-                      )}
+                      <PickArt id={p.id} className={isSauce(p.id) ? "hk-strip-bottle" : "hk-strip-art"} small />
                     </span>
-                    <span className="hk-strip-name">{shortName(p)}</span>
+                    <span className="hk-strip-name">{p.name}</span>
                     <span className="hk-strip-price">
-                      {p.was && <s>{euro(p.was)}</s>} <b>{euro(p.price)}</b>
+                      <b>{p.price ? euro(p.price) : "Falas"}</b>
                     </span>
                   </button>
-                );
-              })}
+                ))}
           </div>
         </div>
 
@@ -750,7 +944,7 @@ export function BoxBuilder() {
               className="hk-seal"
               ref={sealRef}
               onClick={closeBox}
-              disabled={!building || lines.length === 0 || inFlight}
+              disabled={!building || items.length === 0 || inFlight}
             >
               <span>Mbylle</span>
               <RollingPrice cents={total} className="hk-seal-price" />
@@ -761,9 +955,9 @@ export function BoxBuilder() {
 
         <Receipt
           open={phase === "receipt"}
-          lines={lines}
+          items={items}
           mode={state.mode}
-          onMode={(mode) => dispatch({ type: "mode", mode })}
+          onMode={(mode) => commit({ ...live.current, mode })}
           onSend={send}
           onBack={reopen}
         />
@@ -781,19 +975,48 @@ export function BoxBuilder() {
 /* Pieces                                                               */
 /* ------------------------------------------------------------------ */
 
-/** A product cut-out. */
-function Photo({ p, style }: { p: Product; style?: React.CSSProperties }) {
-  // eslint-disable-next-line @next/next/no-img-element -- small pre-sized cut-outs that the flights copy
-  return <img src={p.image} alt="" draggable={false} style={style} />;
+/** The drawing of a thing on the counter; `data-art` marks what flies and what's dragged. */
+function PickArt({ id, className, small }: { id: PickId; className?: string; small?: boolean }) {
+  if (isSauce(id)) return <BottleArt sauce={id} className={className} shadow={!small} data-art="" />;
+  if (id === "bun") return <BunArt className={className} data-art="" />;
+  if (isLayer(id)) return <LayerArt kind={id} className={className} data-art="" />;
+  return <PieceArt kind={id} seed={5} className={className} data-art="" />;
 }
 
-/** The round price sticker on a product: red with the old price crossed out when it's on offer. */
-function Price({ p }: { p: Product }) {
+/** The round price sticker: "Falas" when it's free. */
+function Price({ cents }: { cents: number }) {
   return (
-    <span className="hk-price" data-deal={p.was ? "" : undefined} aria-hidden="true">
-      {p.was && <s>{euro(p.was)}</s>}
-      <span>{euro(p.price)}</span>
+    <span className="hk-price" data-free={cents === 0 ? "" : undefined} aria-hidden="true">
+      <span>{cents ? euro(cents) : "Falas"}</span>
     </span>
+  );
+}
+
+/** One of HOOK's plates, with its Wolt photo: a tap packs its pieces into the box. */
+function OfferButton({
+  o,
+  disabled,
+  onPack,
+  strip,
+}: {
+  o: Offer;
+  disabled: boolean;
+  onPack: (o: Offer, el: HTMLElement) => void;
+  strip?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={strip ? "hk-strip-item hk-offer hk-offer--strip" : "hk-offer"}
+      disabled={disabled}
+      onClick={(e) => onPack(o, e.currentTarget)}
+      aria-label={`Paketo ofertën ${o.name}, ${euro(o.price)}: pjesët shkojnë në box një nga një`}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- small pre-sized cut-outs of HOOK's own plates */}
+      <img src={`/hook/products/${o.id}.webp`} alt="" draggable={false} />
+      <span className="hk-offer-name">{o.name}</span>
+      <b>{euro(o.price)}</b>
+    </button>
   );
 }
 
@@ -801,11 +1024,13 @@ function IntroCopy({ className, onOpen }: { className: string; onOpen: () => voi
   return (
     <div className={className}>
       <p className="hk-intro-title">
-        Ti e mbush.
+        Ti e paketon.
         <br />
         Ne e skuqim.
       </p>
-      <p className="hk-intro-text">Kap produktet e HOOK dhe hidhi në box.</p>
+      <p className="hk-intro-text">
+        Patate, karkaleca, limon, salcë: secila ndaras, si te HOOK. Burgerin e ndërton vetë, shtresë pas shtrese.
+      </p>
       <button type="button" className="hk-btn-open" onClick={onOpen}>
         Hape box-in <span aria-hidden="true">↗</span>
       </button>
@@ -815,20 +1040,20 @@ function IntroCopy({ className, onOpen }: { className: string; onOpen: () => voi
 
 function Receipt({
   open,
-  lines,
+  items,
   mode,
   onMode,
   onSend,
   onBack,
 }: {
   open: boolean;
-  lines: Line[];
+  items: Item[];
   mode: Mode;
   onMode: (m: Mode) => void;
   onSend: () => void;
   onBack: () => void;
 }) {
-  const r = receipt(lines);
+  const r = receipt(items);
   const sendRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (open) sendRef.current?.focus({ preventScroll: true });
@@ -846,13 +1071,12 @@ function Receipt({
               <p className="hk-receipt-head">{g.label}</p>
               <ul>
                 {g.lines.map((l) => (
-                  <li key={l.id}>
+                  <li key={l.key}>
                     <span>
                       {l.qty}× {l.label}
+                      {l.detail && <small>{l.detail}</small>}
                     </span>
-                    <span>
-                      {l.was && <s>{euro(l.was)}</s>} {euro(l.cents)}
-                    </span>
+                    <span>{l.cents ? euro(l.cents) : "falas"}</span>
                   </li>
                 ))}
               </ul>
@@ -860,12 +1084,15 @@ function Receipt({
           ))}
         </div>
         <hr />
-        {r.saved > 0 && (
-          <p className="hk-receipt-saved">
-            <span>Kursen me oferta</span>
-            <span>−{euro(r.saved)}</span>
+        {r.deals.map((d) => (
+          <p key={d.name} className="hk-receipt-saved">
+            <span>
+              Oferta {d.name}
+              {d.times > 1 ? ` ×${d.times}` : ""}
+            </span>
+            <span>−{euro(d.saved)}</span>
           </p>
-        )}
+        ))}
         <p className="hk-receipt-total">
           <span>Totali</span>
           <span>{euro(r.total)}</span>
@@ -941,7 +1168,7 @@ function Finale({ total, mode, onAgain }: { total: number; mode: Mode; onAgain: 
           </a>
         )}
         <button type="button" className="hk-btn-link" onClick={onAgain}>
-          Mbush një tjetër
+          Paketo një tjetër
         </button>
       </div>
     </div>

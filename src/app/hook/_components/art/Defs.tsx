@@ -1,7 +1,7 @@
 /**
- * Gradients shared by the drawings on the page (the sauce bottles and the
- * box). Rendered once, invisibly, near the top of the page; the other SVGs
- * point at these ids.
+ * Gradients and patterns shared by every drawing on the page (the food, the
+ * bottles and the box). Rendered once, invisibly, near the top of the page;
+ * the other SVGs point at these ids.
  */
 
 type Stop = readonly [offset: string, color: string, opacity?: number];
@@ -56,8 +56,24 @@ function Radial({
   );
 }
 
-/** Colours of the three sauce bottles: the body, the cap and the sauce itself. */
+/** Fill colours of the five sauces: body of the bottle, and the sauce itself. */
 export const SAUCE_COLORS = {
+  ketchup: {
+    sauce: "#bf2417",
+    light: "#ff8a74",
+    dark: "#7c0f08",
+    body: ["#e5412d", "#c4231a", "#86110b"],
+    cap: "#b51b10",
+    capDark: "#7c0f08",
+  },
+  mayo: {
+    sauce: "#f8f2df",
+    light: "#ffffff",
+    dark: "#cbbf9b",
+    body: ["#fffdf6", "#f1ead6", "#c9bfa3"],
+    cap: "#1f3b61",
+    capDark: "#0b1a2e",
+  },
   tartar: {
     sauce: "#eef0d4",
     light: "#ffffff",
@@ -94,7 +110,261 @@ export function ArtDefs() {
       style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }}
     >
       <defs>
-        {/* ---- Sauce bottles ------------------------------------------- */}
+        {/* ---- Bread -------------------------------------------------- */}
+        <Linear
+          id="hk-bun-side"
+          stops={[
+            ["0", "#eaa553"],
+            ["0.38", "#d4842f"],
+            ["1", "#99511a"],
+          ]}
+        />
+        <Linear
+          id="hk-bun-side-shine"
+          x2="1"
+          y2="0"
+          stops={[
+            ["0", "#ffffff", 0.32],
+            ["0.25", "#ffffff", 0.08],
+            ["0.7", "#000000", 0],
+            ["1", "#4a2205", 0.28],
+          ]}
+        />
+        <Radial
+          id="hk-bun-cut"
+          cx="46%"
+          cy="40%"
+          r="58%"
+          stops={[
+            ["0", "#fbe9c4"],
+            ["0.7", "#f2d39b"],
+            ["0.92", "#e2b36c"],
+            ["1", "#c98a3d"],
+          ]}
+        />
+        <Radial
+          id="hk-crown"
+          cx="36%"
+          cy="26%"
+          r="78%"
+          fx="34%"
+          fy="22%"
+          stops={[
+            ["0", "#ffd99a"],
+            ["0.2", "#f3ae55"],
+            ["0.55", "#d57f2c"],
+            ["0.85", "#ad5a1b"],
+            ["1", "#8a4413"],
+          ]}
+        />
+        <Radial
+          id="hk-gloss"
+          stops={[
+            ["0", "#ffffff", 0.85],
+            ["0.45", "#ffffff", 0.28],
+            ["1", "#ffffff", 0],
+          ]}
+        />
+        <Linear
+          id="hk-crown-base"
+          stops={[
+            ["0", "#000000", 0],
+            ["0.6", "#5b2a08", 0],
+            ["1", "#5b2a08", 0.35],
+          ]}
+        />
+
+        {/* ---- Fish ---------------------------------------------------- */}
+        <Radial
+          id="hk-fish-top"
+          cx="42%"
+          cy="36%"
+          r="68%"
+          fx="38%"
+          fy="30%"
+          stops={[
+            ["0", "#f8c463"],
+            ["0.45", "#e59a33"],
+            ["0.8", "#c67420"],
+            ["1", "#a65a16"],
+          ]}
+        />
+        <Linear
+          id="hk-fish-side"
+          stops={[
+            ["0", "#d1832a"],
+            ["0.45", "#b2641d"],
+            ["1", "#743810"],
+          ]}
+        />
+        <Linear
+          id="hk-fish-side-shade"
+          x2="1"
+          y2="0"
+          stops={[
+            ["0", "#3b1a05", 0.32],
+            ["0.18", "#3b1a05", 0],
+            ["0.4", "#fff1c4", 0.14],
+            ["0.78", "#3b1a05", 0],
+            ["1", "#3b1a05", 0.4],
+          ]}
+        />
+        <pattern id="hk-crumbs" width="17" height="13" patternUnits="userSpaceOnUse">
+          <circle cx="3" cy="3" r="1.6" fill="#ffe2a3" opacity="0.75" />
+          <circle cx="11" cy="5" r="1.3" fill="#7a3d0e" opacity="0.6" />
+          <circle cx="7" cy="10" r="1.4" fill="#ffd27e" opacity="0.65" />
+          <circle cx="15" cy="11" r="1" fill="#6b320a" opacity="0.55" />
+          <circle cx="14" cy="1.5" r="0.9" fill="#fff3d2" opacity="0.65" />
+          <circle cx="1" cy="8" r="0.8" fill="#8f4b13" opacity="0.5" />
+        </pattern>
+        <pattern id="hk-pores" width="13" height="9" patternUnits="userSpaceOnUse">
+          <ellipse cx="3" cy="3" rx="1.6" ry="0.9" fill="#c8913f" opacity="0.45" />
+          <ellipse cx="9.5" cy="6.5" rx="1.2" ry="0.7" fill="#b7802f" opacity="0.4" />
+        </pattern>
+
+        {/* ---- Cheese, greens, tomato, pickles, onion ------------------ */}
+        <Linear
+          id="hk-cheese"
+          x2="0.4"
+          y2="1"
+          stops={[
+            ["0", "#ffe07a"],
+            ["0.55", "#fbbf2c"],
+            ["1", "#e99a12"],
+          ]}
+        />
+        <Radial
+          id="hk-lettuce"
+          cx="50%"
+          cy="45%"
+          r="60%"
+          stops={[
+            ["0", "#c3ea78"],
+            ["0.55", "#86cc45"],
+            ["0.9", "#4f9c2a"],
+            ["1", "#3b801f"],
+          ]}
+        />
+        <Linear
+          id="hk-lettuce-under"
+          stops={[
+            ["0", "#5aa532"],
+            ["1", "#2c6a17"],
+          ]}
+        />
+        <Radial
+          id="hk-tomato-top"
+          cx="45%"
+          cy="40%"
+          r="60%"
+          stops={[
+            ["0", "#ff8a68"],
+            ["0.5", "#ee4c32"],
+            ["1", "#c3301e"],
+          ]}
+        />
+        <Linear
+          id="hk-tomato-side"
+          stops={[
+            ["0", "#cf3322"],
+            ["1", "#8a1a0f"],
+          ]}
+        />
+        <Radial
+          id="hk-pickle"
+          cx="45%"
+          cy="40%"
+          r="60%"
+          stops={[
+            ["0", "#e2ec9e"],
+            ["0.45", "#b2cc5a"],
+            ["0.85", "#7e9f31"],
+            ["1", "#5b7d1f"],
+          ]}
+        />
+
+        {/* ---- Fried things, shrimp, lemon ------------------------------ */}
+        <Radial
+          id="hk-batter"
+          cx="40%"
+          cy="34%"
+          r="70%"
+          stops={[
+            ["0", "#ffd27a"],
+            ["0.45", "#efa63c"],
+            ["0.85", "#cf7a22"],
+            ["1", "#b0601a"],
+          ]}
+        />
+        <Radial
+          id="hk-crumb-top"
+          cx="42%"
+          cy="36%"
+          r="66%"
+          stops={[
+            ["0", "#f2a24e"],
+            ["0.5", "#d9762c"],
+            ["1", "#a84d18"],
+          ]}
+        />
+        <Linear
+          id="hk-shrimp"
+          x2="0.3"
+          y2="1"
+          stops={[
+            ["0", "#ffb27c"],
+            ["0.4", "#f4793f"],
+            ["1", "#c8452a"],
+          ]}
+        />
+        <Radial
+          id="hk-lemon"
+          cx="50%"
+          cy="70%"
+          r="70%"
+          stops={[
+            ["0", "#fff7cf"],
+            ["0.6", "#fbe98c"],
+            ["1", "#f2d250"],
+          ]}
+        />
+        <Linear
+          id="hk-rind"
+          stops={[
+            ["0", "#ffe14a"],
+            ["0.6", "#f4c414"],
+            ["1", "#c99406"],
+          ]}
+        />
+        <Linear
+          id="hk-ring"
+          stops={[
+            ["0", "#f2b54a"],
+            ["0.5", "#d98a2b"],
+            ["1", "#a65b18"],
+          ]}
+        />
+
+        {/* ---- Plastic tubs and bottles -------------------------------- */}
+        <Linear
+          id="hk-tub-front"
+          x2="1"
+          y2="0"
+          stops={[
+            ["0", "#ffffff", 0.5],
+            ["0.12", "#ffffff", 0.22],
+            ["0.5", "#ffffff", 0.08],
+            ["0.88", "#ffffff", 0.2],
+            ["1", "#ffffff", 0.45],
+          ]}
+        />
+        <Linear
+          id="hk-tub-back"
+          stops={[
+            ["0", "#ffffff", 0.3],
+            ["1", "#dfe3e8", 0.18],
+          ]}
+        />
         <Linear
           id="hk-bottle-gloss"
           x2="1"

@@ -11,29 +11,32 @@ A one-screen site for HOOK Fish & Chips in Prishtinë, built inside the MTC app 
 
 ## The game
 
-The page is a steel counter with a closed HOOK box in the middle. "Hape box-in" opens it.
+The page is a steel counter with HOOK's kraft box in the middle, shut. "Hape box-in" opens it: brown card, "TAKE ME NOW" inside the lid, HOOK's newspaper lining it, standing up at the back and spilling over the front left, the way HOOK packs its food.
 
-- HOOK's products stand on the counter either side of the box, as their own photos with price stickers (red ones are Wolt offers, with the old price crossed out). Plates are on the left; sides and the "Box" fries on the right.
-- Click a product and it flies into the box. Or drag it: the box glows while something is over it, and anything let go elsewhere slides back to the counter.
-- The three extra sauces are squeeze bottles on top. The bottle flies over the box and squeezes, and the sauce cup pops up under it.
-- Click something in the box to take one out. A second of the same thing shows as ×2 instead of a second spot. "Kthe" undoes the last add or remove.
-- "Mbylle" shuts the lid and the receipt slides in: lines by menu section, what the offers save, the total, delivery or pick-up, and "Porosit". "Porosit" copies the order as text and a fishing hook lifts the box away; the last card links to Wolt, the phone number or the map. "Kthehu te box-i" opens the lid again.
-- On phones the counter becomes a strip under the box, with tabs for Pjatat, Box-et, Anash and Salcat. Tap a product, or pull it up into the box; sideways swipes scroll the strip. The receipt is a bottom sheet.
+- Everything is separate, as HOOK packs it: no plates. The fish and shrimp (fillet, fish fingers, nuggets, crispy and grilled shrimp), fries, onion rings and a lemon wedge each wait in a steel pan on the left, with a price sticker.
+- Tap one and it flies into the box and lands loose on the paper, in a free spot (fries to the back, the burger in the middle, dips to the front). Or drag it in and it lands where it is let go; loose food can land on loose food (a lemon on the fries). The box glows while something is over it.
+- The burger is built in the box, layer by layer, like in the reel: bun, salad, tomato, pickles, cheese, fish, from the right-hand shelf, then the bun again on top. A filling tapped with no burger open puts the bottom bun down first. "Mbylle" puts the top bun on a burger left open.
+- Five squeeze bottles stand behind the box: ketchup, mayo, tartar, spicy and sweet chilli. With a burger open, a bottle flies over and squeezes a zigzag onto it; otherwise it fills a dip cup in the box. Dragged, it goes on the burger only when let go over it.
+- Under the burger shelf, HOOK's plates from Wolt (with their own photos) pack themselves in one tap, piece by piece; then the customer changes what they like.
+- Tap something in the box to take it out; on a burger, a tap takes off the top layer. "Kthe" undoes the last step.
+- "Mbylle" shuts the lid and the receipt slides in: lines by kind, each burger with what's in it, HOOK's deal (Double Fillet) when the box holds it, the total, delivery or pick-up, and "Porosit". "Porosit" copies the order as text and a fishing hook lifts the box away; the last card links to Wolt, the phone number or the map. "Kthehu te box-i" opens the lid again.
+- On phones the counter becomes a strip under the box, with tabs for Peshk, Anash, Burger, Salca and Ofertat. Tap a thing, or pull it up into the box; sideways swipes scroll the strip. The receipt is a bottom sheet.
 
 Where things are:
 
-- `_components/BoxBuilder.tsx`: state (a reducer), tap and drag, the flights, the lid and the whole scene.
-- `_lib/box-layout.ts`: where each product sits in the box. Plates go in the big compartment and the rest in the small one, each in a grid that shrinks as it fills; photos stand on the front edge of their cell and may reach back over the cell behind.
-- `_lib/box-geometry.ts`: the box is a real 3D box projected through a small pinhole camera into SVG. Compartments, the lid, the drop zone and where the hook catches the box all come from there.
+- `_components/BoxBuilder.tsx`: state, tap and drag, the flights, the burger rules, the plates packing themselves, the lid and the whole scene.
+- `_lib/packing.ts`: where each thing lands on the floor of the box and where its drawing goes; burgers as a stack of layers.
+- `_lib/box-geometry.ts`: the box is a real 3D box projected through a small pinhole camera into SVG. The floor, the lid, the paper flap, the drop zone and where the hook catches the box all come from there; `unproject` turns a drop point back into a spot on the floor.
 - `_lib/fly.ts`: the flights (Web Animations API), the landing squash, the bottle squeeze and the hop out of the box.
-- `_lib/order.ts`: the receipt (sections, total, savings) and the text copied for Wolt.
-- `_components/art/`: the box and the bottles as SVG components; shared gradients in `art/Defs.tsx`.
+- `_lib/order.ts`: the receipt (kinds, burgers, deals, total) and the text copied for Wolt.
+- `_components/art/`: the kraft box (`BoxArt`), all the food as SVG drawn for the box's camera (`food.tsx`: fries, shrimp, nuggets, fingers, fillet, rings, lemon, dip cup, burger layers and the sauce zigzag) and the bottles; shared gradients in `art/Defs.tsx`.
 - `prefers-reduced-motion` turns the flights and the lid swing off; things then appear in place.
 
 ## Content and prices
 
-- `_data/products.ts` holds the 19 products: name, Wolt price (and the price before the current offer), photo, and how the photo lies in the box. Prices are from HOOK's Wolt page in December 2026; check them with the client before launch.
-- The photos in `public/hook/products/` are HOOK's own product shots, cut out of their backgrounds. The "Menu" photo includes a drink can because that is how HOOK sells it; there are no drinks otherwise.
+- `_data/menu.ts` holds every piece and its price, HOOK's plates as packs, and the deals.
+- Fries (€1.50), onion rings (€1.50) and a dip (€0.50) are HOOK's Wolt prices (December 2026). HOOK doesn't sell the other pieces alone, so their prices are split from the plates: a main costs its plate's Wolt price minus fries and dip (fillet, fingers and nuggets €3.90, crispy shrimp €5.90, grilled shrimp €4.90), and the burger is a €1.00 bun plus a €1.60 fish (with fries that's the €4.10 Fish Burger plate). Cheese is €0.50, salad, tomato, pickles and lemon are free. **These split prices are placeholders: confirm them with HOOK before launch.**
+- The plate photos in `public/hook/products/` are HOOK's own product shots, cut out of their backgrounds, used on the offer buttons.
 - `_data/venue.ts` holds the address, phone and links.
 - **The logo is a redraw**: `_components/Logo.tsx`, plus `public/hook/brand/` as standalone SVGs. The wordmark is rebuilt from the packaging using Titan One and Fredoka outlines. Swap in HOOK's original logo file once the client provides it.
 - Fonts (Titan One, Anton, Rubik and Courier Prime, all under the OFL) are self-hosted in `_fonts/`.

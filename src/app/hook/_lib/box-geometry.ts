@@ -1,5 +1,5 @@
 /**
- * The HOOK takeaway box, as a 3D model seen through one camera, flattened
+ * HOOK's kraft takeaway box, as a 3D model seen through one camera, flattened
  * into the 2D coordinates the SVG art is drawn in.
  *
  * World units are design pixels: x to the right, y up, z towards the
@@ -12,7 +12,7 @@
 const DEG = Math.PI / 180;
 
 /** Camera: elevation above the counter, distance and focal length. */
-const ELEVATION = 46 * DEG;
+const ELEVATION = 47 * DEG;
 const DISTANCE = 2300;
 const FOCAL = 2300;
 const TARGET_Y = 40;
@@ -22,14 +22,18 @@ const COS_E = Math.cos(ELEVATION);
 const CAM_Y = TARGET_Y + DISTANCE * SIN_E;
 const CAM_Z = DISTANCE * COS_E;
 
-/** Outer width, depth and wall height; wall thickness; the divider's centre (x) and thickness. */
-export const BOX = { w: 560, d: 310, h: 58, t: 7, divider: 40, dividerT: 6 } as const;
+/** How a flat thing on the floor and an upright height look from the camera (for drawing food). */
+export const FLOOR_K = SIN_E;
+export const HEIGHT_K = COS_E;
+
+/** Outer width, depth and wall height; wall thickness. One big compartment, like HOOK's real box. */
+export const BOX = { w: 560, d: 330, h: 74, t: 6 } as const;
 
 /** The box art's viewBox, and where the world origin lands in it. */
-export const VIEW = { w: 620, h: 560, ox: 310, oy: 400 } as const;
+export const VIEW = { w: 620, h: 560, ox: 310, oy: 404 } as const;
 
 /** How far the lid opens, in degrees from shut. */
-export const LID_OPEN = 100;
+export const LID_OPEN = 94;
 
 export type Pt = readonly [number, number];
 
@@ -42,11 +46,23 @@ export function project(x: number, y: number, z: number): Pt {
   return [VIEW.ox + x * s, VIEW.oy - up * s];
 }
 
-/** Scale of a 1px world length at depth z (on the floor), for sizing things that stand in the box. */
-export function scaleAt(z: number) {
-  const dy = -CAM_Y;
+/** Scale of a 1px world length at (y, z), for sizing things that sit in the box. */
+export function scaleAt(z: number, y = 0) {
+  const dy = y - CAM_Y;
   const dz = z - CAM_Z;
   return FOCAL / (-dy * SIN_E - dz * COS_E);
+}
+
+/**
+ * The point at height y whose picture is art point (sx, sy): the inverse of
+ * project for a known height. Used to find where on the floor a drop landed.
+ */
+export function unproject(sx: number, sy: number, y = 0) {
+  const q = (VIEW.oy - sy) / FOCAL;
+  const dy = y - CAM_Y;
+  const dz = (dy * (COS_E + q * SIN_E)) / (SIN_E - q * COS_E);
+  const depth = -dy * SIN_E - dz * COS_E;
+  return { x: ((sx - VIEW.ox) * depth) / FOCAL, z: dz + CAM_Z };
 }
 
 const r = (n: number) => Math.round(n * 10) / 10;
@@ -60,23 +76,21 @@ const XO = w / 2;
 const ZO = d / 2;
 const XI = XO - t;
 const ZI = ZO - t;
-const DL = BOX.divider - BOX.dividerT / 2;
-const DR = BOX.divider + BOX.dividerT / 2;
-const DH = h - 5;
 
-/** Paper creeps this far up the inside walls. */
-const PAPER_UP = h * 0.62;
+/** The liner stands up this far above the rim at the back, leaning on the open lid. */
+export const PAPER_BACK_UP = 58;
 
-/** A gently ragged paper edge between a and b at height y (deterministic). */
-function paperEdge(a: [number, number], b: [number, number], y: number, alongZ: boolean, seed: number): Pt[] {
+type W3 = readonly [number, number, number];
+
+/** A gently ragged paper edge from a to b (world points), deterministic. */
+function raggedEdge(a: W3, b: W3, seed: number, amp = 3) {
   const out: Pt[] = [];
-  const steps = 9;
+  const steps = 12;
   for (let i = 0; i <= steps; i++) {
     const k = i / steps;
-    const wobble = i === 0 || i === steps ? 0 : Math.sin(seed + i * 2.3) * 3.2 + Math.sin(seed * 1.7 + i * 5.1) * 1.6;
-    const along = a[0] + (b[0] - a[0]) * k;
-    const fixed = a[1];
-    out.push(alongZ ? project(fixed, y + wobble, along) : project(along, y + wobble, fixed));
+    const wobble =
+      i === 0 || i === steps ? 0 : Math.sin(seed + i * 2.3) * amp + Math.sin(seed * 1.7 + i * 5.1) * amp * 0.5;
+    out.push(project(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + wobble, a[2] + (b[2] - a[2]) * k));
   }
   return out;
 }
@@ -92,21 +106,63 @@ export const faces = {
   backWall: [project(-XI, h, -ZI), project(XI, h, -ZI), project(XI, 0, -ZI), project(-XI, 0, -ZI)],
   leftWall: [project(-XI, h, -ZI), project(-XI, h, ZI), project(-XI, 0, ZI), project(-XI, 0, -ZI)],
   rightWall: [project(XI, h, -ZI), project(XI, 0, -ZI), project(XI, 0, ZI), project(XI, h, ZI)],
-  floorLeft: [project(-XI, 0, -ZI), project(DL, 0, -ZI), project(DL, 0, ZI), project(-XI, 0, ZI)],
-  floorRight: [project(DR, 0, -ZI), project(XI, 0, -ZI), project(XI, 0, ZI), project(DR, 0, ZI)],
-  /** Liner paper on the back wall of each compartment, and on the outer side walls. */
-  paperBackLeft: [project(-XI, 0, -ZI), ...paperEdge([-XI, -ZI], [DL, -ZI], PAPER_UP, false, 1), project(DL, 0, -ZI)],
-  paperBackRight: [project(DR, 0, -ZI), ...paperEdge([DR, -ZI], [XI, -ZI], PAPER_UP, false, 4), project(XI, 0, -ZI)],
-  paperLeft: [project(-XI, 0, -ZI), ...paperEdge([-ZI, -XI], [ZI, -XI], PAPER_UP, true, 7), project(-XI, 0, ZI)],
-  paperRight: [project(XI, 0, -ZI), ...paperEdge([-ZI, XI], [ZI, XI], PAPER_UP, true, 2), project(XI, 0, ZI)],
-  dividerFace: [project(DL, DH, -ZI), project(DL, DH, ZI), project(DL, 0, ZI), project(DL, 0, -ZI)],
-  dividerTop: [project(DL, DH, -ZI), project(DR, DH, -ZI), project(DR, DH, ZI), project(DL, DH, ZI)],
+  floor: [project(-XI, 0, -ZI), project(XI, 0, -ZI), project(XI, 0, ZI), project(-XI, 0, ZI)],
+  /** The liner: up the back wall and past the rim, leaning back on the lid. */
+  paperBack: [
+    project(-XI + 4, 0, -ZI),
+    ...raggedEdge([-XI + 6, h + PAPER_BACK_UP, -ZI - 20], [XI - 30, h + PAPER_BACK_UP - 12, -ZI - 18], 3, 4),
+    project(XI - 18, h, -ZI),
+    project(XI - 18, 0, -ZI),
+  ],
+  /** Folds of liner on the side walls: a tall one on the left, a low one on the right. */
+  paperLeft: [
+    project(-XI, 0, -ZI),
+    ...raggedEdge([-XI, h + 26, -ZI + 4], [-XI, h * 0.55, ZI - 40], 7, 3),
+    project(-XI, 0, ZI - 40),
+  ],
+  paperRight: [
+    project(XI, 0, -ZI + 30),
+    ...raggedEdge([XI, h * 0.7, -ZI + 30], [XI, h * 0.35, ZI - 70], 2, 2.5),
+    project(XI, 0, ZI - 70),
+  ],
   rimBack: [project(-XO, h, -ZO), project(XO, h, -ZO), project(XI, h, -ZI), project(-XI, h, -ZI)],
   rimLeft: [project(-XO, h, -ZO), project(-XI, h, -ZI), project(-XI, h, ZI), project(-XO, h, ZO)],
   rimRight: [project(XO, h, -ZO), project(XO, h, ZO), project(XI, h, ZI), project(XI, h, -ZI)],
   rimFront: [project(-XO, h, ZO), project(-XI, h, ZI), project(XI, h, ZI), project(XO, h, ZO)],
   frontWall: [project(-XO, h, ZO), project(XO, h, ZO), project(XO, 0, ZO), project(-XO, 0, ZO)],
 } satisfies Record<string, Pt[]>;
+
+/**
+ * The newspaper flap that spills over the front-left of the box and hangs
+ * down outside it, the way HOOK packs it: its top lies over the front of the
+ * food, it rolls over the rim and hangs down the front wall.
+ */
+export const flap = (() => {
+  const x0 = -XO - 16;
+  const x1 = -XO + 230;
+  const inner = ZI - 40;
+  const steps = 10;
+  const at = (k: number) => x0 + (x1 - x0) * k;
+  const top: Pt[] = [];
+  const roll: Pt[] = [];
+  const hem: Pt[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const k = i / steps;
+    top.push(project(at(k), h + 14 - 8 * k + Math.sin(i * 1.9) * 2, inner + 30 * k));
+    roll.push(project(at(k) + 4, h + 7, ZO + 9));
+    hem.push(project(at(k) + 6 - 14 * k, h - 30 - 18 * k + Math.sin(i * 2.7) * 3, ZO + 10));
+  }
+  return {
+    /** The part lying over the front of the food and the rim. */
+    top: [...top, ...roll.slice().reverse()] as Pt[],
+    /** The part hanging down the outside of the front wall. */
+    hang: [...roll, ...hem.slice().reverse()] as Pt[],
+    /** The rolled edge where it goes over the rim. */
+    roll,
+    /** Floor area the flap hides from the camera, in world units, so food isn't put under it. */
+    hides: { x1: x1 - 10, z0: inner - (h + 14) * 0.65 },
+  };
+})();
 
 /**
  * An affine map from a flat rectangle (u across, v deep) onto a face, close
@@ -127,18 +183,34 @@ export type Matrix = readonly [number, number, number, number, number, number];
 
 export const matrixString = (m: Matrix) => `matrix(${m.map((n) => r(n * 1000) / 1000).join(" ")})`;
 
-/** Floor of each compartment: u runs left to right, v from the back to the front. */
-export const floorMatrix = {
-  left: affine(project(-XI, 0, -ZI), project(DL, 0, -ZI), project(-XI, 0, ZI), DL + XI, 2 * ZI),
-  right: affine(project(DR, 0, -ZI), project(XI, 0, -ZI), project(DR, 0, ZI), XI - DR, 2 * ZI),
-  sizeLeft: [DL + XI, 2 * ZI] as const,
-  sizeRight: [XI - DR, 2 * ZI] as const,
-};
+/** The floor: u runs left to right, v from the back to the front. */
+export const floorMatrix = affine(project(-XI, 0, -ZI), project(XI, 0, -ZI), project(-XI, 0, ZI), 2 * XI, 2 * ZI);
+export const FLOOR_SIZE = [2 * XI, 2 * ZI] as const;
 
-/** Back wall (u along x, v downwards from the rim) and the front wall's outside. */
+/** The liner on the back wall (u along x, v down from its top edge), the front wall's outside, and the flap. */
 export const wallMatrix = {
-  back: affine(project(-XI, h, -ZI), project(XI, h, -ZI), project(-XI, 0, -ZI), 2 * XI, h),
+  back: affine(
+    project(-XI, h + PAPER_BACK_UP, -ZI - 20),
+    project(XI, h + PAPER_BACK_UP, -ZI - 20),
+    project(-XI, 0, -ZI),
+    2 * XI,
+    h + PAPER_BACK_UP,
+  ),
   front: affine(project(-XO, h, ZO), project(XO, h, ZO), project(-XO, 0, ZO), w, h),
+  flap: affine(
+    project(-XO - 16, h + 7, ZO + 9),
+    project(-XO + 230, h + 7, ZO + 9),
+    project(-XO - 16, h - 40, ZO + 10),
+    246,
+    47,
+  ),
+  flapTop: affine(
+    project(-XO - 16, h + 14, ZI - 40),
+    project(-XO + 230, h + 6, ZI - 10),
+    project(-XO - 16, h + 7, ZO + 9),
+    246,
+    60,
+  ),
 };
 
 /** Is the lid's outside facing the camera at this angle (degrees)? */
@@ -165,28 +237,22 @@ export function lid(theta: number) {
   return { points: [hingeL, hingeR, farR, farL] as [Pt, Pt, Pt, Pt], outside, matrix: m };
 }
 
-/** Inside of each compartment on the floor, in world units (x across, z from the back to the front). */
-export const COMPARTMENT = {
-  left: { x0: -XI, x1: DL, z0: -ZI, z1: ZI },
-  right: { x0: DR, x1: XI, z0: -ZI, z1: ZI },
-} as const;
+/** The inside floor in world units (x across, z from the back to the front). */
+export const FLOOR = { x0: -XI, x1: XI, z0: -ZI, z1: ZI } as const;
 
-/** Screen height (art y) of the front rim: anything in the box lower than this is behind the front wall. */
-export const FRONT_RIM_Y = project(0, h, ZO)[1];
-
-/** The open top of the box, in art coordinates: things dropped inside this land in the box. */
+/** The open top of the box, in art coordinates. */
 export const OPENING = [project(-XO, h, -ZO), project(XO, h, -ZO), project(XO, h, ZO), project(-XO, h, ZO)] as const;
 
 /** Middle of the shut lid: where the fishing hook catches the box at the end. */
 export const LID_CENTRE = project(0, h, 0);
 
 /**
- * Where a dragged product counts as dropped in: the box as the camera sees
+ * Where a dragged thing counts as dropped in: the box as the camera sees
  * it, with a margin, reaching higher at the back for things held over it.
  */
 export const DROP_ZONE = [
-  project(-XO - 30, h + 110, -ZO - 20),
-  project(XO + 30, h + 110, -ZO - 20),
+  project(-XO - 30, h + 130, -ZO - 20),
+  project(XO + 30, h + 130, -ZO - 20),
   project(XO + 30, 0, ZO + 30),
   project(-XO - 30, 0, ZO + 30),
 ] as const;

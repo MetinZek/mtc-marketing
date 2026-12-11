@@ -1,4 +1,4 @@
-import { products } from "./_data/products";
+import { offers, pickById } from "./_data/menu";
 import { venue } from "./_data/venue";
 import { ArtDefs } from "./_components/art/Defs";
 import { BoxBuilder } from "./_components/BoxBuilder";
@@ -29,10 +29,14 @@ const jsonLd = {
   ],
   hasMenu: {
     "@type": "Menu",
-    hasMenuItem: products.map((p) => ({
+    hasMenuItem: [
+      ...offers.map((o) => ({ name: o.name, price: o.price })),
+      { name: "French Fries", price: pickById.fries.price },
+      { name: "Onion Rings", price: pickById.rings.price },
+    ].map((m) => ({
       "@type": "MenuItem",
-      name: p.name,
-      offers: { "@type": "Offer", price: (p.price / 100).toFixed(2), priceCurrency: "EUR" },
+      name: m.name,
+      offers: { "@type": "Offer", price: (m.price / 100).toFixed(2), priceCurrency: "EUR" },
     })),
   },
 };
@@ -45,7 +49,7 @@ export default function HookPage() {
       <div className="hk-app" id="top">
         <Header />
         <main className="hk-main">
-          <h1 className="sr-only">HOOK Fish &amp; Chips, Prishtinë: mbushe box-in tënd</h1>
+          <h1 className="sr-only">HOOK Fish &amp; Chips, Prishtinë: paketoje box-in vetë</h1>
           <BoxBuilder />
         </main>
       </div>

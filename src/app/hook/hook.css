@@ -167,6 +167,11 @@
     font-weight: 700;
     color: #b0610a;
   }
+  .hk-tag small {
+    font-size: 0.78em;
+    font-weight: 600;
+    color: #8a5a12;
+  }
   .hk-tag-sm {
     font-size: 0.86em;
     rotate: 0deg;
@@ -195,15 +200,10 @@
       0 0.3em 0.6em -0.25em rgb(0 0 0 / 0.55);
     pointer-events: none;
   }
-  .hk-price[data-deal] {
-    background: var(--color-ketchup);
+  .hk-price[data-free] {
+    background: #5f9e3a;
     color: #fff;
-  }
-  .hk-price s {
-    font-size: 0.72em;
-    font-weight: 600;
-    opacity: 0.85;
-    margin-bottom: 0.12em;
+    font-size: 0.82em;
   }
 
   /* Things you can pick up */
@@ -264,25 +264,121 @@
   }
   .hk-shelf-left {
     left: 1.5em;
+    row-gap: 0.35em;
   }
   .hk-shelf-right {
+    position: absolute;
+    top: 1.3em;
     left: 65.7em;
+    width: 22.8em;
+    transition:
+      opacity 0.5s ease,
+      filter 0.4s ease;
+  }
+  .hk-shelf-right .hk-shelf {
+    position: static;
   }
   .hk-tile {
     position: relative;
     width: 11em;
   }
+  /* Each thing waits in its own steel prep pan, like on HOOK's line. */
   .hk-tile-photo {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     width: 11em;
-    height: 7.8em;
+    height: 7.9em;
   }
-  .hk-tile img {
-    filter: drop-shadow(0 0.5em 0.45em rgb(16 20 26 / 0.42));
+  .hk-tile-photo::before {
+    content: "";
+    position: absolute;
+    inset: 22% 3% 4%;
+    border-radius: 0.9em;
+    background:
+      radial-gradient(ellipse 80% 70% at 50% 40%, rgb(255 255 255 / 0.35), transparent 70%),
+      linear-gradient(#c9ced3, #a7adb3);
+    box-shadow:
+      inset 0 0.45em 0.8em rgb(20 26 34 / 0.38),
+      inset 0 -0.12em 0 rgb(255 255 255 / 0.55),
+      0 0 0 0.16em #dfe3e6,
+      0 0.5em 0.7em -0.25em rgb(0 0 0 / 0.45);
+  }
+  .hk-tile-art {
+    position: relative;
+    width: 10.4em;
+    height: 7.2em;
+    filter: drop-shadow(0 0.25em 0.25em rgb(16 20 26 / 0.3));
+  }
+  .hk-shelf-burger .hk-tile-photo {
+    height: 6.3em;
+  }
+  .hk-shelf-burger .hk-tile-art {
+    height: 5.6em;
+  }
+
+  /* HOOK's plates: one tap packs them */
+  .hk-offers {
+    margin-top: 0.9em;
+  }
+  .hk-offers-title {
+    margin-bottom: 0.45em;
+    font: 1.05em/1 var(--font-fun);
+    color: var(--color-navy);
+    text-shadow: 0 0.05em 0 rgb(255 255 255 / 0.3);
+  }
+  .hk-offers ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4em;
+  }
+  .hk-offer {
+    display: grid;
+    grid-template-columns: 3.4em 1fr;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 0.4em;
+    width: 100%;
+    padding: 0.25em 0.6em 0.25em 0.3em;
+    border-radius: 0.7em;
+    background: rgb(251 246 234 / 0.94);
+    color: var(--color-navy);
+    text-align: left;
+    box-shadow: 0 0.3em 0.6em -0.3em rgb(0 0 0 / 0.55);
+    transition:
+      transform 0.15s,
+      background-color 0.15s;
+  }
+  .hk-offer img {
+    grid-row: span 2;
+    width: 3.4em;
+    height: 2.4em;
+    object-fit: contain;
+    -webkit-user-drag: none;
+  }
+  .hk-offer-name {
+    font-weight: 700;
+    font-size: 0.9em;
+    line-height: 1.05;
+  }
+  .hk-offer b {
+    font-size: 0.85em;
+    color: #b0610a;
+  }
+  .hk-offer:hover:not(:disabled) {
+    background: #fff;
+    transform: translateY(-0.12em);
+  }
+  .hk-offer:disabled {
+    cursor: default;
+  }
+  .hk-offer:focus-visible {
+    outline: 0.18em solid var(--color-navy);
+    outline-offset: 0.12em;
   }
   .hk-shelf li,
+  .hk-offers li,
   .hk-bottles li {
     transition:
       opacity 0.45s ease,
@@ -297,15 +393,15 @@
     left: 45em;
     translate: -50% 0;
     display: flex;
-    gap: 1.8em;
+    gap: 1em;
     z-index: 6;
     transition:
       opacity 0.5s ease,
       filter 0.4s ease;
   }
   .hk-bottle-art {
-    width: 4.3em;
-    height: 11.6em;
+    width: 3.9em;
+    height: 10.5em;
   }
   .hk-bottle .hk-tag {
     margin-top: 0.1em;
@@ -315,7 +411,7 @@
   .hk-box-slot {
     position: absolute;
     left: 25.625em;
-    top: 10.625em;
+    top: 11.5em;
     width: 38.75em;
     height: 35em;
     transition: translate 0.9s cubic-bezier(0.3, 0.9, 0.3, 1);
@@ -346,87 +442,57 @@
   .hk-note {
     transition: opacity 0.3s ease;
   }
+  .hk-liner-up {
+    transition: opacity 0.25s ease 0.15s;
+  }
+  .hk-scene:is([data-phase="intro"], [data-phase="receipt"], [data-phase="sending"], [data-phase="sent"]) .hk-liner-up,
+  .hk-scene[data-phase="closing"] .hk-liner-up {
+    opacity: 0;
+  }
+  .hk-scene[data-phase="closing"] .hk-liner-up {
+    transition-delay: 0.3s;
+  }
 
-  /* What's in the box: tap to take one out */
+  /* What's in the box: tap a thing to take it out (the top layer of a burger) */
   .hk-item {
     position: absolute;
     padding: 0;
     border: 0;
     background: none;
-    pointer-events: auto;
-    rotate: var(--r, 0deg);
-    transform-origin: 50% 85%;
+    /* Only the drawn food takes taps, not the empty corners of its box. */
+    pointer-events: none;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition:
-      left 0.45s cubic-bezier(0.3, 0.9, 0.3, 1.1),
-      top 0.45s cubic-bezier(0.3, 0.9, 0.3, 1.1),
-      width 0.45s cubic-bezier(0.3, 0.9, 0.3, 1.1),
-      height 0.45s cubic-bezier(0.3, 0.9, 0.3, 1.1),
-      opacity 0.3s ease;
+    transition: opacity 0.3s ease;
+  }
+  .hk-item:not(:disabled) svg :is(path, ellipse, circle, rect, polygon) {
+    pointer-events: visiblePainted;
   }
   .hk-item:disabled {
     cursor: default;
   }
-  .hk-item > img {
+  .hk-item > svg {
     display: block;
     width: 100%;
     height: 100%;
-    pointer-events: none;
-    -webkit-user-drag: none;
-    filter: drop-shadow(0 0.3em 0.3em rgb(60 38 10 / 0.38));
+    overflow: visible;
+    transform-origin: 50% 80%;
     transition: filter 0.15s ease;
   }
-  .hk-item:not(:disabled):hover > img {
-    filter: drop-shadow(0 0.3em 0.3em rgb(60 38 10 / 0.38)) brightness(1.07);
-  }
-  /* A little "take out" badge on hover */
-  .hk-item::after {
-    content: "−";
+  .hk-item--burger > svg {
     position: absolute;
-    right: 6%;
-    top: 4%;
-    display: grid;
-    place-items: center;
-    width: 1.5em;
-    height: 1.5em;
-    border-radius: 999px;
-    background: #fff;
-    color: var(--color-ketchup);
-    font: 700 1.1em/1 var(--font-sans);
-    box-shadow: 0 0.2em 0.5em -0.1em rgb(0 0 0 / 0.45);
-    opacity: 0;
-    scale: 0.6;
-    transition:
-      opacity 0.15s ease,
-      scale 0.15s ease;
   }
-  .hk-item:not(:disabled):hover::after,
-  .hk-item:focus-visible::after {
-    opacity: 1;
-    scale: 1;
+  .hk-item:not(:disabled):hover > svg {
+    filter: brightness(1.06) drop-shadow(0 0 0.35em rgb(255 236 180 / 0.9));
   }
   .hk-item:focus-visible {
     outline: 0.18em solid var(--color-navy);
     outline-offset: 0.1em;
-    border-radius: 0.4em;
+    border-radius: 0.6em;
   }
-  .hk-qty {
-    position: absolute;
-    z-index: 100000;
-    translate: -50% 0;
-    pointer-events: none;
-    transition:
-      left 0.45s cubic-bezier(0.3, 0.9, 0.3, 1.1),
-      top 0.45s cubic-bezier(0.3, 0.9, 0.3, 1.1),
-      opacity 0.3s ease;
-    padding: 0.2em 0.55em 0.24em;
-    border-radius: 999px;
-    background: var(--color-navy);
-    color: var(--color-amber);
-    font: 1.05em/1 var(--font-fun);
-    box-shadow: 0 0.25em 0.5em -0.15em rgb(0 0 0 / 0.5);
-    animation: hk-qty-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.6);
+  .hk-sauce-mask {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
   }
   [data-flying] {
     visibility: hidden;
@@ -497,8 +563,8 @@
     overflow: visible;
     transform: none;
   }
-  .hk-flyer > img {
-    filter: drop-shadow(0 0.8em 0.7em rgb(16 20 26 / 0.35));
+  .hk-flyer > svg {
+    filter: drop-shadow(0 0.8em 0.7em rgb(16 20 26 / 0.3));
   }
   .hk-ghost {
     z-index: 2;
@@ -572,7 +638,7 @@
   .hk-scene[data-phase="intro"] .hk-box-slot {
     translate: 9.5em 0;
   }
-  .hk-scene:is([data-phase="intro"], [data-phase="opening"]) :is(.hk-shelf li, .hk-bottles li) {
+  .hk-scene:is([data-phase="intro"], [data-phase="opening"]) :is(.hk-shelf li, .hk-offers, .hk-bottles li) {
     opacity: 0;
     translate: 0 1.6em;
     pointer-events: none;
@@ -586,7 +652,8 @@
     pointer-events: none;
   }
   /* Box shut: the counter steps back, and what's inside is out of sight. */
-  .hk-scene:not([data-phase="intro"], [data-phase="opening"], [data-phase="build"]) :is(.hk-shelf, .hk-bottles) {
+  .hk-scene:not([data-phase="intro"], [data-phase="opening"], [data-phase="build"])
+    :is(.hk-shelf, .hk-shelf-right, .hk-bottles) {
     opacity: 0.35;
     filter: saturate(0.6);
     pointer-events: none;
@@ -594,15 +661,15 @@
   .hk-scene[data-phase="receipt"] .hk-shelf-left {
     opacity: 0;
   }
-  .hk-scene[data-phase="closing"] :is(.hk-item, .hk-qty) {
+  .hk-scene[data-phase="closing"] .hk-item {
     opacity: 0;
     transition-delay: 0.36s;
     transition-duration: 0.2s;
   }
-  .hk-scene:is([data-phase="receipt"], [data-phase="sending"], [data-phase="sent"]) :is(.hk-item, .hk-qty) {
+  .hk-scene:is([data-phase="receipt"], [data-phase="sending"], [data-phase="sent"]) .hk-item {
     opacity: 0;
   }
-  .hk-scene[data-phase="reopening"] :is(.hk-item, .hk-qty) {
+  .hk-scene[data-phase="reopening"] .hk-item {
     opacity: 1;
     transition-delay: 0.1s;
   }
@@ -834,6 +901,11 @@
   .hk-receipt li span:last-child {
     white-space: nowrap;
   }
+  .hk-receipt li small {
+    display: block;
+    font-size: 0.8em;
+    color: #6f695e;
+  }
   .hk-receipt li s {
     color: #8b857a;
     font-size: 0.85em;
@@ -1033,7 +1105,7 @@
       border-radius: 999px;
       color: rgb(255 255 255 / 0.72);
       font-weight: 600;
-      font-size: 0.86rem;
+      font-size: 0.8rem;
       white-space: nowrap;
     }
     .hk-strip-tab[aria-selected="true"] {
@@ -1095,10 +1167,40 @@
       min-height: 0;
       margin-bottom: 2px;
     }
-    .hk-strip-photo img {
+    .hk-strip-art {
       display: block;
-      -webkit-user-drag: none;
-      filter: drop-shadow(0 4px 4px rgb(0 0 0 / 0.4));
+      width: 74px;
+      height: 50px;
+      overflow: visible;
+      filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.35));
+    }
+    .hk-offer--strip {
+      display: flex;
+      background: none;
+      box-shadow: none;
+      color: #fff;
+      text-align: center;
+      padding: 0.2rem 0.2rem 0.3rem;
+      border-radius: 14px;
+    }
+    .hk-offer--strip img {
+      flex: 1;
+      min-height: 0;
+      width: 74px;
+      height: auto;
+      object-fit: contain;
+    }
+    .hk-offer--strip .hk-offer-name {
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .hk-offer--strip b {
+      font-size: 0.72rem;
+      color: var(--color-amber);
+    }
+    .hk-offer--strip:hover:not(:disabled) {
+      background: rgb(255 255 255 / 0.08);
+      transform: none;
     }
     .hk-strip-bottle {
       display: block;
@@ -1196,11 +1298,6 @@
   to {
     opacity: 0;
     transform: translateY(6px) scale(0.96);
-  }
-}
-@keyframes hk-qty-pop {
-  from {
-    scale: 0.4;
   }
 }
 @keyframes hk-rise {

@@ -1,34 +1,40 @@
 import { LOGO_PATHS } from "../Logo";
 import {
   BOX,
+  FLOOR_SIZE,
   OPENING,
   VIEW,
   faces,
+  flap,
   floorMatrix,
   lid,
   matrixString,
   poly,
   wallMatrix,
-  type Pt,
+  type Matrix,
 } from "../../_lib/box-geometry";
 
 /**
- * The HOOK takeaway box: amber card, the logo on the lid, and two
- * compartments lined with HOOK's newspaper. Drawn in two sheets so the
- * products can sit between them: BoxBack (lid when open, walls, paper,
- * divider) and BoxFront (front wall, rims, the glow when something is
- * dragged over it, and the lid when it is shut).
+ * HOOK's takeaway box as they pack it: brown kraft card, one big
+ * compartment lined with HOOK's newspaper, which stands up at the back and
+ * spills over the front left; the logo printed on the front and "TAKE ME
+ * NOW" inside the lid. Drawn in two sheets so the food sits between them:
+ * BoxBack (lid when open, walls, liner) and BoxFront (front wall, rims, the
+ * paper flap, the glow when something is dragged over, the lid when shut).
  */
 
 const VB = `0 0 ${VIEW.w} ${VIEW.h}`;
-const INK = "#24303f";
+const INK = "#26282b";
+const PAPER = "#f2eee4";
+const NAVY = "#142b49";
+const AMBER = "#f4a915";
 
 function Logo({
   x,
   y,
   s,
-  top = "#142b49",
-  bottom = "#142b49",
+  top = NAVY,
+  bottom = AMBER,
 }: {
   x: number;
   y: number;
@@ -63,60 +69,101 @@ function Logo({
   );
 }
 
+const news = { fontFamily: "var(--font-news)" } as const;
+
 /** One tile of HOOK's newspaper, in flat paper units (u across, v down). */
 function NewsTile() {
-  const lines = (x: number, y0: number, y1: number, seed: number) => {
+  const lines = (x: number, y0: number, y1: number, seed: number, w = 70) => {
     const out = [];
-    for (let y = y0, i = 0; y < y1; y += 6.2, i++) {
+    for (let y = y0, i = 0; y < y1; y += 5.6, i++) {
       const short = (i + seed) % 7 === 6;
-      out.push(<rect key={`${x}-${y}`} x={x} y={y} width={short ? 40 : 74} height="2.3" rx="1" />);
+      out.push(<rect key={`${x}-${y}`} x={x} y={y} width={short ? w * 0.55 : w} height="2" rx="1" />);
     }
     return out;
   };
   return (
     <g fill={INK}>
-      <text x="6" y="54" fontSize="62" style={{ fontFamily: "var(--font-news)" }} opacity="0.86" letterSpacing="1">
-        HOOK
+      <g transform="translate(10 10)">
+        <rect width="16" height="62" />
+        <rect x="20" width="16" height="44" />
+        <text x="-58" y="12" fontSize="13" fill={PAPER} transform="rotate(-90)" style={news}>
+          EAT!
+        </text>
+        <text x="-44" y="32" fontSize="12" fill={PAPER} transform="rotate(-90)" style={news}>
+          ENJOY!
+        </text>
+      </g>
+      <text x="58" y="34" fontSize="27" style={news} letterSpacing="1">
+        FISH CHIPS
       </text>
-      <rect x="150" y="10" width="104" height="26" fill="none" stroke={INK} strokeWidth="2" opacity="0.8" />
-      <text x="157" y="28" fontSize="13" style={{ fontFamily: "var(--font-news)" }} opacity="0.85">
+      <rect x="58" y="40" width="148" height="2" />
+      <g opacity="0.5">
+        {lines(58, 48, 126, 1, 68)}
+        {lines(134, 48, 100, 4, 72)}
+        {lines(10, 82, 200, 2, 40)}
+      </g>
+      <rect x="134" y="104" width="76" height="40" rx="2" />
+      <text x="140" y="121" fontSize="10" fill={PAPER} style={news}>
+        FIRST FISH AND CHIPS
+      </text>
+      <text x="141" y="139" fontSize="18" fill={PAPER} style={news}>
+        IN TOWN #1
+      </text>
+      <rect x="214" y="8" width="22" height="108" fill="none" stroke={INK} strokeWidth="1.6" />
+      <text x="-110" y="231" fontSize="14" transform="rotate(-90)" style={news}>
         049-61-61-13
       </text>
-      <text x="152" y="54" fontSize="11" style={{ fontFamily: "var(--font-news)" }} opacity="0.7">
-        THE FIRST FISH &amp; CHIP SHOP
-      </text>
-      <rect x="6" y="66" width="248" height="2.6" opacity="0.7" />
-      <g opacity="0.42">
-        {lines(8, 78, 248, 1)}
-        {lines(92, 78, 140, 3)}
-        {lines(176, 78, 186, 5)}
-        {lines(92, 196, 248, 2)}
+      <g fill="none" stroke={INK} strokeWidth="2.2" strokeLinejoin="round" opacity="0.85">
+        <path d="M66 178c16-22 48-26 72-6l18-13-5 19 5 19-18-13c-24 19-56 15-72-6Z" />
+        <circle cx="88" cy="173" r="3" fill={INK} />
+        <path d="M100 160c4 8 4 18 0 26" />
       </g>
-      <g fill="none" stroke={INK} strokeWidth="2.2" opacity="0.62" strokeLinejoin="round">
-        <path d="M98 168c14-17 40-20 60-5l15-11-4 15 4 15-15-11c-20 15-46 12-60-3Z" />
-        <circle cx="117" cy="165" r="2.2" fill={INK} />
-        <path d="M206 120v30c0 14-20 14-20 0v-6l7 6" strokeLinecap="round" />
-        <circle cx="206" cy="115" r="4" />
-      </g>
-      <rect x="178" y="196" width="76" height="52" fill="none" stroke={INK} strokeWidth="2" opacity="0.7" />
-      <text x="185" y="219" fontSize="19" style={{ fontFamily: "var(--font-news)" }} opacity="0.8">
-        EAT!
+      <text x="150" y="168" fontSize="11" style={news}>
+        THE FIRST FISH &amp;
       </text>
-      <text x="185" y="241" fontSize="19" style={{ fontFamily: "var(--font-news)" }} opacity="0.8">
-        ENJOY!
+      <text x="150" y="181" fontSize="11" style={news}>
+        CHIP SHOP WAS OPENED
+      </text>
+      <g opacity="0.5">{lines(150, 188, 236, 3, 86)}</g>
+      <rect x="10" y="206" width="126" height="2" />
+      <text x="14" y="228" fontSize="12" style={news}>
+        THE RESTAURANTS WERE CARPETED
       </text>
     </g>
   );
 }
 
-function newsPattern(id: string, matrix: readonly number[], offset: Pt = [0, 0]) {
+function newsPattern(id: string, matrix: Matrix, offset: readonly [number, number] = [0, 0]) {
   return (
     <pattern
       key={id}
       id={id}
       href="#hk-news"
-      patternTransform={`${matrixString(matrix as never)} translate(${offset[0]} ${offset[1]})`}
+      patternTransform={`${matrixString(matrix)} translate(${offset[0]} ${offset[1]})`}
     />
+  );
+}
+
+/** Kraft card colours and the faint corrugated grain, shared by both sheets. */
+function KraftDefs() {
+  return (
+    <>
+      <pattern id="hk-grain" width="6" height="40" patternUnits="userSpaceOnUse">
+        <rect width="6" height="40" fill="#000" opacity="0" />
+        <rect x="0" width="1.2" height="40" fill="#5b3a17" opacity="0.07" />
+        <circle cx="3.5" cy="11" r="0.7" fill="#3d2610" opacity="0.18" />
+        <circle cx="1.8" cy="29" r="0.5" fill="#fff1d8" opacity="0.25" />
+      </pattern>
+      <linearGradient id="hk-kraft-out" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#cfa577" />
+        <stop offset="1" stopColor="#b98c5c" />
+      </linearGradient>
+      <linearGradient id="hk-kraft-in" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#d8b285" />
+        <stop offset="0.7" stopColor="#c9a072" />
+        <stop offset="1" stopColor="#a87d4f" />
+      </linearGradient>
+    </>
   );
 }
 
@@ -128,59 +175,61 @@ function lidSheet(theta: number, outside: boolean) {
   return outside || theta < 88 ? "front" : "back";
 }
 
-/** The lid at an angle: its outline, the print on whichever side faces us, and its front edge. */
+/** The lid at an angle: its outline, the print on whichever side faces us, and its cut edge. */
 export function LidArt({ theta, side }: { theta: number; side: "back" | "front" }) {
   const l = lid(theta);
   const show = lidSheet(theta, l.outside) === side;
   const [hl, hr, fr, fl] = l.points;
   return (
     <g data-lid={side} style={{ display: show ? undefined : "none" }}>
-      <polygon data-part="face" points={poly(l.points)} fill={l.outside ? "url(#hk-lid-out)" : "url(#hk-lid-in)"} />
+      <polygon data-part="face" points={poly(l.points)} fill={l.outside ? "url(#hk-kraft-out)" : "url(#hk-kraft-in)"} />
+      <polygon data-part="grain" points={poly(l.points)} fill="url(#hk-grain)" />
       <g data-part="outside" transform={matrixString(l.matrix)} style={{ display: l.outside ? undefined : "none" }}>
-        <Logo x={BOX.w / 2 - 172} y={58} s={1.1} />
-        <rect x={BOX.w / 2 - 128} y={236} width="256" height="34" rx="17" fill="#142b49" />
-        <text
-          x={BOX.w / 2}
-          y={260}
-          textAnchor="middle"
-          fontSize="19"
-          fill="#f4a915"
-          letterSpacing="3"
-          style={{ fontFamily: "var(--font-news)" }}
-        >
-          MBUSHE VETË
-        </text>
-      </g>
-      <g data-part="inside" transform={matrixString(l.matrix)} style={{ display: l.outside ? "none" : undefined }}>
+        <Logo x={BOX.w / 2 - 150} y={58} s={0.96} />
         <rect
-          x="18"
-          y="18"
-          width={BOX.w - 36}
-          height={BOX.d - 36}
+          x="24"
+          y="24"
+          width={BOX.w - 48}
+          height={BOX.d - 48}
           rx="6"
           fill="none"
-          stroke="#c98206"
+          stroke="#8a6238"
           strokeWidth="2"
-          opacity="0.35"
+          opacity="0.25"
         />
-        <g transform={`translate(${BOX.w / 2 - 34} ${BOX.d / 2 - 62})`} opacity="0.2">
-          <path
-            d="M44 14v58c0 30-40 30-40 0v-12l14 12"
-            fill="none"
-            stroke="#7a4a00"
-            strokeWidth="9"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <circle cx="44" cy="6" r="7" fill="none" stroke="#7a4a00" strokeWidth="5" />
-        </g>
+      </g>
+      <g data-part="inside" transform={matrixString(l.matrix)} style={{ display: l.outside ? "none" : undefined }}>
+        <text
+          x={BOX.w / 2}
+          y={BOX.d / 2 - 4}
+          textAnchor="middle"
+          fontSize="86"
+          fill="#ffffff"
+          letterSpacing="3"
+          opacity="0.94"
+          style={news}
+        >
+          TAKE ME
+        </text>
+        <text
+          x={BOX.w / 2}
+          y={BOX.d / 2 + 82}
+          textAnchor="middle"
+          fontSize="86"
+          fill="#ffffff"
+          letterSpacing="3"
+          opacity="0.94"
+          style={news}
+        >
+          NOW
+        </text>
       </g>
       <polyline
         data-part="edge"
         points={poly(l.outside ? [hl, fl, fr, hr] : [fl, fr])}
         fill="none"
-        stroke="#ffd06a"
-        strokeWidth="2.2"
+        stroke="#e3c49c"
+        strokeWidth="2.4"
         strokeLinejoin="round"
       />
     </g>
@@ -197,8 +246,10 @@ export function applyLid(root: Element | null, theta: number) {
     const show = g.dataset.lid === sheet;
     g.style.display = show ? "" : "none";
     if (!show) return;
-    g.querySelector("[data-part=face]")?.setAttribute("points", poly(l.points));
-    g.querySelector("[data-part=face]")?.setAttribute("fill", l.outside ? "url(#hk-lid-out)" : "url(#hk-lid-in)");
+    const face = g.querySelector("[data-part=face]");
+    face?.setAttribute("points", poly(l.points));
+    face?.setAttribute("fill", l.outside ? "url(#hk-kraft-out)" : "url(#hk-kraft-in)");
+    g.querySelector("[data-part=grain]")?.setAttribute("points", poly(l.points));
     const out = g.querySelector<SVGGElement>("[data-part=outside]");
     const inn = g.querySelector<SVGGElement>("[data-part=inside]");
     if (out) {
@@ -214,104 +265,86 @@ export function applyLid(root: Element | null, theta: number) {
 }
 
 export function BoxBack({ theta, showNote }: { theta: number; showNote: boolean }) {
-  const noteU = floorMatrix.sizeLeft[0] / 2;
-  const noteV = floorMatrix.sizeLeft[1] / 2 + 6;
+  const [fw, fd] = FLOOR_SIZE;
   return (
     <svg viewBox={VB} className="hk-box-svg" aria-hidden="true" overflow="visible">
       <defs>
-        <pattern id="hk-news" width="260" height="260" patternUnits="userSpaceOnUse">
+        <KraftDefs />
+        <pattern id="hk-news" width="250" height="250" patternUnits="userSpaceOnUse">
+          <rect width="250" height="250" fill={PAPER} />
           <NewsTile />
         </pattern>
-        {newsPattern("hk-news-fl", floorMatrix.left, [-30, -20])}
-        {newsPattern("hk-news-fr", floorMatrix.right, [-80, -120])}
-        {newsPattern("hk-news-bw", wallMatrix.back, [0, -40])}
-        <linearGradient id="hk-lid-out" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f2a713" />
-          <stop offset="1" stopColor="#f8b62c" />
-        </linearGradient>
-        <linearGradient id="hk-lid-in" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f7b42a" />
-          <stop offset="0.7" stopColor="#eba014" />
-          <stop offset="1" stopColor="#cf8406" />
-        </linearGradient>
-        <linearGradient id="hk-wall-back" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f0a716" />
-          <stop offset="1" stopColor="#c47d05" />
-        </linearGradient>
+        {newsPattern("hk-news-floor", floorMatrix, [-40, -30])}
+        {newsPattern("hk-news-back", wallMatrix.back, [-20, 0])}
         <linearGradient id="hk-paper-fold" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffffff" stopOpacity="0.25" />
-          <stop offset="0.32" stopColor="#000000" stopOpacity="0" />
-          <stop offset="0.36" stopColor="#5b4a2c" stopOpacity="0.12" />
-          <stop offset="0.4" stopColor="#ffffff" stopOpacity="0.12" />
-          <stop offset="0.7" stopColor="#000000" stopOpacity="0" />
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.2" />
+          <stop offset="0.3" stopColor="#000000" stopOpacity="0" />
+          <stop offset="0.34" stopColor="#4a3a20" stopOpacity="0.12" />
+          <stop offset="0.38" stopColor="#ffffff" stopOpacity="0.14" />
+          <stop offset="0.68" stopColor="#000000" stopOpacity="0" />
           <stop offset="1" stopColor="#4a3a20" stopOpacity="0.16" />
         </linearGradient>
         <linearGradient id="hk-floor-ao" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#3b2a10" stopOpacity="0.32" />
-          <stop offset="0.22" stopColor="#3b2a10" stopOpacity="0" />
+          <stop offset="0" stopColor="#3b2a10" stopOpacity="0.3" />
+          <stop offset="0.2" stopColor="#3b2a10" stopOpacity="0" />
         </linearGradient>
-        <linearGradient id="hk-floor-ao-l" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#3b2a10" stopOpacity="0.28" />
-          <stop offset="0.16" stopColor="#3b2a10" stopOpacity="0" />
+        <linearGradient id="hk-back-paper-shade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.1" />
+          <stop offset="0.6" stopColor="#3b2a10" stopOpacity="0.05" />
+          <stop offset="1" stopColor="#3b2a10" stopOpacity="0.28" />
         </linearGradient>
       </defs>
 
       <polygon points={poly(faces.shadow)} fill="url(#hk-shadow-soft)" />
       <LidArt theta={theta} side="back" />
 
-      {/* inside walls */}
-      <polygon points={poly(faces.backWall)} fill="url(#hk-wall-back)" />
-      <polygon points={poly(faces.leftWall)} fill="#c98406" />
-      <polygon points={poly(faces.rightWall)} fill="#f8b938" />
+      {/* inside walls: kraft card */}
+      <polygon points={poly(faces.backWall)} fill="#b88b5b" />
+      <polygon points={poly(faces.leftWall)} fill="#a67a4c" />
+      <polygon points={poly(faces.leftWall)} fill="url(#hk-grain)" />
+      <polygon points={poly(faces.rightWall)} fill="#d2ab7d" />
+      <polygon points={poly(faces.rightWall)} fill="url(#hk-grain)" />
 
-      {/* paper lining */}
-      <g>
-        <polygon points={poly(faces.paperBackLeft)} fill="#ece6d6" />
-        <polygon points={poly(faces.paperBackRight)} fill="#ece6d6" />
-        <polygon points={poly(faces.paperBackLeft)} fill="url(#hk-news-bw)" opacity="0.5" />
-        <polygon points={poly(faces.paperBackRight)} fill="url(#hk-news-bw)" opacity="0.5" />
-        <polygon points={poly(faces.paperLeft)} fill="#d9d1bd" />
-        <polygon points={poly(faces.paperRight)} fill="#f6f1e5" />
-        <polygon points={poly(faces.floorLeft)} fill="#f4efe3" />
-        <polygon points={poly(faces.floorRight)} fill="#f4efe3" />
-        <polygon points={poly(faces.floorLeft)} fill="url(#hk-news-fl)" opacity="0.62" />
-        <polygon points={poly(faces.floorRight)} fill="url(#hk-news-fr)" opacity="0.62" />
-        <polygon points={poly(faces.floorLeft)} fill="url(#hk-paper-fold)" />
-        <polygon points={poly(faces.floorRight)} fill="url(#hk-paper-fold)" />
-        <polygon points={poly(faces.floorLeft)} fill="url(#hk-floor-ao)" />
-        <polygon points={poly(faces.floorRight)} fill="url(#hk-floor-ao)" />
-        <polygon points={poly(faces.floorLeft)} fill="url(#hk-floor-ao-l)" />
+      {/* the liner */}
+      <polygon points={poly(faces.floor)} fill={PAPER} />
+      <polygon points={poly(faces.floor)} fill="url(#hk-news-floor)" opacity="0.55" />
+      <polygon points={poly(faces.floor)} fill="url(#hk-paper-fold)" />
+      <polygon points={poly(faces.floor)} fill="url(#hk-floor-ao)" />
+      {/* The liner standing up past the rim: folded in under the lid when it's shut. */}
+      <g className="hk-liner-up">
+        <polygon points={poly(faces.paperBack)} fill={PAPER} />
+        <polygon points={poly(faces.paperBack)} fill="url(#hk-news-back)" opacity="0.7" />
+        <polygon points={poly(faces.paperBack)} fill="url(#hk-back-paper-shade)" />
+        <polygon points={poly(faces.paperLeft)} fill="#ddd6c6" />
+        <polygon points={poly(faces.paperLeft)} fill="url(#hk-news-back)" opacity="0.35" />
       </g>
+      <polygon points={poly(faces.paperRight)} fill="#f6f2e9" />
 
       {showNote && (
-        <g transform={matrixString(floorMatrix.left)} className="hk-note">
-          <g transform={`translate(${noteU} ${noteV}) rotate(-4)`}>
+        <g transform={matrixString(floorMatrix)} className="hk-note">
+          <g transform={`translate(${fw / 2} ${fd / 2 - 10}) rotate(-4)`}>
             <rect
-              x="-74"
-              y="-40"
-              width="148"
-              height="80"
+              x="-86"
+              y="-38"
+              width="172"
+              height="76"
               rx="4"
               fill="#000"
               opacity="0.12"
               transform="translate(3 5)"
             />
-            <rect x="-74" y="-40" width="148" height="80" rx="4" fill="#ffd25e" />
-            <text textAnchor="middle" fontSize="21" fill="#142b49" style={{ fontFamily: "var(--font-fun)" }}>
+            <rect x="-86" y="-38" width="172" height="76" rx="4" fill="#ffd25e" />
+            <text textAnchor="middle" fontSize="21" fill={NAVY} style={{ fontFamily: "var(--font-fun)" }}>
               <tspan x="0" y="-6">
-                Hidhi
+                Paketoje vetë!
               </tspan>
-              <tspan x="0" y="20">
-                këtu!
+              <tspan x="0" y="20" fontSize="15">
+                gjithçka ndaras
               </tspan>
             </text>
           </g>
         </g>
       )}
-
-      {/* divider */}
-      <polygon points={poly(faces.dividerFace)} fill="#f2ad24" />
-      <polygon points={poly(faces.dividerTop)} fill="#ffcf5c" />
     </svg>
   );
 }
@@ -321,45 +354,64 @@ export function BoxFront({ theta }: { theta: number }) {
   return (
     <svg viewBox={VB} className="hk-box-svg hk-box-front" aria-hidden="true" overflow="visible">
       <defs>
-        <linearGradient id="hk-wall-front" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f6ae1d" />
-          <stop offset="1" stopColor="#d38a08" />
-        </linearGradient>
+        <pattern
+          id="hk-news-front"
+          href="#hk-news"
+          patternTransform={`${matrixString(wallMatrix.front)} translate(30 -60)`}
+        />
         <filter id="hk-glow" x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="7" />
         </filter>
+        <linearGradient id="hk-flap-shade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.15" />
+          <stop offset="1" stopColor="#3b2a10" stopOpacity="0.22" />
+        </linearGradient>
       </defs>
-      <polygon points={poly(faces.rimBack)} fill="#ffc94f" />
-      <polygon points={poly(faces.rimLeft)} fill="#ffc94f" />
-      <polygon points={poly(faces.rimRight)} fill="#ffcf5e" />
-      <polygon points={poly(faces.frontWall)} fill="url(#hk-wall-front)" />
+      {/* cut edges of the card, with the corrugation showing */}
+      <polygon points={poly(faces.rimBack)} fill="#e2c49b" />
+      <polygon points={poly(faces.rimLeft)} fill="#e2c49b" />
+      <polygon points={poly(faces.rimRight)} fill="#e8cca5" />
+
+      <polygon points={poly(faces.frontWall)} fill="url(#hk-kraft-out)" />
+      <polygon points={poly(faces.frontWall)} fill="url(#hk-grain)" />
       <g transform={matrixString(m)}>
-        <Logo x={BOX.w / 2 - 40} y={10} s={0.26} />
-        <text
-          x={36}
-          y={36}
-          fontSize="12"
-          fill="#142b49"
-          letterSpacing="2.4"
-          opacity="0.75"
-          style={{ fontFamily: "var(--font-news)" }}
-        >
-          PRISHTINË
-        </text>
-        <text
-          x={BOX.w - 36}
-          y={36}
-          textAnchor="end"
-          fontSize="12"
-          fill="#142b49"
-          letterSpacing="2.4"
-          opacity="0.75"
-          style={{ fontFamily: "var(--font-news)" }}
-        >
-          BJER NË GREP
-        </text>
+        <Logo x={BOX.w - 236} y={6} s={0.52} />
       </g>
-      <polygon points={poly(faces.rimFront)} fill="#ffd36a" />
+      <polygon points={poly(faces.rimFront)} fill="#ecd2ad" />
+      <polyline
+        points={poly([faces.rimFront[0]!, faces.rimFront[3]!])}
+        stroke="#a37a4c"
+        strokeWidth="1.4"
+        strokeDasharray="1.6 2.4"
+        opacity="0.6"
+      />
+
+      {/* HOOK's newspaper spilling over the front left */}
+      <g className="hk-flap">
+        <polygon points={poly(flap.hang)} fill="#e9e4d8" />
+        <polygon points={poly(flap.hang)} fill="url(#hk-news-front)" opacity="0.75" />
+        <polygon points={poly(flap.hang)} fill="url(#hk-flap-shade)" />
+        <polygon points={poly(flap.top)} fill={PAPER} />
+        <polygon points={poly(flap.top)} fill="url(#hk-news-front)" opacity="0.6" />
+        <polyline
+          points={poly(flap.roll)}
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth="3"
+          strokeLinecap="round"
+          opacity="0.8"
+        />
+        <polyline
+          points={poly(flap.roll)}
+          fill="none"
+          stroke="#7d6a48"
+          strokeWidth="1"
+          strokeLinecap="round"
+          opacity="0.35"
+          transform="translate(0 3)"
+        />
+      </g>
+
       <g className="hk-drop-glow">
         <polygon
           points={poly(OPENING)}
