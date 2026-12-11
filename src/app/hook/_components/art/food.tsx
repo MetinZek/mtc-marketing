@@ -526,7 +526,7 @@ function Portion({ kind, seed, heap }: { kind: PieceKind; seed: number; heap?: b
       return (
         <g>
           <Shadow rx={fp.rx * 1.02} rz={fp.rz} o={0.6} />
-          <Pic name="fries" w={290} flip={flip} rot={(rnd(seed * 2.1) - 0.5) * 10} anchor={0.62} />
+          <Pic name="fries" w={224} flip={flip} rot={(rnd(seed * 2.1) - 0.5) * 10} anchor={0.62} />
         </g>
       );
     case "lemon":
@@ -562,7 +562,7 @@ function Portion({ kind, seed, heap }: { kind: PieceKind; seed: number; heap?: b
 export const FOOD_SCALE = 1.6;
 
 const RAW_FOOTPRINT: Record<PieceKind | "dip", { rx: number; rz: number; h: number }> = {
-  fries: { rx: 140, rz: 82, h: 46 },
+  fries: { rx: 108, rz: 62, h: 40 },
   rings: { rx: 118, rz: 70, h: 22 },
   lemon: { rx: 48, rz: 30, h: 26 },
   fillet: { rx: 138, rz: 50, h: 24 },

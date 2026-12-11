@@ -70,7 +70,7 @@
     min-height: 480px;
     display: flex;
     flex-direction: column;
-    background: #3b2516;
+    background: #e6ddcd;
   }
   .hk-main {
     flex: 1;
@@ -109,14 +109,12 @@
     overflow: hidden;
     user-select: none;
     -webkit-user-select: none;
-    /* The deck of a wooden fishing boat, in warm light from the top left. */
-    background-color: #4a2f1c;
+    /* The pale, sun-bleached deck of a fishing boat: light, so the food is what you see. */
+    background-color: #e4dac8;
     background-image:
-      radial-gradient(ellipse 52% 62% at 14% 6%, rgb(255 196 120 / 0.24), transparent 70%),
-      radial-gradient(ellipse 36% 46% at 90% 2%, rgb(255 220 170 / 0.14), transparent 70%),
-      radial-gradient(ellipse 140% 110% at 50% 42%, transparent 46%, rgb(12 7 3 / 0.62) 100%), url("/hook/deck.webp");
+      radial-gradient(ellipse 60% 70% at 18% 4%, rgb(255 252 244 / 0.5), transparent 70%),
+      radial-gradient(ellipse 140% 110% at 50% 42%, transparent 55%, rgb(110 88 56 / 0.18) 100%), url("/hook/deck.webp");
     background-size:
-      auto,
       auto,
       auto,
       1100px 660px;
@@ -150,7 +148,7 @@
     margin-top: 0.15em;
     padding: 0.3em 0.65em 0.3em 1.25em;
     background:
-      radial-gradient(circle at 0.62em 50%, #3b2516 0.17em, #b98c4e 0.2em, #f3e4c2 0.3em),
+      radial-gradient(circle at 0.62em 50%, #a8987f 0.17em, #b98c4e 0.2em, #f3e4c2 0.3em),
       linear-gradient(#f6e9cb, #ead7ad);
     color: var(--color-navy);
     font-size: 0.95em;
@@ -159,7 +157,7 @@
     white-space: nowrap;
     clip-path: polygon(0.55em 0, 100% 0, 100% 100%, 0.55em 100%, 0 50%);
     rotate: -1.5deg;
-    filter: drop-shadow(0 0.25em 0.3em rgb(0 0 0 / 0.5));
+    filter: drop-shadow(0 0.2em 0.25em rgb(60 40 20 / 0.32));
   }
   .hk-tag b {
     font-weight: 700;
@@ -357,8 +355,8 @@
   .hk-shelf-title {
     margin: 0.55em 0 0.75em;
     font: 1.05em/1 var(--font-fun);
-    color: #fbf0d6;
-    text-shadow: 0 0.08em 0.2em rgb(0 0 0 / 0.7);
+    color: var(--color-navy);
+    text-shadow: 0 1px 0 rgb(255 255 255 / 0.6);
   }
 
   /* HOOK's plates: one tap packs them */
@@ -368,8 +366,8 @@
   .hk-offers-title {
     margin-bottom: 0.45em;
     font: 1.05em/1 var(--font-fun);
-    color: #fbf0d6;
-    text-shadow: 0 0.08em 0.2em rgb(0 0 0 / 0.7);
+    color: var(--color-navy);
+    text-shadow: 0 1px 0 rgb(255 255 255 / 0.6);
   }
   .hk-offers ul {
     display: grid;
@@ -491,6 +489,13 @@
   }
   .hk-box-front {
     z-index: 2;
+  }
+  /* The fries trays, beside the box on the deck */
+  .hk-sides {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
   }
   .hk-note {
     transition: opacity 0.3s ease;
@@ -642,18 +647,15 @@
   }
   .hk-intro-title {
     font: 4.6em/0.98 var(--font-fun);
-    color: #fbf0d6;
-    text-shadow:
-      0 0.04em 0 #2a1608,
-      0 0.1em 0.3em rgb(0 0 0 / 0.6);
+    color: var(--color-navy);
+    text-shadow: 0 0.04em 0 rgb(255 255 255 / 0.55);
   }
   .hk-intro-text {
     margin-top: 0.7em;
     font-size: 1.3em;
     line-height: 1.4;
-    color: #f1e3c4;
+    color: #1c2736;
     font-weight: 600;
-    text-shadow: 0 0.06em 0.2em rgb(0 0 0 / 0.7);
   }
   .hk-btn-open {
     margin-top: 1.3em;
@@ -669,7 +671,7 @@
     text-transform: uppercase;
     box-shadow:
       0 0.15em 0 var(--color-amber-deep),
-      0 0.9em 1.6em -0.6em rgb(0 0 0 / 0.6);
+      0 0.9em 1.6em -0.6em rgb(60 40 20 / 0.45);
     animation: hk-nudge 2.4s ease-in-out 1.2s infinite;
     transition: transform 0.15s;
   }
@@ -710,12 +712,12 @@
   .hk-scene[data-phase="receipt"] .hk-shelf-left {
     opacity: 0;
   }
-  .hk-scene[data-phase="closing"] .hk-item {
+  .hk-scene[data-phase="closing"] .hk-item:not(.hk-item--side) {
     opacity: 0;
     transition-delay: 0.36s;
     transition-duration: 0.2s;
   }
-  .hk-scene:is([data-phase="receipt"], [data-phase="sending"], [data-phase="sent"]) .hk-item {
+  .hk-scene:is([data-phase="receipt"], [data-phase="sending"], [data-phase="sent"]) .hk-item:not(.hk-item--side) {
     opacity: 0;
   }
   .hk-scene[data-phase="reopening"] .hk-item {
@@ -734,15 +736,14 @@
     align-items: center;
     gap: 1rem;
     padding: 0 clamp(1rem, 2.6vw, 2.2rem);
-    background: linear-gradient(to top, rgb(10 16 24 / 0.42), rgb(10 16 24 / 0));
+    background: linear-gradient(to top, rgb(255 251 243 / 0.6), rgb(255 251 243 / 0));
     transition: opacity 0.4s ease;
   }
   .hk-hint {
     justify-self: start;
     font-size: 0.95rem;
     font-weight: 600;
-    color: #fff;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+    color: var(--color-navy);
   }
   .hk-toast-slot {
     justify-self: center;
@@ -776,16 +777,15 @@
     gap: 0.28rem;
     width: 5.6rem;
     margin-right: 0.35rem;
-    color: #fff;
+    color: var(--color-navy);
     font-size: 0.78rem;
     font-weight: 600;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
   }
   .hk-room-bar {
     position: relative;
     height: 7px;
     border-radius: 999px;
-    background: rgb(255 255 255 / 0.28);
+    background: rgb(20 43 73 / 0.16);
     overflow: hidden;
   }
   .hk-room-bar::after {
@@ -1341,7 +1341,10 @@
       width: 4.4rem;
       margin: 0 0 0 0.25rem;
       font-size: 0.72rem;
-      text-shadow: none;
+      color: #fff;
+    }
+    .hk-room-bar {
+      background: rgb(255 255 255 / 0.28);
     }
     .hk-undo {
       height: 42px;

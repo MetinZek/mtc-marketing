@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import {
   isLayer,
   isSauce,
@@ -11,6 +11,7 @@ import {
   shelves,
   type Offer,
   type PickId,
+  type PieceKind,
   type Shelf,
 } from "../_data/menu";
 import { euro, venue } from "../_data/venue";
@@ -20,6 +21,7 @@ import { burgerLine, orderText, receipt } from "../_lib/order";
 import {
   CAPACITY,
   layoutItems,
+  placeSide,
   openBurger,
   placeNew,
   roomOf,
@@ -38,8 +40,9 @@ import { RollingPrice } from "./RollingPrice";
  * The game: HOOK's food waiting in fish crates on a boat's wooden deck around
  * HOOK's open kraft box. Tap a thing, or drag it
  * into the box, and it lands loose on the newspaper the way HOOK packs it:
- * fries as a bed, the fish on them, a lemon wedge and a dip cup in the
- * corner; shrimp, nuggets and rings fly in one piece at a time. A box takes
+ * fries at the back, the fish in front, a lemon wedge and a dip cup in the
+ * corner; shrimp, nuggets and rings fly in one piece at a time. A loaded
+ * fries tray stands beside the box, not in it. A box takes
  * one plate's worth, give or take (the meter by "Kthe" shows how full). The burger is built in the box layer
  * by layer (bun, salad, fish, sauce, bun); a sauce cup tips onto it, or
  * goes in as a dip when there's no burger open. HOOK's plates
@@ -207,12 +210,41 @@ export function BoxBuilder() {
   };
   const say = (text: string) => commit({ ...live.current, toast: withToast(text) });
 
-  const sprites = layoutItems(items);
+  const all = layoutItems(items);
+  const sprites = all.filter((sp) => sp.item.side === undefined);
+  const sides = all.filter((sp) => sp.item.side !== undefined);
   const { total } = receipt(items);
   const used = roomUsed(items);
   const inFlight = state.flying.length > 0;
   const building = phase === "build";
   const burgerOpen = openBurger(items);
+
+  /** A portion (or a dip cup, or a fries tray beside the box): tap it to take it out. */
+  function pieceButton(it: Item, style: CSSProperties) {
+    const key = keyOf(it);
+    const kind = it.kind as PieceKind | "dip";
+    const name = kind === "dip" ? `gotën me ${pickById[it.sauce!].name}` : pickById[kind].name;
+    const side = it.side !== undefined;
+    return (
+      <button
+        key={it.uid}
+        type="button"
+        className={side ? "hk-item hk-item--side" : "hk-item"}
+        disabled={!building}
+        onClick={() => takeOut(it.uid)}
+        aria-label={side ? `Hiq ${name}` : `Hiq ${name} nga box-i`}
+        style={style}
+      >
+        <PieceArt
+          kind={kind}
+          seed={it.seed}
+          sauce={it.sauce}
+          data-key={key}
+          data-flying={state.flying.includes(key) ? "" : undefined}
+        />
+      </button>
+    );
+  }
 
   /* ---- Screen and box coordinates ----------------------------------- */
   function toArt(x: number, y: number) {
@@ -415,6 +447,17 @@ export function BoxBuilder() {
           fly(layerKey(layer), { delay: flights.length ? 300 : 0 });
         }
       }
+    } else if (isTray(id)) {
+      // HOOK's loaded fries come in their own tray: it stands beside the box, not in it.
+      const at = placeSide(list, target);
+      if (!at) {
+        say(`Dy kuti me patate anash box-it mjaftojnë! Hiq njërën për ${p.name}.`);
+        return false;
+      }
+      const it: Item = { uid: next(), kind: id, seed: fresh(), ...at };
+      toast = `${p.name} anash box-it, në kutinë e vet.`;
+      list = [...list, it];
+      fly(keyOf(it));
     } else {
       if (!fits(list, id)) return full();
       const it: Item = { uid: next(), kind: id, ...withSeed(list, id, target, s.plan) };
@@ -798,8 +841,11 @@ export function BoxBuilder() {
               <ul className="hk-shelf hk-shelf-burger" aria-label="Burgeri, shtresë pas shtrese">
                 {shelfPicks("burger").map((p, i) => tile(p.id, i))}
               </ul>
-              <p className="hk-shelf-title">Patate me salcë, në kutinë e vet</p>
-              <ul className="hk-shelf hk-shelf-trays" aria-label="Patate me salcë, secila në kutinë e vet">
+              <p className="hk-shelf-title">Patate me salcë, anash box-it</p>
+              <ul
+                className="hk-shelf hk-shelf-trays"
+                aria-label="Patate me salcë, secila në kutinë e vet, anash box-it"
+              >
                 {shelfPicks("anash")
                   .filter((p) => isTray(p.id))
                   .map((p, i) => tile(p.id, i + 6))}
@@ -876,30 +922,21 @@ export function BoxBuilder() {
                         </button>
                       );
                     }
-                    const key = keyOf(it);
-                    const name = it.kind === "dip" ? `gotën me ${pickById[it.sauce!].name}` : pickById[it.kind].name;
-                    return (
-                      <button
-                        key={it.uid}
-                        type="button"
-                        className="hk-item"
-                        disabled={!building}
-                        onClick={() => takeOut(it.uid)}
-                        aria-label={`Hiq ${name} nga box-i`}
-                        style={style}
-                      >
-                        <PieceArt
-                          kind={it.kind}
-                          seed={it.seed}
-                          sauce={it.sauce}
-                          data-key={key}
-                          data-flying={state.flying.includes(key) ? "" : undefined}
-                        />
-                      </button>
-                    );
+                    return pieceButton(it, style);
                   })}
                 </div>
                 <BoxFront theta={theta} />
+                {/* HOOK's loaded fries, each in its own tray, beside the box */}
+                <div className="hk-sides">
+                  {sides.map((sp) =>
+                    pieceButton(sp.item, {
+                      left: em(sp.rect.left),
+                      top: em(sp.rect.top),
+                      width: em(sp.rect.width),
+                      height: em(sp.rect.height),
+                    }),
+                  )}
+                </div>
                 <div
                   className="hk-hookline"
                   ref={hookRef}

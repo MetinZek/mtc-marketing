@@ -9,13 +9,14 @@ import {
   rnd,
 } from "../_components/art/food";
 import { isTray, type LayerKind, type PieceKind, type SauceId, type TrayId } from "../_data/menu";
-import { BED, FLOOR, project, scaleAt } from "./box-geometry";
+import { BED, FLOOR, project, scaleAt, type Pt } from "./box-geometry";
 
 /**
  * Where things go in the box, the way HOOK packs it (their photos on Wolt):
- * the fries are a bed in the middle, the fish lies on them lengthwise, the
- * dip cup and the lemon wedge go in the far left corner, a burger or a
- * fries tray stands at one end. A tap finds that spot (or the nearest free
+ * the fries always go at the back, the fish lies in front of them, the dip
+ * cup and the lemon wedge go in the left corner, a burger stands at one
+ * end. HOOK's loaded fries come in their own tray, so they don't go in the
+ * box at all: they stand beside it, at a front corner. A tap finds that spot (or the nearest free
  * one), a drop puts it where it was let go. Loose food may land on loose
  * food (a fillet on the fries) and then sits a little higher; nothing goes
  * into a burger, a dip cup or a tray. A box holds one plate's worth, give or
@@ -37,13 +38,15 @@ export type Item = {
   seed: number;
   sauce?: SauceId;
   layers?: Layer[];
+  /** A fries tray beside the box: which corner (0 right, 1 left). */
+  side?: number;
 };
 
 /** Burger footprint: the bun is round, drawn a little flatter than the floor. */
 const BURGER_FP = { rx: 150, rz: 100 };
 
 /** How much of the box each thing takes, in quarters of a plate: a box holds CAPACITY. */
-const ROOM: Record<Exclude<ItemKind, TrayId>, number> & { tray: number } = {
+const ROOM: Record<Exclude<ItemKind, TrayId>, number> = {
   fries: 4,
   fillet: 4,
   fingers: 4,
@@ -54,11 +57,11 @@ const ROOM: Record<Exclude<ItemKind, TrayId>, number> & { tray: number } = {
   lemon: 1,
   dip: 1,
   burger: 6,
-  tray: 6,
 };
 export const CAPACITY = 16;
 
-export const roomOf = (kind: ItemKind) => (isTray(kind) ? ROOM.tray : ROOM[kind]);
+/** A fries tray stands beside the box, so it takes none of it. */
+export const roomOf = (kind: ItemKind) => (isTray(kind) ? 0 : ROOM[kind]);
 export const roomUsed = (items: Item[]) => items.reduce((s, it) => s + roomOf(it.kind), 0);
 
 export function stackHeight(layers: Layer[]) {
@@ -74,23 +77,22 @@ function footprint(it: Pick<Item, "kind" | "layers" | "seed">) {
 }
 
 /** Things nothing is put on or into. */
-const solid = (k: ItemKind) => k === "burger" || k === "dip" || isTray(k);
+const solid = (k: ItemKind) => k === "burger" || k === "dip";
 
 /** Food lies on the fries without minding them, and sinks in a little. */
 const bed = (k: ItemKind) => k === "fries";
 
 /** Where each kind likes to go when tapped in (world units: x across, z from the back). */
-const PREFER: Record<Exclude<ItemKind, TrayId>, [number, number]> & { tray: [number, number] } = {
-  fries: [-30, -30],
-  burger: [140, -40],
-  tray: [-120, -20],
-  lemon: [-196, -40],
+const PREFER: Record<Exclude<ItemKind, TrayId>, [number, number]> = {
+  fries: [10, -150],
+  burger: [130, 10],
+  lemon: [-200, -10],
   dip: [-226, -112],
-  fillet: [70, -14],
-  fingers: [80, -6],
-  nuggets: [80, -6],
-  crispy: [80, -6],
-  grilled: [80, -6],
+  fillet: [50, 14],
+  fingers: [60, 14],
+  nuggets: [60, 14],
+  crispy: [60, 14],
+  grilled: [60, 14],
   rings: [-90, 34],
 };
 
@@ -114,10 +116,11 @@ export function placeNew(items: Item[], kind: ItemKind, seed: number, target?: {
   const mx = Math.min(fp.reach, (FLOOR.x1 - FLOOR.x0) / 2 - 1);
   const x0 = FLOOR.x0 + mx,
     x1 = FLOOR.x1 - mx;
-  const z0 = FLOOR.z0 + fp.rz * 0.7,
-    z1 = FLOOR.z1 - fp.rz * 0.85 - (kind === "burger" ? 0 : 16);
+  const z0 = FLOOR.z0 + fp.rz * 0.7;
+  // The fries always stand along the back wall, wherever they're dropped.
+  const z1 = bed(kind) ? z0 + 14 : FLOOR.z1 - fp.rz * 0.85 - (kind === "burger" ? 0 : 16);
   const others = items.map((it) => ({ ...footprint(it), x: it.x, z: it.z, it }));
-  const [bx, bz] = isTray(kind) ? PREFER.tray : PREFER[kind];
+  const [bx, bz] = isTray(kind) ? [0, 0] : PREFER[kind];
   const mirror = plan % 2 === 1 ? -1 : 1;
   const px = bx * mirror + (rnd(plan * 3.1 + items.length * 1.7) - 0.5) * 80;
   const pz = bz + (rnd(plan * 5.3 + items.length * 2.3) - 0.5) * 50;
@@ -135,7 +138,7 @@ export function placeNew(items: Item[], kind: ItemKind, seed: number, target?: {
         // A burger, cup or tray only needs to stand at the edge of the fries.
         if (!(loose && bed(o.it.kind) && !bed(kind)))
           clear = Math.min(clear, loose ? Math.min(a, 0.85) : onBed ? Math.min(a, 0.62) : a);
-        // A burger, a cup or a tray keeps clear of the rest; the low bed of fries may tuck under its edge.
+        // A burger or a cup keeps clear of the rest; the fries may tuck under its edge.
         const keep = onBed ? 0.55 : solid(o.it.kind) && solid(kind) ? 0.92 : 0.82;
         if ((solid(o.it.kind) || solid(kind)) && a < keep) blocked += keep - a;
       }
@@ -156,6 +159,29 @@ export function placeNew(items: Item[], kind: ItemKind, seed: number, target?: {
     if (a < 0.9) lift = Math.max(lift, (o.h * sink + o.it.lift) * Math.sqrt(1 - a / 0.9));
   }
   return { x: Math.round(best.x), z: Math.round(best.z), lift: Math.round(lift) };
+}
+
+/* ------------------------------------------------------------------ */
+/* Beside the box                                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Where a fries tray stands beside the box (art units: the middle of its
+ * base), drawn at SIDE_SCALE: at the box's front corners, clear of the logo.
+ */
+const SIDE_SPOTS: readonly Pt[] = [
+  [548, 602],
+  [72, 602],
+];
+const SIDE_SCALE = 0.56;
+export const MAX_SIDES = SIDE_SPOTS.length;
+
+/** A free corner for a fries tray (the one nearer the drop, if it was dropped), or undefined. */
+export function placeSide(items: Item[], target?: { x: number; z: number }) {
+  const taken = new Set(items.map((it) => it.side).filter((n) => n !== undefined));
+  const order = target && target.x < 0 ? [1, 0] : [0, 1];
+  const side = order.find((n) => !taken.has(n));
+  return side === undefined ? undefined : { x: 0, z: 0, lift: 0, side };
 }
 
 /* ------------------------------------------------------------------ */
@@ -183,6 +209,16 @@ function layerRect(y: number, s: number): Rect {
 }
 
 export function sprite(item: Item): Sprite {
+  if (item.side !== undefined) {
+    const [px, py] = SIDE_SPOTS[item.side]!;
+    const b = pieceBox(item.kind as TrayId);
+    const s = SIDE_SCALE;
+    return {
+      item,
+      z: 1e6 + item.side,
+      rect: { left: px + b.x * s, top: py + b.y * s, width: b.w * s, height: b.h * s },
+    };
+  }
   const [px, py] = project(item.x, BED + item.lift, item.z);
   const s = scaleAt(item.z, BED + item.lift);
   // The fries are the bed: what lies on them is drawn over them.
