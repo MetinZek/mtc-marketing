@@ -1,4 +1,13 @@
-import { BURGER_SCALE, CROWN_TOP, FOOTPRINT, HEIGHT, LAYER_BOX, pieceBox } from "../_components/art/food";
+import {
+  BURGER_SCALE,
+  CROWN_TOP,
+  FOOTPRINT,
+  footprintOf,
+  HEIGHT,
+  LAYER_BOX,
+  pieceBox,
+  rnd,
+} from "../_components/art/food";
 import { isTray, type LayerKind, type PieceKind, type SauceId, type TrayId } from "../_data/menu";
 import { BED, FLOOR, project, scaleAt } from "./box-geometry";
 
@@ -31,7 +40,7 @@ export type Item = {
 };
 
 /** Burger footprint: the bun is round, drawn a little flatter than the floor. */
-const BURGER_FP = { rx: 108, rz: 80 };
+const BURGER_FP = { rx: 150, rz: 100 };
 
 /** How much of the box each thing takes, in quarters of a plate: a box holds CAPACITY. */
 const ROOM: Record<Exclude<ItemKind, TrayId>, number> & { tray: number } = {
@@ -56,12 +65,12 @@ export function stackHeight(layers: Layer[]) {
   return layers.reduce((s, l) => s + HEIGHT[l.kind], 0);
 }
 
-function footprint(it: Pick<Item, "kind" | "layers">) {
+function footprint(it: Pick<Item, "kind" | "layers" | "seed">) {
   if (it.kind === "burger") {
     const top = it.layers?.some((l) => l.kind === "crown") ? CROWN_TOP : 0;
     return { ...BURGER_FP, h: (stackHeight(it.layers ?? []) + top) * BURGER_SCALE };
   }
-  return FOOTPRINT[it.kind];
+  return footprintOf(it.kind, it.seed);
 }
 
 /** Things nothing is put on or into. */
@@ -96,17 +105,22 @@ function apart(
 /**
  * A spot on the floor for a new `kind`, given what's in the box. With a
  * target (where it was dropped) the spot stays as close to it as it can.
+ * `plan` (one per box) turns HOOK's layout round and nudges it, so no two
+ * boxes are packed quite the same.
  */
-export function placeNew(items: Item[], kind: ItemKind, target?: { x: number; z: number }) {
-  const fp = kind === "burger" ? { ...BURGER_FP, h: 60 } : FOOTPRINT[kind];
+export function placeNew(items: Item[], kind: ItemKind, seed: number, target?: { x: number; z: number }, plan = 0) {
+  const fp = kind === "burger" ? { ...BURGER_FP, h: 60, reach: BURGER_FP.rx * 0.92 } : footprintOf(kind, seed);
   // Keep it inside the walls; tall things may lean back over the back wall's paper a little.
-  const mx = Math.min(fp.rx * 0.92, (FLOOR.x1 - FLOOR.x0) / 2 - 1);
+  const mx = Math.min(fp.reach, (FLOOR.x1 - FLOOR.x0) / 2 - 1);
   const x0 = FLOOR.x0 + mx,
     x1 = FLOOR.x1 - mx;
   const z0 = FLOOR.z0 + fp.rz * 0.7,
     z1 = FLOOR.z1 - fp.rz * 0.85 - (kind === "burger" ? 0 : 16);
   const others = items.map((it) => ({ ...footprint(it), x: it.x, z: it.z, it }));
-  const [px, pz] = isTray(kind) ? PREFER.tray : PREFER[kind];
+  const [bx, bz] = isTray(kind) ? PREFER.tray : PREFER[kind];
+  const mirror = plan % 2 === 1 ? -1 : 1;
+  const px = bx * mirror + (rnd(plan * 3.1 + items.length * 1.7) - 0.5) * 80;
+  const pz = bz + (rnd(plan * 5.3 + items.length * 2.3) - 0.5) * 50;
   let best = { x: 0, z: 0, score: -Infinity };
   for (let x = x0; x <= x1 + 0.1; x += (x1 - x0) / 24) {
     for (let z = z0; z <= z1 + 0.1; z += (z1 - z0) / 14) {
@@ -122,7 +136,7 @@ export function placeNew(items: Item[], kind: ItemKind, target?: { x: number; z:
         if (!(loose && bed(o.it.kind) && !bed(kind)))
           clear = Math.min(clear, loose ? Math.min(a, 0.85) : onBed ? Math.min(a, 0.62) : a);
         // A burger, a cup or a tray keeps clear of the rest; the low bed of fries may tuck under its edge.
-        const keep = onBed ? 0.55 : 0.82;
+        const keep = onBed ? 0.55 : solid(o.it.kind) && solid(kind) ? 0.92 : 0.82;
         if ((solid(o.it.kind) || solid(kind)) && a < keep) blocked += keep - a;
       }
       let score = Math.min(clear, 1.15) * 10 - blocked * 40;

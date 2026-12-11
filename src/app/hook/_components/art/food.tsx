@@ -179,12 +179,12 @@ function PicAt({
 
 /** A black dip cup, filled: HOOK's own photo from above, laid back for the camera, on its wall. */
 export function Dip({ sauce }: { sauce: SauceId }) {
-  const rx = 39;
+  const rx = 48;
   const ry = rx * FK;
   const wall = 13 * HK;
   return (
     <g>
-      <Shadow rx={44} rz={34} o={0.65} />
+      <Shadow rx={rx + 6} rz={rx * 0.86} o={0.65} />
       <path
         d={`M${-rx} ${f(-wall)}L${-rx + 3} 0A${rx - 3} ${f(ry - 2)} 0 0 0 ${rx - 3} 0L${rx} ${f(-wall)}Z`}
         fill="url(#hk-cup-wall)"
@@ -204,29 +204,286 @@ export function FriesCupArt({ className, ...rest }: { className?: string } & Rea
   );
 }
 
-type Placed = { x: number; z: number; yaw: number; e: number; seed: number };
-
-/** A handful laid out loosely: slots jittered by the seed, back to front. */
-function cluster(seed: number, slots: [number, number][], jitter = 1) {
-  return slots
-    .map(
-      ([x, z], i): Placed => ({
-        x: x + (rnd(seed + i * 1.3) - 0.5) * 8 * jitter,
-        z: z + (rnd(seed + i * 2.9) - 0.5) * 6 * jitter,
-        yaw: (rnd(seed + i * 4.1) - 0.5) * 10 * jitter,
-        e: 0,
-        seed: seed + i * 17,
-      }),
-    )
-    .sort((a, b) => a.z - b.z);
-}
-
 /** The order the numbered cut-outs come in, shuffled by the seed so no two portions look the same. */
 function order(seed: number, n: number) {
   return Array.from({ length: n }, (_, i) => i + 1).sort((a, b) => rnd(seed + a * 3.1) - rnd(seed + b * 3.1));
 }
 
-/** How many pieces a portion is: they fly into the box one by one. */
+const named = (prefix: string, ns: number[]) => ns.map((k) => `${prefix}-${k}` as PhotoName);
+
+/**
+ * How a portion lies: in a heap, in a line, spread out, in two little
+ * piles, or scattered over the fries. The seed picks one, so no two
+ * portions are laid out the same.
+ */
+type Style = "heap" | "row" | "spread" | "split" | "scatter";
+
+type Placed = { x: number; z: number; e: number; yaw: number; flip: boolean; i: number };
+
+/** A kind of piece: its cut-outs, how big one is, and how a portion of them may lie. */
+type PieceSpec = {
+  names: (seed: number) => PhotoName[];
+  /** Picture width (drawing units) and where it rests. */
+  w: number;
+  anchor: number;
+  /** Size along its long side and across it, on the floor. */
+  len: number;
+  thick: number;
+  /** Long side runs down the picture (the prawns), not across it. */
+  upright?: boolean;
+  /** Which way the long side lies, degrees. */
+  turn?: (seed: number) => number;
+  /** Long pieces lie head to tail: every other one turned round. */
+  flipTurn?: boolean;
+  styles: Style[];
+};
+
+type SpreadKind = "crispy" | "rings" | "grilled" | "nuggets" | "fingers";
+
+// Sizes are HOOK's real ones in proportion (a crispy shrimp is longer than an onion ring is wide).
+const PIECES: Record<SpreadKind, PieceSpec> = {
+  // six panko shrimp (the sixth is one of the five turned over)
+  crispy: {
+    names: (seed) => named("crispy", [...order(seed, 5), order(seed + 9, 5)[0]!]),
+    w: 132,
+    anchor: 0.6,
+    len: 112,
+    thick: 92,
+    styles: ["heap", "row", "spread", "split", "scatter"],
+  },
+  rings: {
+    names: (seed) => named("ring", order(seed, 5)),
+    w: 104,
+    anchor: 0.6,
+    len: 98,
+    thick: 84,
+    styles: ["heap", "row", "spread", "scatter"],
+  },
+  // head-on prawns, lying lengthwise, heads every which way
+  grilled: {
+    names: (seed) => named("shrimp", order(seed, 5)),
+    w: 84,
+    anchor: 0.55,
+    len: 148,
+    thick: 48,
+    upright: true,
+    turn: (seed) => (rnd(seed * 3.7) > 0.5 ? 80 : -80),
+    flipTurn: true,
+    styles: ["row", "heap", "spread", "split"],
+  },
+  nuggets: {
+    names: (seed) => named("nugget", order(seed, 6)),
+    w: 84,
+    anchor: 0.62,
+    len: 76,
+    thick: 66,
+    styles: ["heap", "spread", "row", "split", "scatter"],
+  },
+  fingers: {
+    names: (seed) => named("finger", order(seed, 5)),
+    w: 150,
+    anchor: 0.58,
+    len: 150,
+    thick: 46,
+    turn: (seed) => (rnd(seed * 4.4) - 0.5) * 30,
+    styles: ["row", "heap", "spread", "split"],
+  },
+};
+
+const isSpread = (k: PieceKind | "dip"): k is SpreadKind => k in PIECES;
+
+/** How far a portion may reach from its middle (drawing units): most of the box's floor. */
+const REACH = { x: 146, z: 84 };
+
+const rad = (deg: number) => (deg * Math.PI) / 180;
+
+/** Half a piece's size across (x) and from back to front (z) when its long side lies at `deg`. */
+function half(spec: PieceSpec, deg: number) {
+  const a = rad(deg - (spec.upright ? 90 : 0));
+  const c = Math.abs(Math.cos(a)),
+    s = Math.abs(Math.sin(a));
+  return { hx: 0.5 * (c * spec.len + s * spec.thick), hz: 0.5 * (s * spec.len + c * spec.thick) };
+}
+
+/** rx, rz: the floor it takes (pieces may overlap their neighbours a little); reach: how far it really goes. */
+type Layout = { pieces: Placed[]; rx: number; rz: number; reach: number };
+
+/**
+ * Where each piece of a portion goes (floor units around the portion's
+ * middle), and how much floor the portion takes. Long pieces are laid out
+ * along their long side, then the lot is turned; everything is kept inside
+ * REACH, so a spread-out portion still fits in the box.
+ */
+function arrange(seed: number, spec: PieceSpec, only?: Style): Layout {
+  const n = spec.names(seed).length;
+  const style = only ?? spec.styles[Math.floor(rnd(seed * 5.3) * spec.styles.length)]!;
+  const turn = spec.turn?.(seed) ?? 0;
+  const { len, thick } = spec;
+  const r = (k: number) => rnd(seed * 1.37 + k * 7.13);
+  const round = len / thick < 1.4;
+  // How far a piece's middle may go, in the portion's own frame (u along the pieces, v across).
+  const dir = rad(turn - (spec.upright ? 90 : 0));
+  const h0 = half(spec, turn);
+  const flat = Math.abs(Math.cos(dir)) > 0.7;
+  const au = (flat ? REACH.x - h0.hx : REACH.z - h0.hz) * 0.94;
+  const av = (flat ? REACH.z - h0.hz : REACH.x - h0.hx) * 0.94;
+  const raw: Omit<Placed, "flip" | "i">[] = [];
+  const add = (u: number, v: number, e: number, yaw: number) => raw.push({ x: u, z: v, e, yaw });
+  if (style === "heap") {
+    // a few at the bottom round the middle, the rest on top
+    const base = Math.ceil(n * 0.6);
+    for (let i = 0; i < n; i++) {
+      const top = i >= base;
+      const a = r(i) * Math.PI * 2;
+      const d = (top ? 0.16 : 0.4 + 0.12 * r(i + 9)) * len;
+      add(
+        Math.cos(a) * d,
+        Math.sin(a) * d * 0.7,
+        top ? thick * 0.45 : 0,
+        round ? r(i + 3) * 360 : (r(i + 3) - 0.5) * 70,
+      );
+    }
+  } else if (style === "row") {
+    if (round) {
+      // a line across the box, each one leaning on the one before
+      const step = Math.min(len * 0.82, (2 * au) / Math.max(1, n - 1));
+      for (let i = 0; i < n; i++)
+        add((i - (n - 1) / 2) * step, (i % 2 ? 1 : -1) * len * 0.12, i % 2 ? thick * 0.18 : 0, r(i + 3) * 360);
+    } else {
+      // side by side
+      const step = Math.min(thick * 0.92, (2 * av) / Math.max(1, n - 1));
+      for (let i = 0; i < n; i++)
+        add((i % 2 ? 1 : -1) * len * 0.07 + (r(i) - 0.5) * 10, (i - (n - 1) / 2) * step, 0, (r(i + 3) - 0.5) * 12);
+    }
+  } else if (style === "spread") {
+    // two rows, a little apart
+    const cols = Math.ceil(n / 2);
+    for (let i = 0; i < n; i++) {
+      const c = i % cols,
+        row = Math.floor(i / cols);
+      if (round) {
+        const sx = Math.min(len * 1.05, (2 * au) / Math.max(1, cols - 1));
+        add(
+          (c - (cols - 1) / 2) * sx + (row ? sx * 0.3 : 0) + (r(i) - 0.5) * len * 0.12,
+          (row ? 1 : -1) * Math.min(len * 0.5, av) + (r(i + 1) - 0.5) * len * 0.1,
+          0,
+          r(i + 3) * 360,
+        );
+      } else {
+        // head to head, side by side
+        const sv = Math.min(thick * 1.3, (2 * av) / Math.max(1, cols - 1));
+        add((row ? 1 : -1) * len * 0.52, (c - (cols - 1) / 2) * sv + (row ? sv * 0.4 : 0), 0, (r(i + 3) - 0.5) * 24);
+      }
+    }
+  } else if (style === "split") {
+    // two little piles
+    const left = Math.ceil(n / 2);
+    for (let i = 0; i < n; i++) {
+      const g = i < left ? -1 : 1;
+      const j = i < left ? i : i - left;
+      if (round) {
+        const a = r(i) * Math.PI * 2;
+        const d = j === 0 ? 0 : 0.34 * len;
+        add(
+          g * Math.min(len * 0.95, au - len * 0.2) + Math.cos(a) * d,
+          Math.sin(a) * d * 0.7,
+          j ? thick * 0.2 : 0,
+          r(i + 3) * 360,
+        );
+      } else {
+        // two stacks, end to end
+        add(g * len * 0.54, (j - (left - 1) / 2) * thick * 0.8 + g * thick * 0.25, 0, (r(i + 3) - 0.5) * 20);
+      }
+    }
+  } else {
+    // scattered over the fries, as far apart as there's room for
+    let d = len * 1.05;
+    for (let i = 0, tries = 0; i < n && tries < 2000; tries++) {
+      if (tries % 60 === 59) d *= 0.92;
+      const u = (r(tries * 2 + 50) * 2 - 1) * au;
+      const v = (r(tries * 2 + 51) * 2 - 1) * av;
+      if (raw.some((o) => Math.hypot(o.x - u, (o.z - v) * 1.2) < d)) continue;
+      add(u, v, 0, round ? r(tries + 3) * 360 : (r(tries + 3) - 0.5) * 60);
+      i++;
+    }
+  }
+  // Turn the lot so the pieces lie the right way, then keep it in REACH.
+  const t = flat ? (Math.cos(dir) > 0 ? 0 : Math.PI) : Math.sin(dir) > 0 ? Math.PI / 2 : -Math.PI / 2;
+  const turned = raw.map((p, i) => {
+    const x = p.x * Math.cos(t) - p.z * Math.sin(t);
+    const z = p.x * Math.sin(t) + p.z * Math.cos(t);
+    return { ...p, x, z, yaw: p.yaw + turn, flip: r(i + 40) > 0.5, i };
+  });
+  const box = (ps: Placed[]) => {
+    let x0 = Infinity,
+      x1 = -Infinity,
+      z0 = Infinity,
+      z1 = -Infinity;
+    for (const p of ps) {
+      const { hx, hz } = half(spec, p.yaw);
+      x0 = Math.min(x0, p.x - hx);
+      x1 = Math.max(x1, p.x + hx);
+      z0 = Math.min(z0, p.z - hz);
+      z1 = Math.max(z1, p.z + hz);
+    }
+    return { x0, x1, z0, z1 };
+  };
+  let b = box(turned);
+  const cx = (b.x0 + b.x1) / 2,
+    cz = (b.z0 + b.z1) / 2;
+  const sx = Math.min(1, (REACH.x - h0.hx) / Math.max(1, (b.x1 - b.x0) / 2 - h0.hx));
+  const sz = Math.min(1, (REACH.z - h0.hz) / Math.max(1, (b.z1 - b.z0) / 2 - h0.hz));
+  const pieces = turned
+    .map((p) => ({ ...p, x: (p.x - cx) * sx, z: (p.z - cz) * sz }))
+    .sort((a, c) => a.z + a.e * 0.5 - (c.z + c.e * 0.5));
+  b = box(pieces);
+  return {
+    pieces,
+    rx: Math.max(-b.x0, b.x1) * 0.92,
+    rz: Math.max(-b.z0, b.z1) * 0.85,
+    reach: Math.max(-b.x0, b.x1),
+  };
+}
+
+const layouts = new Map<string, Layout>();
+function layoutOf(kind: SpreadKind, seed: number, only?: Style) {
+  const key = `${kind}:${seed}:${only ?? ""}`;
+  let l = layouts.get(key);
+  if (!l) {
+    l = arrange(seed, PIECES[kind], only);
+    if (layouts.size > 400) layouts.clear();
+    layouts.set(key, l);
+  }
+  return l;
+}
+
+/** The pieces of a portion, each in its own group so it can fly in on its own. */
+function Pieces({ kind, seed, heap }: { kind: SpreadKind; seed: number; heap?: boolean }) {
+  const spec = PIECES[kind];
+  const names = spec.names(seed);
+  const turn = spec.turn?.(seed) ?? 0;
+  const { pieces, rx, rz } = layoutOf(kind, seed, heap ? "heap" : undefined);
+  return (
+    <>
+      <Shadow rx={rx * 0.95} rz={rz} o={0.5} />
+      {pieces.map((p) => (
+        <g key={p.i} data-piece="">
+          <PicAt
+            name={names[p.i]!}
+            x={p.x}
+            z={p.z}
+            e={p.e}
+            w={spec.w}
+            flip={p.flip}
+            rot={spec.flipTurn && p.i % 2 ? p.yaw + 180 - 2 * turn : p.yaw}
+            anchor={spec.anchor}
+          />
+        </g>
+      ))}
+    </>
+  );
+}
+
 export const PIECE_COUNT: Partial<Record<PieceKind, number>> = {
   nuggets: 6,
   crispy: 6,
@@ -258,181 +515,42 @@ function Tray({ id, seed }: { id: TrayId; seed: number }) {
   );
 }
 
-function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
+function Portion({ kind, seed, heap }: { kind: PieceKind; seed: number; heap?: boolean }) {
   const flip = rnd(seed * 3.7) > 0.5;
   if (isTray(kind)) return <Tray id={kind} seed={seed} />;
+  const fp = RAW_FOOTPRINT[kind];
+  const shadow = <Shadow rx={fp.rx * 0.95} rz={fp.rz} o={0.5} />;
+  // Sizes are HOOK's real ones in proportion (a crispy shrimp is longer than an onion ring is wide).
   switch (kind) {
     case "fries":
       return (
         <g>
-          <Shadow rx={104} rz={66} o={0.6} />
-          <Pic name="fries" w={226} flip={flip} rot={flip ? 2 : -2} anchor={0.62} />
+          <Shadow rx={fp.rx * 1.02} rz={fp.rz} o={0.6} />
+          <Pic name="fries" w={290} flip={flip} rot={(rnd(seed * 2.1) - 0.5) * 10} anchor={0.62} />
         </g>
       );
     case "lemon":
       return (
         <g>
-          <Shadow rx={42} rz={24} o={0.5} />
-          <Pic name="lemon" w={90} flip={flip} anchor={0.6} />
+          {shadow}
+          <Pic name="lemon" w={100} flip={flip} rot={(rnd(seed * 2.1) - 0.5) * 40} anchor={0.6} />
         </g>
       );
     case "fillet":
       return (
         <g>
-          <Shadow rx={106} rz={44} o={0.55} />
-          <Pic name={rnd(seed * 1.9) > 0.5 ? "fillet-2" : "fillet-1"} w={236} flip={flip} anchor={0.56} />
+          {shadow}
+          <Pic
+            name={rnd(seed * 1.9) > 0.5 ? "fillet-2" : "fillet-1"}
+            w={285}
+            flip={flip}
+            rot={(rnd(seed * 2.1) - 0.5) * 16}
+            anchor={0.56}
+          />
         </g>
       );
-    case "crispy": {
-      // six panko shrimp, curled, in two loose rows (the sixth is the first one turned over)
-      const n = [...order(seed, 5), order(seed + 9, 5)[0]!];
-      return (
-        <g>
-          <Shadow rx={90} rz={56} o={0.5} />
-          {cluster(seed, [
-            [-58, -26],
-            [2, -30],
-            [60, -22],
-            [-56, 20],
-            [4, 18],
-            [62, 24],
-          ]).map((s, i) => (
-            <g key={i} data-piece="">
-              <PicAt
-                name={`crispy-${n[i]!}` as PhotoName}
-                x={s.x}
-                z={s.z}
-                w={84}
-                flip={i === 5 ? rnd(s.seed) <= 0.5 : rnd(s.seed) > 0.5}
-                rot={s.yaw * 1.6}
-                anchor={0.6}
-              />
-            </g>
-          ))}
-        </g>
-      );
-    }
-    case "rings": {
-      // five rings, leaning on each other
-      const n = order(seed, 5);
-      return (
-        <g>
-          <Shadow rx={94} rz={50} o={0.5} />
-          {cluster(seed, [
-            [-52, -22],
-            [10, -26],
-            [62, -14],
-            [-30, 16],
-            [34, 20],
-          ]).map((s, i) => (
-            <g key={i} data-piece="">
-              <PicAt
-                name={`ring-${n[i]!}` as PhotoName}
-                x={s.x}
-                z={s.z}
-                e={i === 3 || i === 4 ? 6 : 0}
-                w={86}
-                flip={rnd(s.seed) > 0.5}
-                rot={s.yaw * 1.4}
-                anchor={0.6}
-              />
-            </g>
-          ))}
-        </g>
-      );
-    }
-    case "grilled": {
-      // five shrimp lying side by side, heads alternating
-      const n = order(seed, 5);
-      return (
-        <g>
-          <Shadow rx={96} rz={60} o={0.5} />
-          {cluster(
-            seed,
-            [
-              [-14, -48],
-              [14, -24],
-              [-12, 0],
-              [16, 24],
-              [-10, 48],
-            ],
-            0.8,
-          ).map((s, i) => (
-            <g key={i} data-piece="">
-              <PicAt
-                name={`shrimp-${n[i]!}` as PhotoName}
-                x={s.x}
-                z={s.z}
-                w={70}
-                flip={i % 2 === 1}
-                rot={(i % 2 ? 80 : -80) + s.yaw}
-                anchor={0.55}
-              />
-            </g>
-          ))}
-        </g>
-      );
-    }
-    case "nuggets": {
-      const n = order(seed, 6);
-      return (
-        <g>
-          <Shadow rx={90} rz={56} o={0.5} />
-          {cluster(seed, [
-            [-56, -22],
-            [0, -26],
-            [56, -20],
-            [-54, 22],
-            [2, 20],
-            [58, 24],
-          ]).map((s, i) => (
-            <g key={i} data-piece="">
-              <PicAt
-                name={`nugget-${n[i]!}` as PhotoName}
-                x={s.x}
-                z={s.z}
-                w={68}
-                flip={rnd(s.seed) > 0.5}
-                rot={s.yaw * 0.8}
-                anchor={0.62}
-              />
-            </g>
-          ))}
-        </g>
-      );
-    }
-    case "fingers": {
-      // five fingers in two rows, the way they're laid on HOOK's plate
-      const n = order(seed, 5);
-      return (
-        <g>
-          <Shadow rx={100} rz={58} o={0.55} />
-          {cluster(
-            seed,
-            [
-              [-46, -40],
-              [50, -26],
-              [-50, 0],
-              [46, 16],
-              [-42, 40],
-            ],
-            0.8,
-          ).map((s, i) => (
-            <g key={i} data-piece="">
-              <PicAt
-                name={`finger-${n[i]!}` as PhotoName}
-                x={s.x}
-                z={s.z}
-                w={118}
-                flip={rnd(s.seed) > 0.5}
-                rot={s.yaw * 0.8 + (i % 2 ? 8 : -8)}
-                anchor={0.58}
-              />
-            </g>
-          ))}
-        </g>
-      );
-    }
+    default:
+      return <Pieces kind={kind} seed={seed} heap={heap} />;
   }
 }
 
@@ -440,24 +558,24 @@ function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
  * How big each portion is on the floor (world units: half width, half depth,
  * height), for packing; and the drawing's box around its floor point.
  */
-/** The portions are drawn at this size in the box, so they fill it the way HOOK packs it. */
-export const FOOD_SCALE = 1.5;
+/** World units per drawing unit: the portions fill the box the way HOOK packs it. */
+export const FOOD_SCALE = 1.6;
 
 const RAW_FOOTPRINT: Record<PieceKind | "dip", { rx: number; rz: number; h: number }> = {
-  fries: { rx: 100, rz: 62, h: 52 },
-  rings: { rx: 96, rz: 50, h: 24 },
-  lemon: { rx: 44, rz: 26, h: 24 },
-  fillet: { rx: 106, rz: 44, h: 24 },
-  fingers: { rx: 100, rz: 58, h: 18 },
-  nuggets: { rx: 92, rz: 56, h: 22 },
-  crispy: { rx: 86, rz: 56, h: 18 },
-  grilled: { rx: 92, rz: 64, h: 22 },
-  "parmesan-box": { rx: 96, rz: 76, h: 16 },
-  "spicy-box": { rx: 96, rz: 76, h: 16 },
-  "ketchup-box": { rx: 96, rz: 76, h: 16 },
-  "tartar-box": { rx: 96, rz: 76, h: 16 },
-  "mayo-box": { rx: 96, rz: 76, h: 16 },
-  dip: { rx: 40, rz: 34, h: 30 },
+  fries: { rx: 140, rz: 82, h: 46 },
+  rings: { rx: 118, rz: 70, h: 22 },
+  lemon: { rx: 48, rz: 30, h: 26 },
+  fillet: { rx: 138, rz: 50, h: 24 },
+  fingers: { rx: 115, rz: 72, h: 18 },
+  nuggets: { rx: 105, rz: 66, h: 22 },
+  crispy: { rx: 120, rz: 76, h: 20 },
+  grilled: { rx: 118, rz: 76, h: 22 },
+  "parmesan-box": { rx: 101, rz: 80, h: 16 },
+  "spicy-box": { rx: 101, rz: 80, h: 16 },
+  "ketchup-box": { rx: 101, rz: 80, h: 16 },
+  "tartar-box": { rx: 101, rz: 80, h: 16 },
+  "mayo-box": { rx: 101, rz: 80, h: 16 },
+  dip: { rx: 50, rz: 42, h: 30 },
 };
 
 export const FOOTPRINT = Object.fromEntries(
@@ -467,12 +585,20 @@ export const FOOTPRINT = Object.fromEntries(
   ]),
 ) as typeof RAW_FOOTPRINT;
 
+/** How much floor this portion takes (world units): a spread-out portion takes more than a heap. */
+export function footprintOf(kind: PieceKind | "dip", seed: number) {
+  if (!isSpread(kind)) return { ...FOOTPRINT[kind], reach: FOOTPRINT[kind].rx * 0.92 };
+  const l = layoutOf(kind, seed);
+  return { rx: l.rx * FOOD_SCALE, rz: l.rz * FOOD_SCALE, h: FOOTPRINT[kind].h, reach: l.reach * FOOD_SCALE * 0.96 };
+}
+
 export type ArtBox = { x: number; y: number; w: number; h: number };
 
 /** The drawing's box for a portion, in world units around its floor point. */
-export function pieceBox(kind: PieceKind | "dip"): ArtBox {
-  const fp = RAW_FOOTPRINT[kind];
-  const mx = kind === "grilled" ? 30 : 16;
+export function pieceBox(kind: PieceKind | "dip", heap = false): ArtBox {
+  // A portion in the box may spread to its REACH; on the shelf it lies in a heap.
+  const fp = isSpread(kind) && !heap ? { ...RAW_FOOTPRINT[kind], rx: REACH.x, rz: REACH.z } : RAW_FOOTPRINT[kind];
+  const mx = 24;
   const top = fp.rz * FK + (fp.h + 22) * HK + 14;
   const k = FOOD_SCALE;
   return { x: (-fp.rx - mx) * k, y: -top * k, w: 2 * (fp.rx + mx) * k, h: (top + fp.rz * FK + 16) * k };
@@ -483,15 +609,18 @@ export function PieceArt({
   kind,
   seed,
   sauce,
+  heap = false,
   className,
   ...rest
 }: {
   kind: PieceKind | "dip";
   seed: number;
   sauce?: SauceId;
+  /** Lie in a heap (the shelf), not however the seed says. */
+  heap?: boolean;
   className?: string;
 } & React.SVGProps<SVGSVGElement>) {
-  const b = pieceBox(kind);
+  const b = pieceBox(kind, heap);
   return (
     <svg
       viewBox={`${f(b.x)} ${f(b.y)} ${f(b.w)} ${f(b.h)}`}
@@ -501,7 +630,7 @@ export function PieceArt({
       {...rest}
     >
       <g transform={`scale(${FOOD_SCALE})`}>
-        {kind === "dip" ? <Dip sauce={sauce ?? "tartar"} /> : <Portion kind={kind} seed={seed} />}
+        {kind === "dip" ? <Dip sauce={sauce ?? "tartar"} /> : <Portion kind={kind} seed={seed} heap={heap} />}
       </g>
     </svg>
   );
@@ -526,7 +655,7 @@ export const LAYER_VIEWBOX = `${LAYER_BOX.x} ${LAYER_BOX.y} ${LAYER_BOX.w} ${LAY
 const TIGHT_VIEWBOX = "-150 -82 300 116";
 
 /** World units per drawing unit of a burger layer. */
-export const BURGER_SCALE = 1;
+export const BURGER_SCALE = 1.2;
 
 export const HEIGHT: Record<LayerKind | "crown" | "sauce", number> = {
   bun: 40,

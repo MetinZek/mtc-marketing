@@ -1,3 +1,4 @@
+import { LOGO_PATHS } from "../Logo";
 import {
   BOX,
   FLOOR_SIZE,
@@ -12,9 +13,8 @@ import {
 } from "../../_lib/box-geometry";
 
 /**
- * HOOK's takeaway box, from HOOK's own photo of it, lined with their
- * newspaper: white card outside with the logo on the lid and the front,
- * kraft inside. The photo is cut in layers so the food sits inside
+ * HOOK's takeaway box, from HOOK's own photo of it: the open kraft box lined
+ * with their newspaper, HOOK's logo on the lid. The photo is cut in layers so the food sits inside
  * it: BoxBack (the open lid, the walls and the paper) and BoxFront (the
  * front wall, with the paper hanging over it, the glow when something is
  * dragged over, and the lid when it's shut). While the lid swings it is
@@ -23,9 +23,7 @@ import {
 
 const VB = `0 0 ${VIEW.w} ${VIEW.h}`;
 const NAVY = "#142b49";
-/** The cut edge of the lid: white card outside, kraft inside. */
-const EDGE_OUT = "#d8d5cd";
-const EDGE_IN = "#e9c99c";
+const AMBER = "#f4a915";
 
 /** The photo's layers, all the size of the art. */
 const PHOTO = {
@@ -37,6 +35,16 @@ const PHOTO = {
 } as const;
 
 export const BOX_PHOTO_URLS = Object.values(PHOTO);
+
+/** HOOK's logo printed on the lid, centred on (x, y), `s` lid units per logo unit. */
+function Logo({ x, y, s }: { x: number; y: number; s: number }) {
+  return (
+    <g transform={`translate(${x - (LOGO_PATHS.w * s) / 2} ${y - (LOGO_PATHS.h * s) / 2}) scale(${s})`}>
+      <path fill={NAVY} d={LOGO_PATHS.hook} />
+      <path fill={AMBER} d={LOGO_PATHS.line2} />
+    </g>
+  );
+}
 
 /**
  * Which sheet draws the lid: the back one while it leans back, the front one
@@ -75,11 +83,14 @@ function LidArt({ theta, side }: { theta: number; side: "back" | "front" }) {
         </g>
       ))}
       <polygon data-part="shade" points={poly(l.points)} fill="#2a1a08" opacity={l.shade} />
+      <g data-part="outside" transform={matrixString(l.logo)} style={{ display: l.outside ? undefined : "none" }}>
+        <Logo x={BOX.w / 2} y={BOX.d / 2} s={0.82} />
+      </g>
       <polyline
         data-part="edge"
         points={poly(l.outside ? [hl, fl, fr, hr] : [fl, fr])}
         fill="none"
-        stroke={l.outside ? EDGE_OUT : EDGE_IN}
+        stroke="#e9c99c"
         strokeWidth="2"
         strokeLinejoin="round"
         opacity="0.9"
@@ -111,9 +122,12 @@ export function applyLid(root: Element | null, theta: number) {
     const shade = g.querySelector("[data-part=shade]");
     shade?.setAttribute("points", poly(l.points));
     shade?.setAttribute("opacity", String(Math.round(l.shade * 100) / 100));
-    const edge = g.querySelector("[data-part=edge]");
-    edge?.setAttribute("points", poly(l.outside ? [hl, fl, fr, hr] : [fl, fr]));
-    edge?.setAttribute("stroke", l.outside ? EDGE_OUT : EDGE_IN);
+    const out = g.querySelector<SVGGElement>("[data-part=outside]");
+    if (out) {
+      out.style.display = l.outside ? "" : "none";
+      out.setAttribute("transform", matrixString(l.logo));
+    }
+    g.querySelector("[data-part=edge]")?.setAttribute("points", poly(l.outside ? [hl, fl, fr, hr] : [fl, fr]));
   });
 }
 

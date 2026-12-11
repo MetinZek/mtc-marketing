@@ -67,6 +67,8 @@ type State = {
   mode: Mode;
   /** The shelf the phone strip shows. */
   tab: Shelf;
+  /** How this box gets packed (mirrored or not, nudged): a new one each box. */
+  plan: number;
 };
 
 const initial: State = {
@@ -77,7 +79,17 @@ const initial: State = {
   toast: null,
   mode: "delivery",
   tab: "peshk",
+  plan: 0,
 };
+
+/** A fresh random number for a box's layout or a portion's look (only ever called from handlers). */
+const fresh = () => Math.floor(Math.random() * 1e6);
+
+/** A new seed for a portion, and where that portion (laid out by it) goes. */
+function withSeed(items: Item[], kind: ItemKind, target: { x: number; z: number } | undefined, plan: number) {
+  const seed = fresh();
+  return { seed, ...placeNew(items, kind, seed, target, plan) };
+}
 
 /** How much a box takes: CAPACITY overall (one plate's worth, give or take), and these. */
 const MAX_BURGERS = 2;
@@ -352,7 +364,12 @@ export function BoxBuilder() {
           return false;
         }
         if (!fits(list, "dip")) return full();
-        const it: Item = { uid: next(), kind: "dip", sauce: id, seed: uid.current, ...placeNew(list, "dip", target) };
+        const it: Item = {
+          uid: next(),
+          kind: "dip",
+          sauce: id,
+          ...withSeed(list, "dip", target, s.plan),
+        };
         list = [...list, it];
         fly(keyOf(it));
         toast = `${p.name} në gotë, për ta ngjyer.`;
@@ -381,7 +398,7 @@ export function BoxBuilder() {
             kind: "burger",
             seed: uid.current,
             layers: [bun],
-            ...placeNew(list, "burger", target),
+            ...placeNew(list, "burger", uid.current, target, s.plan),
           };
           list = [...list, burger];
           fly(layerKey(bun));
@@ -400,7 +417,7 @@ export function BoxBuilder() {
       }
     } else {
       if (!fits(list, id)) return full();
-      const it: Item = { uid: next(), kind: id, seed: uid.current * 7 + 3, ...placeNew(list, id, target) };
+      const it: Item = { uid: next(), kind: id, ...withSeed(list, id, target, s.plan) };
       if (list.some((x) => x.kind === id)) toast = `${p.name}, edhe një porcion!`;
       list = [...list, it];
       fly(keyOf(it));
@@ -604,7 +621,7 @@ export function BoxBuilder() {
   function openBox() {
     if (live.current.phase !== "intro" || lidBusy.current) return;
     lidBusy.current = true;
-    commit({ ...live.current, phase: "opening" });
+    commit({ ...live.current, phase: "opening", plan: fresh() });
     if (!reducedMotion()) {
       boxRef.current?.animate(
         [{ transform: "translateY(0)" }, { transform: "translateY(-6px)" }, { transform: "translateY(0)" }],
@@ -708,6 +725,7 @@ export function BoxBuilder() {
       phase: "build",
       mode: live.current.mode,
       tab: live.current.tab,
+      plan: fresh(),
       toast: withToast("Box i ri, bosh e gati. Paketoje!"),
     });
     if (box && !reducedMotion()) {
@@ -1018,7 +1036,7 @@ function PickArt({ id, className }: { id: PickId; className?: string }) {
   if (id === "fries") return <FriesCupArt className={className} data-art="" />;
   if (id === "bun") return <BunArt className={className} data-art="" />;
   if (isLayer(id)) return <LayerArt kind={id} tight className={className} data-art="" />;
-  return <PieceArt kind={id} seed={5} className={className} data-art="" />;
+  return <PieceArt kind={id} seed={5} heap className={className} data-art="" />;
 }
 
 /** The round price sticker: "Falas" when it's free. */

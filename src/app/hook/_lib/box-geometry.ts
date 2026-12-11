@@ -187,6 +187,12 @@ export function lid(theta: number) {
     const dst = src.map(([u, row]) => pic(u, row));
     return { matrix: triAffine(src, dst), clip: grow(dst) };
   };
+  // A small patch round the middle, for the logo on the outside.
+  const mid: Pt[] = [
+    [w / 2 - 120, d / 2 - 60],
+    [w / 2 + 120, d / 2 - 60],
+    [w / 2, d / 2 + 60],
+  ];
   // Light falls from above: the inside darkens as it turns away from the photo's angle, the outside as it stands up.
   const shade = outside ? Math.min(0.22, theta / 200) : Math.min(0.3, Math.max(0, (LID_OPEN - theta) / 260));
   return {
@@ -194,6 +200,11 @@ export function lid(theta: number) {
     outside,
     shade,
     tris: [tri(t1), tri(t2)] as const,
+    /** For print on the outside (u across, rows from the hinge). */
+    logo: triAffine(
+      mid,
+      mid.map(([u, row]) => at(u, row)),
+    ),
   };
 }
 

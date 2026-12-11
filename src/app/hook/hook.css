@@ -1,7 +1,8 @@
 /* ============================================================
    HOOK Fish & Chips: the restaurant site's own design system.
-   Navy and fish-hook amber from the packaging, a stainless
-   kitchen counter, and HOOK's newspaper inside the box.
+   Navy and fish-hook amber from the packaging, the wooden deck
+   of a fishing boat with the catch in crates, and HOOK's
+   newspaper inside the kraft box.
    Only files in this folder are scanned, so the agency site's
    classes stay out of this stylesheet and these stay out of it.
    ============================================================ */
@@ -30,8 +31,6 @@
   --hk-header: 56px;
   --hk-dock: 74px;
   --hk-strip: 166px;
-  /* Brushed steel: long horizontal grain, light and dark. */
-  --hk-brushed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='450'%3E%3Cfilter id='a' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0016 .62' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.1 -.5'/%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0022 .48' numOctaves='3' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .05 0 0 0 0 .06 0 0 0 0 .08 0 0 0 1.1 -.52'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E");
   /* A fish hook for a cursor over things you can put in the box. */
   --hk-cursor:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23fff' stroke-width='6'%3E%3Ccircle cx='21' cy='5' r='2.6'/%3E%3Cpath d='M21 8v12c0 8-13 8-13 0v-5l5 5'/%3E%3C/g%3E%3Cg stroke='%23142b49' stroke-width='2.8'%3E%3Ccircle cx='21' cy='5' r='2.6'/%3E%3Cpath d='M21 8v12c0 8-13 8-13 0v-5l5 5'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")
@@ -71,7 +70,7 @@
     min-height: 480px;
     display: flex;
     flex-direction: column;
-    background: #8f9499;
+    background: #3b2516;
   }
   .hk-main {
     flex: 1;
@@ -99,7 +98,7 @@
     width: auto;
   }
 
-  /* ---- The kitchen counter (scene) -------------------------------- */
+  /* ---- The boat deck (scene) --------------------------------------- */
   .hk-scene {
     container: scene / size;
     flex: 1;
@@ -110,21 +109,17 @@
     overflow: hidden;
     user-select: none;
     -webkit-user-select: none;
-    background-color: #8f9499;
+    /* The deck of a wooden fishing boat, in warm light from the top left. */
+    background-color: #4a2f1c;
     background-image:
-      radial-gradient(ellipse 52% 62% at 14% 6%, rgb(255 206 140 / 0.5), transparent 70%),
-      radial-gradient(ellipse 36% 46% at 90% 2%, rgb(255 228 186 / 0.28), transparent 70%),
-      radial-gradient(ellipse 60% 40% at 50% 100%, rgb(255 190 120 / 0.14), transparent 70%),
-      radial-gradient(ellipse 140% 110% at 50% 42%, transparent 48%, rgb(14 18 24 / 0.55) 100%), var(--hk-brushed),
-      linear-gradient(177deg, #b9bdc1 0%, #9ca1a6 42%, #7d8288 100%);
-    /* The brushed streaks stretch across the whole width: tiling them sideways left a seam. */
+      radial-gradient(ellipse 52% 62% at 14% 6%, rgb(255 196 120 / 0.24), transparent 70%),
+      radial-gradient(ellipse 36% 46% at 90% 2%, rgb(255 220 170 / 0.14), transparent 70%),
+      radial-gradient(ellipse 140% 110% at 50% 42%, transparent 46%, rgb(12 7 3 / 0.62) 100%), url("/hook/deck.webp");
     background-size:
       auto,
       auto,
       auto,
-      auto,
-      100% 450px,
-      auto;
+      1100px 660px;
   }
   .hk-scene[data-dragging],
   .hk-scene[data-dragging] * {
@@ -147,21 +142,24 @@
   }
 
   /* Paper labels on the counter */
+  /* The name on a manila tag, like the ones tied to a fish crate. */
   .hk-tag {
     display: inline-flex;
     align-items: baseline;
     gap: 0.4em;
-    margin-top: 0.2em;
-    padding: 0.28em 0.6em;
-    background: #fbf6ea;
+    margin-top: 0.15em;
+    padding: 0.3em 0.65em 0.3em 1.25em;
+    background:
+      radial-gradient(circle at 0.62em 50%, #3b2516 0.17em, #b98c4e 0.2em, #f3e4c2 0.3em),
+      linear-gradient(#f6e9cb, #ead7ad);
     color: var(--color-navy);
     font-size: 0.95em;
     font-weight: 600;
     line-height: 1.1;
     white-space: nowrap;
-    border-radius: 0.2em;
+    clip-path: polygon(0.55em 0, 100% 0, 100% 100%, 0.55em 100%, 0 50%);
     rotate: -1.5deg;
-    box-shadow: 0 0.3em 0.6em -0.3em rgb(0 0 0 / 0.55);
+    filter: drop-shadow(0 0.25em 0.3em rgb(0 0 0 / 0.5));
   }
   .hk-tag b {
     font-weight: 700;
@@ -177,32 +175,46 @@
     rotate: 0deg;
   }
 
-  /* Round price stickers */
+  /* The price on a fishing float: red cap, white belly, a little stick on top. */
   .hk-price {
     position: absolute;
     top: -0.1em;
     right: -0.2em;
     z-index: 1;
     display: flex;
-    flex-direction: column;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
     width: 3.5em;
     height: 3.5em;
+    padding-bottom: 0.62em;
     border-radius: 999px;
-    background: var(--color-amber);
+    background:
+      radial-gradient(circle at 34% 20%, rgb(255 255 255 / 0.55), transparent 26%),
+      linear-gradient(#e2412f 0 31%, #142b49 31% 36%, #fbf6ea 36%);
     color: var(--color-navy);
     font: 700 0.9em/1 var(--font-sans);
     font-variant-numeric: tabular-nums;
     rotate: 9deg;
     box-shadow:
-      inset 0 0 0 0.16em rgb(255 255 255 / 0.35),
-      0 0.3em 0.6em -0.25em rgb(0 0 0 / 0.55);
+      inset 0 -0.35em 0.5em rgb(0 0 0 / 0.14),
+      0 0.3em 0.6em -0.25em rgb(0 0 0 / 0.6);
     pointer-events: none;
   }
+  .hk-price::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    width: 0.2em;
+    height: 0.9em;
+    margin-left: -0.1em;
+    border-radius: 0.1em;
+    background: linear-gradient(90deg, #f4a915, #c98400);
+  }
   .hk-price[data-free] {
-    background: #5f9e3a;
-    color: #fff;
+    background:
+      radial-gradient(circle at 34% 20%, rgb(255 255 255 / 0.55), transparent 26%),
+      linear-gradient(#5f9e3a 0 31%, #142b49 31% 36%, #fbf6ea 36%);
     font-size: 0.82em;
   }
 
@@ -282,7 +294,7 @@
     position: relative;
     width: 11em;
   }
-  /* Each thing waits in its own steel prep pan, like on HOOK's line. */
+  /* Each thing waits in its own wooden fish crate, the catch fresh off the boat. */
   .hk-tile-photo {
     position: relative;
     display: flex;
@@ -294,22 +306,18 @@
   .hk-tile-photo::before {
     content: "";
     position: absolute;
-    inset: 22% 3% 4%;
-    border-radius: 0.9em;
-    background:
-      radial-gradient(ellipse 80% 70% at 50% 40%, rgb(255 255 255 / 0.35), transparent 70%),
-      linear-gradient(#c9ced3, #a7adb3);
-    box-shadow:
-      inset 0 0.45em 0.8em rgb(20 26 34 / 0.38),
-      inset 0 -0.12em 0 rgb(255 255 255 / 0.55),
-      0 0 0 0.16em #dfe3e6,
-      0 0.5em 0.7em -0.25em rgb(0 0 0 / 0.45);
+    inset: 15% -0.2em -0.2em;
+    background: url("/hook/crate.webp") center / 100% 100% no-repeat;
+  }
+  .hk-shelf-right .hk-tile-photo::before,
+  .hk-sauces .hk-tile-photo::before {
+    background-image: url("/hook/crate-wide.webp");
   }
   .hk-tile-art {
     position: relative;
     width: 10.4em;
     height: 7.2em;
-    filter: drop-shadow(0 0.25em 0.25em rgb(16 20 26 / 0.3));
+    filter: drop-shadow(0 0.25em 0.25em rgb(26 14 6 / 0.45));
   }
   /* The right side: burger layers and the fries trays three abreast, smaller */
   .hk-shelf-right .hk-shelf {
@@ -347,10 +355,10 @@
     height: 4.6em;
   }
   .hk-shelf-title {
-    margin: 0.55em 0 0.3em;
+    margin: 0.55em 0 0.75em;
     font: 1.05em/1 var(--font-fun);
-    color: var(--color-navy);
-    text-shadow: 0 0.05em 0 rgb(255 255 255 / 0.3);
+    color: #fbf0d6;
+    text-shadow: 0 0.08em 0.2em rgb(0 0 0 / 0.7);
   }
 
   /* HOOK's plates: one tap packs them */
@@ -360,8 +368,8 @@
   .hk-offers-title {
     margin-bottom: 0.45em;
     font: 1.05em/1 var(--font-fun);
-    color: var(--color-navy);
-    text-shadow: 0 0.05em 0 rgb(255 255 255 / 0.3);
+    color: #fbf0d6;
+    text-shadow: 0 0.08em 0.2em rgb(0 0 0 / 0.7);
   }
   .hk-offers ul {
     display: grid;
@@ -634,15 +642,18 @@
   }
   .hk-intro-title {
     font: 4.6em/0.98 var(--font-fun);
-    color: var(--color-navy);
-    text-shadow: 0 0.04em 0 rgb(255 255 255 / 0.25);
+    color: #fbf0d6;
+    text-shadow:
+      0 0.04em 0 #2a1608,
+      0 0.1em 0.3em rgb(0 0 0 / 0.6);
   }
   .hk-intro-text {
     margin-top: 0.7em;
     font-size: 1.3em;
     line-height: 1.4;
-    color: #1c2736;
+    color: #f1e3c4;
     font-weight: 600;
+    text-shadow: 0 0.06em 0.2em rgb(0 0 0 / 0.7);
   }
   .hk-btn-open {
     margin-top: 1.3em;
@@ -651,19 +662,19 @@
     gap: 0.6em;
     padding: 0.85em 1.5em;
     border-radius: 999px;
-    background: var(--color-navy);
-    color: var(--color-amber);
+    background: var(--color-amber);
+    color: var(--color-navy);
     font: 700 1.2em/1 var(--font-sans);
     letter-spacing: 0.04em;
     text-transform: uppercase;
     box-shadow:
-      0 0.15em 0 #06101d,
+      0 0.15em 0 var(--color-amber-deep),
       0 0.9em 1.6em -0.6em rgb(0 0 0 / 0.6);
     animation: hk-nudge 2.4s ease-in-out 1.2s infinite;
     transition: transform 0.15s;
   }
   .hk-btn-open:hover {
-    background: var(--color-navy-soft);
+    background: #ffbd33;
   }
   .hk-btn-open:active {
     transform: translateY(0.12em);
@@ -1228,6 +1239,7 @@
       background: rgb(255 255 255 / 0.1);
     }
     .hk-strip-photo {
+      position: relative;
       flex: 1;
       display: flex;
       align-items: center;
@@ -1235,7 +1247,18 @@
       min-height: 0;
       margin-bottom: 2px;
     }
+    /* A small crate under each thing on the strip too */
+    .hk-strip-photo::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -3px;
+      height: 74%;
+      background: url("/hook/crate-wide.webp") center / 100% 100% no-repeat;
+    }
     .hk-strip-art {
+      position: relative;
       display: block;
       width: 74px;
       height: 50px;
