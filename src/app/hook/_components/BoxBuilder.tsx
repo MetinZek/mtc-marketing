@@ -3,23 +3,22 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { isLayer, isSauce, offers, pickById, picks, shelves, type Offer, type PickId, type Shelf } from "../_data/menu";
 import { euro, venue } from "../_data/venue";
-import { DROP_ZONE, LID_CENTRE, LID_OPEN, VIEW, inside, unproject } from "../_lib/box-geometry";
-import { arc, hopOut, jolt, land, makeFlyer, popIn, reducedMotion, slideHome, squeeze } from "../_lib/fly";
+import { BED, DROP_ZONE, LID_CENTRE, LID_OPEN, VIEW, inside, unproject } from "../_lib/box-geometry";
+import { arc, hopOut, jolt, land, makeFlyer, popIn, pour, reducedMotion, slideHome } from "../_lib/fly";
 import { burgerLine, orderText, receipt } from "../_lib/order";
 import { layoutItems, openBurger, placeNew, sprite, type Item, type Layer } from "../_lib/packing";
-import { BoxBack, BoxFront, applyLid } from "./art/BoxArt";
-import { BottleArt } from "./art/BottleArt";
-import { BunArt, LayerArt, PHOTO_URLS, PieceArt, SauceArt } from "./art/food";
+import { BOX_PHOTO_URLS, BoxBack, BoxFront, applyLid } from "./art/BoxArt";
+import { BunArt, FriesCupArt, LayerArt, PHOTO_URLS, PieceArt, SauceArt } from "./art/food";
 import { HookGlyph } from "./Logo";
 import { RollingPrice } from "./RollingPrice";
 
 /**
  * The game: HOOK's food laid out piece by piece on a steel counter around
- * an open HOOK kraft box. Tap a thing, or drag it into the box, and it
- * lands loose on the newspaper the way HOOK packs it: fries, shrimp, a
- * lemon wedge, a dip cup, each on its own. The burger is built in the box
- * layer by layer (bun, salad, fish, sauce, bun), and the bottles squeeze
- * onto it, or into a dip cup when there's no burger open. HOOK's plates
+ * HOOK's open kraft box. Tap a thing, or drag it into the box, and it lands
+ * loose on the newspaper the way HOOK packs it: fries, shrimp, a lemon
+ * wedge, a dip cup, each on its own. The burger is built in the box layer
+ * by layer (bun, salad, fish, sauce, bun); a sauce cup tips onto it, or
+ * goes in as a dip when there's no burger open. HOOK's plates
  * pack themselves in one tap, to change from there. "Mbylle" shuts the lid
  * and the receipt slides out; "Porosit" copies the order and a fishing line
  * hooks the box away.
@@ -93,8 +92,8 @@ type Flight = {
   key: string;
   /** Where it takes off, on screen. */
   from: DOMRect;
-  /** Sauces: the bottle that flies and squeezes, and where it goes back to. */
-  bottle?: { art: SVGSVGElement; home: DOMRect };
+  /** Sauce on a burger: the cup that flies over and tips it out. */
+  pour?: Element;
   /** Let go over the box: a shorter hop. */
   dropped?: boolean;
   /** Wait this long before taking off (the bun goes in before what's on it). */
@@ -103,7 +102,8 @@ type Flight = {
 
 type PutOptions = {
   from?: DOMRect;
-  bottle?: { art: SVGSVGElement; home: DOMRect };
+  /** The cup on the counter, for a sauce going onto a burger. */
+  pour?: Element;
   /** Where it was dropped, in box art coordinates. */
   drop?: { x: number; y: number };
   /** Sauce into a dip cup even if a burger is open (the plates' dips). */
@@ -142,7 +142,7 @@ function visibleArt(root: ParentNode | null, id: PickId) {
 export function BoxBuilder() {
   // the food photos, fetched once the page is up so nothing pops in mid-flight
   useEffect(() => {
-    for (const href of PHOTO_URLS) new Image().src = href;
+    for (const href of [...BOX_PHOTO_URLS, ...PHOTO_URLS]) new Image().src = href;
   }, []);
   const [state, setState] = useState(initial);
   /** The latest state, for handlers that run between renders (a plate packing itself). */
@@ -198,47 +198,21 @@ export function BoxBuilder() {
         if (s.flying.includes(f.key)) commit({ ...s, flying: s.flying.filter((k) => k !== f.key) });
       };
       if (!layer || !target) {
-        if (f.bottle) f.bottle.art.style.visibility = "";
         arrive();
         return;
       }
       const to = target.getBoundingClientRect();
 
-      if (f.bottle) {
-        // The bottle does the travelling; the sauce appears under the nozzle.
-        const { art, home } = f.bottle;
-        const flyer = makeFlyer(layer, art, f.from);
-        art.style.visibility = "hidden";
-        const onBurger = f.key.startsWith("l");
-        const c = { x: to.left + to.width / 2, y: to.top + to.height * (onBurger ? 0.68 : 0.42) };
-        const path = onBurger
-          ? Array.from({ length: 7 }, (_, i) => ({
-              x: c.x + (i / 6 - 0.5) * to.width * 0.56,
-              y: c.y + (i % 2 ? 1 : -1) * to.height * 0.05,
-            }))
-          : Array.from({ length: 7 }, (_, i) => {
-              const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
-              return { x: c.x + Math.cos(a) * to.width * 0.16, y: c.y + Math.sin(a) * to.height * 0.12 };
-            });
-        const slot = slotRef.current?.getBoundingClientRect();
-        const grow = slot ? Math.max(1, (slot.height * 0.3) / Math.max(1, f.from.height)) : 1;
-        void squeeze(
-          flyer,
-          f.from,
-          path,
-          () => {
-            arrive();
-            if (onBurger) {
-              target
-                .querySelector(".hk-sauce-mask")
-                ?.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 650, easing: "ease-out" });
-            } else popIn(target);
-          },
-          { home, grow },
-        ).then(() => {
-          flyer.remove();
-          art.style.visibility = "";
-        });
+      if (f.pour) {
+        // The cup does the travelling; the sauce runs out over the burger.
+        const flyer = makeFlyer(layer, f.pour, f.from);
+        const at = { x: to.left + to.width / 2, y: to.top + to.height * 0.6 };
+        void pour(flyer, f.from, at, () => {
+          arrive();
+          target
+            .querySelector(".hk-sauce-mask")
+            ?.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 650, easing: "ease-out" });
+        }).then(() => flyer.remove());
         return;
       }
 
@@ -275,7 +249,7 @@ export function BoxBuilder() {
     if (s.phase !== "build") return false;
     const p = pickById[id];
     const animate = !!o.from && !reducedMotion();
-    const target = o.drop ? unproject(o.drop.x, o.drop.y) : undefined;
+    const target = o.drop ? unproject(o.drop.x, o.drop.y, BED) : undefined;
     const flights: Flight[] = [];
     const fly = (key: string, extra?: Partial<Flight>) => {
       if (animate) flights.push({ key, from: o.from!, dropped: !!o.drop, ...extra });
@@ -310,7 +284,7 @@ export function BoxBuilder() {
         }
         const layer: Layer = { uid: next(), kind: "sauce", sauce: id };
         list = addLayer(list, burger.uid, layer);
-        fly(layerKey(layer), { bottle: o.bottle });
+        fly(layerKey(layer), { pour: o.pour });
         toast = `${p.name} mbi burger. Mmm!`;
       } else {
         if (list.filter((it) => it.kind === "dip").length >= MAX_DIPS) {
@@ -320,7 +294,7 @@ export function BoxBuilder() {
         if (list.length >= MAX_ITEMS) return full();
         const it: Item = { uid: next(), kind: "dip", sauce: id, seed: uid.current, ...placeNew(list, "dip", target) };
         list = [...list, it];
-        fly(keyOf(it), { bottle: o.bottle });
+        fly(keyOf(it));
         toast = `${p.name} në gotë, për ta ngjyer.`;
       }
     } else if (isLayer(id)) {
@@ -387,14 +361,7 @@ export function BoxBuilder() {
   function pick(id: PickId, source: HTMLElement) {
     if (justDragged.current || packing.current) return;
     const art = source.querySelector<SVGSVGElement>("[data-art]");
-    const from = art?.getBoundingClientRect();
-    if (isSauce(id) && art) {
-      // That bottle is still out squeezing.
-      if (art.style.visibility === "hidden") return;
-      put(id, { from, bottle: { art, home: from! } });
-      return;
-    }
-    put(id, { from });
+    put(id, { from: art?.getBoundingClientRect(), pour: isSauce(id) ? (art ?? undefined) : undefined });
   }
 
   /** One of HOOK's plates packs itself, piece by piece. */
@@ -424,8 +391,7 @@ export function BoxBuilder() {
       window.setTimeout(() => {
         const art = visibleArt(sceneRef.current, step.id);
         const from = (art ?? source).getBoundingClientRect();
-        const bottle = isSauce(step.id) && art && art.style.visibility !== "hidden" ? { art, home: from } : undefined;
-        put(step.id, { from, bottle, asDip: step.asDip, quiet: true });
+        put(step.id, { from, pour: art ?? undefined, asDip: step.asDip, quiet: true });
         if (i === steps.length - 1) {
           packing.current = false;
           say(`${o.name} në box (${euro(o.price)}). Tash ndrysho si të duash!`);
@@ -525,16 +491,9 @@ export function BoxBuilder() {
       const from = ghost.getBoundingClientRect();
       ghost.remove();
       d.art.style.opacity = "";
-      // Food lands where its bottom was; a bottle pours where the pointer is.
-      const point = isSauce(d.id)
-        ? toArt(e.clientX, e.clientY)
-        : toArt(from.left + from.width / 2, from.top + from.height * 0.72);
-      const art = d.art as SVGSVGElement;
-      put(d.id, {
-        from,
-        drop: point,
-        bottle: isSauce(d.id) ? { art, home: art.getBoundingClientRect() } : undefined,
-      });
+      // Things land where their bottom was; a sauce over a burger goes on it.
+      const point = toArt(from.left + from.width / 2, from.top + from.height * 0.72);
+      put(d.id, { from, drop: point, pour: isSauce(d.id) ? d.art : undefined });
       return;
     }
     void slideHome(ghost, d.art.getBoundingClientRect()).then(() => {
@@ -764,23 +723,8 @@ export function BoxBuilder() {
               </div>
             </div>
 
-            <ul className="hk-bottles" aria-label="Salcat">
-              {shelfPicks("salca").map((p, i) => (
-                <li key={p.id} style={{ ["--i" as string]: i }}>
-                  <button
-                    type="button"
-                    className="hk-pick hk-bottle"
-                    data-pick={p.id}
-                    disabled={!building}
-                    onClick={(e) => pick(p.id, e.currentTarget)}
-                    onPointerDown={(e) => pickDown(e, p.id)}
-                    aria-label={`Shtrydh ${p.name}: mbi burgerin e hapur, ose në gotë (${euro(p.price)})`}
-                  >
-                    <BottleArt sauce={p.id as never} className="hk-bottle-art" data-art="" />
-                    <span className="hk-tag hk-tag-sm">{p.name}</span>
-                  </button>
-                </li>
-              ))}
+            <ul className="hk-shelf hk-sauces" aria-label="Salcat: mbi burgerin e hapur, ose si gotë më vete">
+              {shelfPicks("salca").map((p, i) => tile(p.id, i))}
             </ul>
 
             {(phase === "intro" || phase === "opening") && (
@@ -910,10 +854,10 @@ export function BoxBuilder() {
                     disabled={!building}
                     onClick={(e) => pick(p.id, e.currentTarget)}
                     onPointerDown={(e) => pickDown(e, p.id, true)}
-                    aria-label={`${isSauce(p.id) ? "Shtrydh" : "Vendos"} ${p.name} në box, ${p.price ? euro(p.price) : "falas"}`}
+                    aria-label={`Vendos ${p.name} në box, ${p.price ? euro(p.price) : "falas"}`}
                   >
                     <span className="hk-strip-photo">
-                      <PickArt id={p.id} className={isSauce(p.id) ? "hk-strip-bottle" : "hk-strip-art"} small />
+                      <PickArt id={p.id} className="hk-strip-art" />
                     </span>
                     <span className="hk-strip-name">{p.name}</span>
                     <span className="hk-strip-price">
@@ -980,8 +924,9 @@ export function BoxBuilder() {
 /* ------------------------------------------------------------------ */
 
 /** The drawing of a thing on the counter; `data-art` marks what flies and what's dragged. */
-function PickArt({ id, className, small }: { id: PickId; className?: string; small?: boolean }) {
-  if (isSauce(id)) return <BottleArt sauce={id} className={className} shadow={!small} data-art="" />;
+function PickArt({ id, className }: { id: PickId; className?: string }) {
+  if (isSauce(id)) return <PieceArt kind="dip" seed={1} sauce={id} className={className} data-art="" />;
+  if (id === "fries") return <FriesCupArt className={className} data-art="" />;
   if (id === "bun") return <BunArt className={className} data-art="" />;
   if (isLayer(id)) return <LayerArt kind={id} className={className} data-art="" />;
   return <PieceArt kind={id} seed={5} className={className} data-art="" />;

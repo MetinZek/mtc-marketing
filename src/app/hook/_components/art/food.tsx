@@ -71,23 +71,40 @@ function Shadow({ rx, rz, x = 0, z = 0, o = 0.5 }: { rx: number; rz: number; x?:
 
 /** The cut-outs in /hook/pieces and their pixel sizes (for the aspect ratio). */
 const PHOTOS = {
-  fillet: [520, 299],
-  fries: [560, 205],
+  "fillet-1": [520, 238],
+  "fillet-2": [520, 237],
+  fries: [520, 329],
+  "fries-cup": [300, 443],
   lemon: [240, 242],
-  "nugget-1": [180, 127],
-  "nugget-2": [180, 169],
-  "finger-1": [150, 265],
-  "finger-2": [150, 253],
-  rings: [520, 170],
+  "nugget-1": [220, 179],
+  "nugget-2": [220, 236],
+  "nugget-3": [220, 160],
+  "nugget-4": [220, 182],
+  "nugget-5": [220, 156],
+  "nugget-6": [220, 188],
+  "finger-1": [300, 168],
+  "finger-2": [300, 96],
+  "finger-3": [300, 146],
+  "finger-4": [300, 75],
+  "finger-5": [300, 87],
+  "ring-1": [240, 150],
+  "ring-2": [240, 165],
+  "ring-3": [240, 160],
+  "ring-4": [240, 156],
+  "ring-5": [240, 150],
+  "shrimp-1": [200, 392],
+  "shrimp-2": [200, 317],
+  "shrimp-3": [200, 384],
+  "shrimp-4": [200, 381],
+  "shrimp-5": [200, 351],
   crispy: [520, 248],
-  grilled: [520, 221],
   crown: [489, 276],
   lettuce: [510, 162],
-  "dip-tartar": [200, 149],
-  "dip-mayo": [200, 149],
-  "dip-spicy": [200, 149],
-  "dip-ketchup": [200, 149],
-  "dip-chilli": [200, 149],
+  "cup-tartar": [240, 243],
+  "cup-mayo": [240, 239],
+  "cup-spicy": [240, 239],
+  "cup-ketchup": [240, 241],
+  "cup-chilli": [240, 241],
 } as const;
 
 type PhotoName = keyof typeof PHOTOS;
@@ -154,21 +171,30 @@ function PicAt({
   return <Pic x={px} y={py} {...rest} />;
 }
 
-const DIP_PHOTO: Record<SauceId, PhotoName> = {
-  tartar: "dip-tartar",
-  mayo: "dip-mayo",
-  spicy: "dip-spicy",
-  ketchup: "dip-ketchup",
-  chilli: "dip-chilli",
-};
-
-/** A little black dip cup, filled. */
+/** A black dip cup, filled: HOOK's own photo from above, laid back for the camera, on its wall. */
 export function Dip({ sauce }: { sauce: SauceId }) {
+  const rx = 39;
+  const ry = rx * FK;
+  const wall = 13 * HK;
   return (
     <g>
-      <Shadow rx={38} rz={30} o={0.6} />
-      <Pic name={DIP_PHOTO[sauce]} w={78} anchor={0.74} />
+      <Shadow rx={44} rz={34} o={0.65} />
+      <path
+        d={`M${-rx} ${f(-wall)}L${-rx + 3} 0A${rx - 3} ${f(ry - 2)} 0 0 0 ${rx - 3} 0L${rx} ${f(-wall)}Z`}
+        fill="url(#hk-cup-wall)"
+      />
+      <Pic name={`cup-${sauce}`} w={rx * 2} sy={FK} y={-wall} anchor={0.5} />
     </g>
+  );
+}
+
+/** HOOK's fries cup, for the counter. */
+export function FriesCupArt({ className, ...rest }: { className?: string } & React.SVGProps<SVGSVGElement>) {
+  const [w, h] = PHOTOS["fries-cup"];
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className={className} aria-hidden="true" overflow="visible" {...rest}>
+      <image href="/hook/pieces/fries-cup.webp" width={w} height={h} />
+    </svg>
   );
 }
 
@@ -189,25 +215,19 @@ function cluster(seed: number, slots: [number, number][], jitter = 1) {
     .sort((a, b) => a.z - b.z);
 }
 
+/** The order the numbered cut-outs come in, shuffled by the seed so no two portions look the same. */
+function order(seed: number, n: number) {
+  return Array.from({ length: n }, (_, i) => i + 1).sort((a, b) => rnd(seed + a * 3.1) - rnd(seed + b * 3.1));
+}
+
 function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
   const flip = rnd(seed * 3.7) > 0.5;
   switch (kind) {
     case "fries":
-      // handfuls heaped back to front make the mound
       return (
         <g>
-          <Shadow rx={104} rz={70} o={0.6} />
-          <PicAt name="fries" x={-10} z={-40} w={196} flip={!flip} rot={-2} anchor={0.6} />
-          <PicAt name="fries" x={12} z={-18} e={12} w={206} flip={flip} rot={3} anchor={0.6} />
-          <PicAt name="fries" x={-8} z={6} e={16} w={210} flip={!flip} rot={-4} anchor={0.6} />
-          <PicAt name="fries" x={6} z={30} e={6} w={200} flip={flip} rot={2} anchor={0.6} />
-        </g>
-      );
-    case "rings":
-      return (
-        <g>
-          <Shadow rx={94} rz={44} o={0.5} />
-          <Pic name="rings" w={194} flip={flip} anchor={0.56} />
+          <Shadow rx={104} rz={66} o={0.6} />
+          <Pic name="fries" w={226} flip={flip} rot={flip ? 2 : -2} anchor={0.62} />
         </g>
       );
     case "lemon":
@@ -220,15 +240,8 @@ function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
     case "fillet":
       return (
         <g>
-          <Shadow rx={104} rz={46} o={0.55} />
-          <Pic name="fillet" w={226} flip={flip} anchor={0.56} />
-        </g>
-      );
-    case "grilled":
-      return (
-        <g>
-          <Shadow rx={94} rz={54} o={0.5} />
-          <Pic name="grilled" w={212} flip={flip} anchor={0.55} />
+          <Shadow rx={106} rz={44} o={0.55} />
+          <Pic name={rnd(seed * 1.9) > 0.5 ? "fillet-2" : "fillet-1"} w={236} flip={flip} anchor={0.56} />
         </g>
       );
     case "crispy":
@@ -238,7 +251,67 @@ function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
           <Pic name="crispy" w={206} flip={flip} anchor={0.55} />
         </g>
       );
-    case "nuggets":
+    case "rings": {
+      // five rings, leaning on each other
+      const n = order(seed, 5);
+      return (
+        <g>
+          <Shadow rx={94} rz={50} o={0.5} />
+          {cluster(seed, [
+            [-52, -22],
+            [10, -26],
+            [62, -14],
+            [-30, 16],
+            [34, 20],
+          ]).map((s, i) => (
+            <PicAt
+              key={i}
+              name={`ring-${n[i]!}` as PhotoName}
+              x={s.x}
+              z={s.z}
+              e={i === 3 || i === 4 ? 6 : 0}
+              w={86}
+              flip={rnd(s.seed) > 0.5}
+              rot={s.yaw * 1.4}
+              anchor={0.6}
+            />
+          ))}
+        </g>
+      );
+    }
+    case "grilled": {
+      // five shrimp lying side by side, heads alternating
+      const n = order(seed, 5);
+      return (
+        <g>
+          <Shadow rx={96} rz={60} o={0.5} />
+          {cluster(
+            seed,
+            [
+              [-14, -48],
+              [14, -24],
+              [-12, 0],
+              [16, 24],
+              [-10, 48],
+            ],
+            0.8,
+          ).map((s, i) => (
+            <PicAt
+              key={i}
+              name={`shrimp-${n[i]!}` as PhotoName}
+              x={s.x}
+              z={s.z}
+              w={62}
+              flip={i % 2 === 1}
+              rot={(i % 2 ? 80 : -80) + s.yaw}
+              anchor={0.55}
+            />
+          ))}
+        </g>
+      );
+    }
+    case "nuggets": {
+      const n = order(seed, 6);
       return (
         <g>
           <Shadow rx={90} rz={56} o={0.5} />
@@ -252,46 +325,49 @@ function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
           ]).map((s, i) => (
             <PicAt
               key={i}
-              name={i % 2 ? "nugget-2" : "nugget-1"}
+              name={`nugget-${n[i]!}` as PhotoName}
               x={s.x}
               z={s.z}
-              w={i % 2 ? 62 : 70}
+              w={68}
               flip={rnd(s.seed) > 0.5}
-              rot={s.yaw * 0.6}
+              rot={s.yaw * 0.8}
               anchor={0.62}
             />
           ))}
         </g>
       );
-    case "fingers":
-      // five fingers side by side, leaning together like on HOOK's plate
+    }
+    case "fingers": {
+      // five fingers in two rows, the way they're laid on HOOK's plate
+      const n = order(seed, 5);
       return (
         <g>
-          <Shadow rx={82} rz={56} o={0.55} />
+          <Shadow rx={100} rz={58} o={0.55} />
           {cluster(
             seed,
             [
-              [-52, -4],
-              [-26, 4],
-              [0, -2],
-              [26, 6],
-              [52, 0],
+              [-46, -40],
+              [50, -26],
+              [-50, 0],
+              [46, 16],
+              [-42, 40],
             ],
-            0.6,
+            0.8,
           ).map((s, i) => (
             <PicAt
               key={i}
-              name={i % 2 ? "finger-2" : "finger-1"}
+              name={`finger-${n[i]!}` as PhotoName}
               x={s.x}
               z={s.z}
-              w={i % 2 ? 50 : 52}
-              flip={flip}
-              rot={s.yaw * 0.8 + (i - 2) * 3}
-              anchor={0.55}
+              w={118}
+              flip={rnd(s.seed) > 0.5}
+              rot={s.yaw * 0.8 + (i % 2 ? 8 : -8)}
+              anchor={0.58}
             />
           ))}
         </g>
       );
+    }
   }
 }
 
@@ -303,15 +379,15 @@ function Portion({ kind, seed }: { kind: PieceKind; seed: number }) {
 export const FOOD_SCALE = 1.36;
 
 const RAW_FOOTPRINT: Record<PieceKind | "dip", { rx: number; rz: number; h: number }> = {
-  fries: { rx: 96, rz: 66, h: 44 },
-  rings: { rx: 90, rz: 46, h: 24 },
+  fries: { rx: 100, rz: 62, h: 52 },
+  rings: { rx: 96, rz: 50, h: 24 },
   lemon: { rx: 44, rz: 26, h: 24 },
-  fillet: { rx: 100, rz: 46, h: 22 },
-  fingers: { rx: 76, rz: 60, h: 16 },
-  nuggets: { rx: 88, rz: 54, h: 20 },
+  fillet: { rx: 106, rz: 44, h: 24 },
+  fingers: { rx: 100, rz: 58, h: 18 },
+  nuggets: { rx: 92, rz: 56, h: 22 },
   crispy: { rx: 86, rz: 56, h: 18 },
-  grilled: { rx: 92, rz: 52, h: 20 },
-  dip: { rx: 34, rz: 34, h: 30 },
+  grilled: { rx: 92, rz: 64, h: 22 },
+  dip: { rx: 40, rz: 34, h: 30 },
 };
 
 export const FOOTPRINT = Object.fromEntries(
@@ -565,7 +641,7 @@ function LayerShapes({ kind }: { kind: LayerKind | "crown" }) {
       return <BunHeel />;
     case "fish":
       // the battered fillet, sticking out past the bun the way HOOK makes it
-      return <Pic name="fillet" w={268} y={-HEIGHT.fish * 0.5} rot={-17} anchor={0.5} />;
+      return <Pic name="fillet-1" w={268} y={-HEIGHT.fish * 0.5} rot={-17} anchor={0.5} />;
     case "cheese":
       return (
         <g>
@@ -635,7 +711,7 @@ export function LayerArt({
   );
 }
 
-/** The zigzag a bottle squeezes across the top of the stack, in layer coordinates. */
+/** The zigzag of sauce across the top of the stack, in layer coordinates. */
 function zigzagPoints(seed: number): P[] {
   const pts: P[] = [];
   const rx = 98,

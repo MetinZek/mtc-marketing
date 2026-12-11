@@ -11,12 +11,12 @@ A one-screen site for HOOK Fish & Chips in Prishtinë, built inside the MTC app 
 
 ## The game
 
-The page is a steel counter with HOOK's kraft box in the middle, shut. "Hape box-in" opens it: brown card, "TAKE ME NOW" inside the lid, HOOK's newspaper lining it, standing up at the back and spilling over the front left, the way HOOK packs its food.
+The page is a steel counter with HOOK's kraft box in the middle, shut. "Hape box-in" opens it. The box is HOOK's own photo of it: the kraft box lined with HOOK's newspaper, the logo on the front, the paper hanging over the front wall.
 
 - Everything is separate, as HOOK packs it: no plates. The fish and shrimp (fillet, fish fingers, nuggets, crispy and grilled shrimp), fries, onion rings and a lemon wedge each wait in a steel pan on the left, with a price sticker.
 - Tap one and it flies into the box and lands loose on the paper, in a free spot (fries to the back, the burger in the middle, dips to the front). Or drag it in and it lands where it is let go; loose food can land on loose food (a lemon on the fries). The box glows while something is over it.
 - The burger is built in the box, layer by layer, like in the reel: bun, salad, tomato, pickles, cheese, fish, from the right-hand shelf, then the bun again on top. A filling tapped with no burger open puts the bottom bun down first. "Mbylle" puts the top bun on a burger left open.
-- Five squeeze bottles stand behind the box: ketchup, mayo, tartar, spicy and sweet chilli. With a burger open, a bottle flies over and squeezes a zigzag onto it; otherwise it fills a dip cup in the box. Dragged, it goes on the burger only when let go over it.
+- Five sauces stand behind the box as dip cups, each on its own like the food: ketchup, mayo, tartar, spicy and sweet chilli. With a burger open, the cup flies over and tips a zigzag onto it; otherwise the cup goes into the box. Dragged, it goes on the burger only when let go over it.
 - Under the burger shelf, HOOK's plates from Wolt (with their own photos) pack themselves in one tap, piece by piece; then the customer changes what they like.
 - Tap something in the box to take it out; on a burger, a tap takes off the top layer. "Kthe" undoes the last step.
 - "Mbylle" shuts the lid and the receipt slides in: lines by kind, each burger with what's in it, HOOK's deal (Double Fillet) when the box holds it, the total, delivery or pick-up, and "Porosit". "Porosit" copies the order as text and a fishing hook lifts the box away; the last card links to Wolt, the phone number or the map. "Kthehu te box-i" opens the lid again.
@@ -26,10 +26,10 @@ Where things are:
 
 - `_components/BoxBuilder.tsx`: state, tap and drag, the flights, the burger rules, the plates packing themselves, the lid and the whole scene.
 - `_lib/packing.ts`: where each thing lands on the floor of the box and where its drawing goes; burgers as a stack of layers.
-- `_lib/box-geometry.ts`: the box is a real 3D box projected through a small pinhole camera into SVG. The floor, the lid, the paper flap, the drop zone and where the hook catches the box all come from there; `unproject` turns a drop point back into a spot on the floor.
-- `_lib/fly.ts`: the flights (Web Animations API), the landing squash, the bottle squeeze and the hop out of the box.
+- `_lib/box-geometry.ts`: the box as a 3D box seen through a pinhole camera fitted to HOOK's photo of it (its corners land within a pixel or two). Where food goes, how big it looks, the lid's swing, the drop zone and where the hook catches the box all come from there; food rests on the crumpled paper (`BED`), and `unproject` turns a drop point back into a spot on it.
+- `_lib/fly.ts`: the flights (Web Animations API), the landing squash, a cup tipping its sauce onto the burger and the hop out of the box.
 - `_lib/order.ts`: the receipt (kinds, burgers, deals, total) and the text copied for Wolt.
-- `_components/art/`: the kraft box (`BoxArt`), the food (`food.tsx`) and the bottles; shared gradients and filters in `art/Defs.tsx`. The food is HOOK's own photos: every piece is cut out on its own (`public/hook/pieces/`: fries, fillet, fingers, nuggets, crispy and grilled shrimp, onion rings, lemon, the dip cup in five sauces, the top bun, the lettuce) and laid out in the box, so a portion of nuggets is six separate nuggets. The burger's top bun, fish and lettuce come from the photo too; the bottom bun's crust is the photo's, cut to shape; cheese, tomato, pickles and the sauce zigzag are still drawn.
+- `_components/art/`: the box (`BoxArt`) and the food (`food.tsx`); shared gradients and filters in `art/Defs.tsx`. The box is HOOK's photo cut in layers (`public/hook/box/`): the open lid with the paper against it, the inside, and the front wall, so the food sits between them. While the lid swings it is drawn with the lid's own card from the photo, in two triangles for the perspective; open, the photo takes over. The food is HOOK's own photos: every piece is cut out on its own (`public/hook/pieces/`: six nuggets, five fish fingers, five onion rings, five grilled shrimp, two fillets, fries, the fries cup, crispy shrimp, lemon, the dip cups (ketchup and mayo recoloured from HOOK's sweet chilli and spicy cups), the top bun, the lettuce) and laid out in the box, so a portion of nuggets is six separate nuggets. The burger's top bun, fish and lettuce come from the photo too; the bottom bun's crust is the photo's, cut to shape; cheese, tomato, pickles and the sauce zigzag are still drawn.
 - `prefers-reduced-motion` turns the flights and the lid swing off; things then appear in place.
 
 ## Content and prices

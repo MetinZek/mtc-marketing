@@ -1,6 +1,6 @@
 /**
- * Gradients and patterns shared by every drawing on the page (the food, the
- * bottles and the box). Rendered once, invisibly, near the top of the page;
+ * Gradients and patterns shared by every drawing on the page (the food and
+ * the box). Rendered once, invisibly, near the top of the page;
  * the other SVGs point at these ids.
  */
 
@@ -56,47 +56,32 @@ function Radial({
   );
 }
 
-/** Fill colours of the five sauces: body of the bottle, and the sauce itself. */
+/** Colours of the five sauces, for the zigzag on a burger. */
 export const SAUCE_COLORS = {
   ketchup: {
     sauce: "#bf2417",
     light: "#ff8a74",
     dark: "#7c0f08",
-    body: ["#e5412d", "#c4231a", "#86110b"],
-    cap: "#b51b10",
-    capDark: "#7c0f08",
   },
   mayo: {
     sauce: "#f8f2df",
     light: "#ffffff",
     dark: "#cbbf9b",
-    body: ["#fffdf6", "#f1ead6", "#c9bfa3"],
-    cap: "#1f3b61",
-    capDark: "#0b1a2e",
   },
   tartar: {
     sauce: "#eef0d4",
     light: "#ffffff",
     dark: "#b9bd8d",
-    body: ["#f4f6e2", "#e2e6c3", "#b3b98a"],
-    cap: "#4b8a34",
-    capDark: "#2c5a1c",
   },
   spicy: {
     sauce: "#ee8237",
     light: "#ffc28c",
     dark: "#a64a12",
-    body: ["#f69a4c", "#e7742a", "#a84b12"],
-    cap: "#c9531a",
-    capDark: "#86330b",
   },
   chilli: {
     sauce: "#dc4a22",
     light: "#ff9a6e",
     dark: "#8d1f0a",
-    body: ["#f0683c", "#d6401d", "#8f1c0a"],
-    cap: "#a61b0e",
-    capDark: "#650d05",
   },
 } as const;
 
@@ -204,42 +189,18 @@ export function ArtDefs() {
           ]}
         />
 
+        {/* The black plastic wall of a dip cup, lit from the left. */}
         <Linear
-          id="hk-bottle-gloss"
+          id="hk-cup-wall"
           x2="1"
           y2="0"
           stops={[
-            ["0", "#ffffff", 0],
-            ["0.18", "#ffffff", 0.55],
-            ["0.3", "#ffffff", 0.08],
-            ["0.82", "#000000", 0],
-            ["1", "#000000", 0.25],
+            ["0", "#2b2d30"],
+            ["0.25", "#4a4d52"],
+            ["0.6", "#161718"],
+            ["1", "#0b0b0c"],
           ]}
         />
-        <Linear
-          id="hk-label-shade"
-          x2="1"
-          y2="0"
-          stops={[
-            ["0", "#ffffff", 0.16],
-            ["0.3", "#ffffff", 0],
-            ["0.75", "#000000", 0.05],
-            ["1", "#000000", 0.35],
-          ]}
-        />
-        {Object.entries(SAUCE_COLORS).map(([id, c]) => (
-          <Linear
-            key={id}
-            id={`hk-bottle-${id}`}
-            x2="1"
-            y2="0"
-            stops={[
-              ["0", c.body[0]],
-              ["0.42", c.body[1]],
-              ["1", c.body[2]],
-            ]}
-          />
-        ))}
 
         {/* ---- Shadows --------------------------------------------------- */}
         <Radial

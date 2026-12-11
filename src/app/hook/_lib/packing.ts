@@ -1,6 +1,6 @@
 import { BURGER_SCALE, FOOTPRINT, HEIGHT, LAYER_BOX, pieceBox } from "../_components/art/food";
 import type { LayerKind, PieceKind, SauceId } from "../_data/menu";
-import { FLOOR, flap, project, scaleAt } from "./box-geometry";
+import { BED, FLOOR, project, scaleAt } from "./box-geometry";
 
 /**
  * Where things go in the box. Every portion is put down at a spot on the
@@ -17,7 +17,7 @@ export type ItemKind = PieceKind | "dip" | "burger";
 export type Item = {
   uid: number;
   kind: ItemKind;
-  /** Floor point, world units. */
+  /** Point on the paper bed, world units. */
   x: number;
   z: number;
   /** How high it sits on what's under it. */
@@ -93,10 +93,8 @@ export function placeNew(items: Item[], kind: ItemKind, target?: { x: number; z:
         if ((solid(o.it.kind) || solid(kind)) && a < 0.82) blocked += 0.82 - a;
       }
       let score = Math.min(clear, 1.15) * 10 - blocked * 40;
-      // Low food at the very front hides behind the wall; the paper flap covers the front left.
+      // Low food at the very front hides behind the wall.
       if (kind !== "burger") score -= Math.max(0, z - 40) / 12;
-      const under = x - fp.rx * 0.5 < flap.hides.x1 && z + fp.rz * 0.3 > flap.hides.z0;
-      if (under) score -= 7;
       if (target) score -= Math.hypot(x - target.x, (z - target.z) * 1.3) / 9;
       else score -= (((x - px) / 260) ** 2 + ((z - pz) / 160) ** 2) * 2.5;
       if (score > best.score) best = { x, z, score };
@@ -137,8 +135,8 @@ function layerRect(y: number, s: number): Rect {
 }
 
 export function sprite(item: Item): Sprite {
-  const [px, py] = project(item.x, item.lift, item.z);
-  const s = scaleAt(item.z, item.lift);
+  const [px, py] = project(item.x, BED + item.lift, item.z);
+  const s = scaleAt(item.z, BED + item.lift);
   const z = Math.round((item.z + item.lift * 0.8) * 10);
   if (item.kind !== "burger") {
     const b = pieceBox(item.kind);
@@ -166,14 +164,6 @@ export function sprite(item: Item): Sprite {
       rect: { left: l.r.left - first.left, top: l.r.top - top, width: l.r.width, height: l.r.height },
     })),
   };
-}
-
-/** Where the next layer of a burger goes, in box art coordinates (for the bottle to aim at). */
-export function nextLayerRect(item: Item): Rect {
-  const [px, py] = project(item.x, item.lift, item.z);
-  const s = scaleAt(item.z, item.lift);
-  const r = layerRect(stackHeight(item.layers ?? []), s);
-  return { left: px + r.left, top: py + r.top, width: r.width, height: r.height };
 }
 
 export function layoutItems(items: Item[]) {

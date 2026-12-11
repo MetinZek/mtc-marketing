@@ -1,7 +1,6 @@
 /**
- * The little flights: food arcing from the counter into the box, a bottle
- * swooping over the box to fill a dip cup or dress the burger, food hopping
- * back out. Flyers are copies drawn in a fixed layer above the page, so nothing
+ * The little flights: food and dip cups arcing from the counter into the
+ * box, a cup tipping its sauce over the burger, food hopping back out. Flyers are copies drawn in a fixed layer above the page, so nothing
  * clips them on the way; when one lands, the real thing (already in place,
  * hidden) takes over.
  */
@@ -96,58 +95,36 @@ export function jolt(el: Element) {
   );
 }
 
-const TILT = 162;
-
 /**
- * Take the bottle (flyer on `from`) over the box, tip it, run the nozzle
- * along `path` (screen points) and bring it back to `home` (where it came
- * from, unless it was dragged). `grow` scales a small bottle (the phone
- * strip's) up to box size on the way. `onPour` fires as the sauce starts to
- * come out; resolves when the bottle is back.
+ * A dip cup (flyer on `from`) flies over the burger, tips its sauce out at
+ * `to` (a screen point) and is gone. `onPour` fires as the sauce comes out;
+ * resolves when the cup has gone.
  */
-export function squeeze(
-  el: HTMLElement,
-  from: DOMRect,
-  path: { x: number; y: number }[],
-  onPour: () => void,
-  { pourMs = 700, home = from, grow = 1 }: { pourMs?: number; home?: DOMRect; grow?: number } = {},
-) {
+export function pour(el: HTMLElement, from: DOMRect, to: { x: number; y: number }, onPour: () => void) {
   const c = center(from);
-  const rad = (TILT * Math.PI) / 180;
-  // The nozzle is the top-middle of the bottle; where it ends up once tipped.
-  const half = (from.height / 2) * grow;
-  const tip = { x: half * Math.sin(rad), y: -half * Math.cos(rad) };
-  const toward = (p: { x: number; y: number }, lift: number) => ({
-    x: p.x - c.x - tip.x,
-    y: p.y - c.y - tip.y - lift,
-  });
-  const flyMs = 430;
-  const backMs = 420;
-  const total = flyMs + pourMs + backMs;
-  const frames: Keyframe[] = [
-    { transform: "translate(0px, 0px) rotate(0deg) scale(1)", offset: 0, easing: "cubic-bezier(.3,.7,.4,1)" },
-  ];
-  const first = toward(path[0]!, 26);
-  frames.push({
-    transform: `translate(${first.x}px, ${first.y}px) rotate(${TILT}deg) scale(${grow})`,
-    offset: flyMs / total,
-  });
-  path.forEach((p, i) => {
-    const t = toward(p, 14);
-    const k = (flyMs + (pourMs * (i + 1)) / path.length) / total;
-    const squish = i % 2 ? `scale(${grow * 1.06}, ${grow * 0.95})` : `scale(${grow * 0.97}, ${grow * 1.03})`;
-    frames.push({
-      transform: `translate(${t.x}px, ${t.y}px) rotate(${TILT + (i % 2 ? 5 : -5)}deg) ${squish}`,
-      offset: Math.min(k, 0.999),
-    });
-  });
-  const h = center(home);
-  frames.push({ transform: `translate(${h.x - c.x}px, ${h.y - c.y}px) rotate(0deg) scale(1)`, offset: 1 });
-  const anim = el.animate(frames, { duration: total, fill: "forwards", easing: "linear" });
-  const pour = window.setTimeout(onPour, flyMs);
+  const dx = to.x - c.x;
+  const dy = to.y - c.y - from.height * 0.45;
+  const lift = Math.max(70, Math.min(180, Math.hypot(dx, dy) * 0.28));
+  const duration = 980;
+  const anim = el.animate(
+    [
+      { transform: "translate(0px, 0px) rotate(0deg) scale(1)", opacity: 1, easing: "cubic-bezier(.3,.7,.4,1)" },
+      {
+        transform: `translate(${dx * 0.55}px, ${Math.min(dy, 0) - lift}px) rotate(-8deg) scale(1.05)`,
+        opacity: 1,
+        offset: 0.32,
+      },
+      { transform: `translate(${dx}px, ${dy - 18}px) rotate(-12deg) scale(1)`, opacity: 1, offset: 0.52 },
+      { transform: `translate(${dx + 10}px, ${dy - 10}px) rotate(-78deg) scale(1)`, opacity: 1, offset: 0.7 },
+      { transform: `translate(${dx + 14}px, ${dy - 14}px) rotate(-84deg) scale(0.9)`, opacity: 1, offset: 0.86 },
+      { transform: `translate(${dx + 20}px, ${dy - 40}px) rotate(-60deg) scale(0.6)`, opacity: 0 },
+    ],
+    { duration, fill: "forwards" },
+  );
+  const t = window.setTimeout(onPour, duration * 0.6);
   return anim.finished.then(
     () => undefined,
-    () => window.clearTimeout(pour),
+    () => window.clearTimeout(t),
   );
 }
 
@@ -179,7 +156,7 @@ export function slideHome(el: HTMLElement, home: DOMRect) {
   return anim.finished.then(() => el.remove());
 }
 
-/** A sauce cup popping up under the nozzle, or something "Kthe" put back. */
+/** Something "Kthe" put back pops in. */
 export function popIn(el: Element) {
   el.animate(
     [
