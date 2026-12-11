@@ -35,8 +35,8 @@ import { HookGlyph } from "./Logo";
 import { RollingPrice } from "./RollingPrice";
 
 /**
- * The game: HOOK's food laid out piece by piece on a steel counter around
- * HOOK's open box (white outside, kraft inside). Tap a thing, or drag it
+ * The game: HOOK's food waiting in fish crates on a boat's wooden deck around
+ * HOOK's open kraft box. Tap a thing, or drag it
  * into the box, and it lands loose on the newspaper the way HOOK packs it:
  * fries as a bed, the fish on them, a lemon wedge and a dip cup in the
  * corner; shrimp, nuggets and rings fly in one piece at a time. A box takes
