@@ -43,7 +43,7 @@ const courier = localFont({
 
 const title = "HOOK Fish & Chips · Prishtinë";
 const description =
-  "Ndërto fish burger-in tënd në box-in e HOOK: bukë brioche, peshk krokant, salcat që do dhe patate anash. Rruga Hajdar Dushi 23, Prishtinë.";
+  "Mbushe box-in e HOOK si në lojë: fish & chips, shrimp, box-et me patate, salcat dhe anash. Pastaj porosit. Rruga Hajdar Dushi 23, Prishtinë.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),

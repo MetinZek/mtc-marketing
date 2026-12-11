@@ -1,9 +1,9 @@
 /**
- * The little flights: an ingredient arcing from its tub into the box, a
- * bottle swooping over the burger to squeeze a zigzag, a cup hopping into
- * its compartment. Flyers are clones drawn in a fixed layer above the
- * page, so nothing clips them on the way; when one lands, the real thing
- * (already in place, hidden) takes over.
+ * The little flights: a product arcing from the counter into the box, a
+ * bottle swooping over the box to fill a sauce cup, a product hopping back
+ * out. Flyers are copies drawn in a fixed layer above the page, so nothing
+ * clips them on the way; when one lands, the real thing (already in place,
+ * hidden) takes over.
  */
 
 export function reducedMotion() {
@@ -12,7 +12,7 @@ export function reducedMotion() {
 
 const center = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
 
-/** A copy of `art` (an svg) floating in `layer` over the rectangle `at`. */
+/** A copy of `art` (a photo or an svg) floating in `layer` over the rectangle `at`. */
 export function makeFlyer(layer: HTMLElement, art: Element, at: DOMRect) {
   const el = document.createElement("div");
   el.className = "hk-flyer";
@@ -20,7 +20,11 @@ export function makeFlyer(layer: HTMLElement, art: Element, at: DOMRect) {
   el.style.top = `${at.top}px`;
   el.style.width = `${at.width}px`;
   el.style.height = `${at.height}px`;
-  el.appendChild(art.cloneNode(true));
+  const copy = art.cloneNode(true) as HTMLElement | SVGElement;
+  // The original may be dimmed or hidden while it's away; the copy isn't.
+  copy.style.removeProperty("opacity");
+  copy.style.removeProperty("visibility");
+  el.appendChild(copy);
   layer.appendChild(el);
   return el;
 }
@@ -87,21 +91,23 @@ export function jolt(el: Element) {
 const TILT = 162;
 
 /**
- * Take the bottle (flyer on `from`) over the burger, tip it, run the
- * nozzle along `path` (screen points) and bring it home. `onPour` fires
- * as the sauce starts to come out; resolves when the bottle is back.
+ * Take the bottle (flyer on `from`) over the box, tip it, run the nozzle
+ * along `path` (screen points) and bring it back to `home` (where it came
+ * from, unless it was dragged). `grow` scales a small bottle (the phone
+ * strip's) up to box size on the way. `onPour` fires as the sauce starts to
+ * come out; resolves when the bottle is back.
  */
 export function squeeze(
   el: HTMLElement,
   from: DOMRect,
   path: { x: number; y: number }[],
   onPour: () => void,
-  pourMs = 900,
+  { pourMs = 700, home = from, grow = 1 }: { pourMs?: number; home?: DOMRect; grow?: number } = {},
 ) {
   const c = center(from);
   const rad = (TILT * Math.PI) / 180;
   // The nozzle is the top-middle of the bottle; where it ends up once tipped.
-  const half = from.height / 2;
+  const half = (from.height / 2) * grow;
   const tip = { x: half * Math.sin(rad), y: -half * Math.cos(rad) };
   const toward = (p: { x: number; y: number }, lift: number) => ({
     x: p.x - c.x - tip.x,
@@ -115,23 +121,64 @@ export function squeeze(
   ];
   const first = toward(path[0]!, 26);
   frames.push({
-    transform: `translate(${first.x}px, ${first.y}px) rotate(${TILT}deg) scale(1)`,
+    transform: `translate(${first.x}px, ${first.y}px) rotate(${TILT}deg) scale(${grow})`,
     offset: flyMs / total,
   });
   path.forEach((p, i) => {
     const t = toward(p, 14);
     const k = (flyMs + (pourMs * (i + 1)) / path.length) / total;
-    const squish = i % 2 ? "scale(1.06, 0.95)" : "scale(0.97, 1.03)";
+    const squish = i % 2 ? `scale(${grow * 1.06}, ${grow * 0.95})` : `scale(${grow * 0.97}, ${grow * 1.03})`;
     frames.push({
       transform: `translate(${t.x}px, ${t.y}px) rotate(${TILT + (i % 2 ? 5 : -5)}deg) ${squish}`,
       offset: Math.min(k, 0.999),
     });
   });
-  frames.push({ transform: "translate(0px, 0px) rotate(0deg) scale(1)", offset: 1 });
+  const h = center(home);
+  frames.push({ transform: `translate(${h.x - c.x}px, ${h.y - c.y}px) rotate(0deg) scale(1)`, offset: 1 });
   const anim = el.animate(frames, { duration: total, fill: "forwards", easing: "linear" });
   const pour = window.setTimeout(onPour, flyMs);
   return anim.finished.then(
     () => undefined,
     () => window.clearTimeout(pour),
+  );
+}
+
+/** A dish hops out of the box and vanishes (it was taken out). */
+export function hopOut(el: HTMLElement) {
+  const anim = el.animate(
+    [
+      { transform: "translate(0px, 0px) scale(1) rotate(0deg)", opacity: 1 },
+      { transform: "translate(0px, -46px) scale(0.9) rotate(-8deg)", opacity: 1, offset: 0.45 },
+      { transform: "translate(0px, -20px) scale(0.4) rotate(-16deg)", opacity: 0 },
+    ],
+    { duration: 420, easing: "cubic-bezier(.3,.7,.4,1)", fill: "forwards" },
+  );
+  return anim.finished.then(() => el.remove());
+}
+
+/** A dragged dish that missed the box slides back to its place on the counter. */
+export function slideHome(el: HTMLElement, home: DOMRect) {
+  const r = el.getBoundingClientRect();
+  const a = center(r);
+  const b = center(home);
+  const anim = el.animate(
+    [
+      { transform: "translate(0px, 0px) scale(1)" },
+      { transform: `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(${home.width / Math.max(1, r.width)})` },
+    ],
+    { duration: 320, easing: "cubic-bezier(.3,.8,.4,1)", fill: "forwards" },
+  );
+  return anim.finished.then(() => el.remove());
+}
+
+/** A sauce cup popping up under the nozzle. */
+export function popIn(el: Element) {
+  el.animate(
+    [
+      { transform: "scale(0.2)", opacity: 0 },
+      { transform: "scale(1.15)", opacity: 1, offset: 0.6 },
+      { transform: "scale(1)", opacity: 1 },
+    ],
+    { duration: 420, easing: "ease-out" },
   );
 }

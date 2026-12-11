@@ -1,4 +1,4 @@
-import type { SauceId } from "../../_data/box";
+import type { BottleId } from "../../_data/products";
 import { SAUCE_COLORS } from "./Defs";
 
 /**
@@ -15,7 +15,7 @@ export function BottleArt({
   className,
   shadow = true,
 }: {
-  sauce: SauceId;
+  sauce: BottleId;
   className?: string;
   shadow?: boolean;
 }) {

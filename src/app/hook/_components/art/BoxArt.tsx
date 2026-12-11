@@ -1,11 +1,23 @@
 import { LOGO_PATHS } from "../Logo";
-import { BOX, VIEW, faces, floorMatrix, lid, matrixString, poly, wallMatrix, type Pt } from "../../_lib/box-geometry";
+import {
+  BOX,
+  OPENING,
+  VIEW,
+  faces,
+  floorMatrix,
+  lid,
+  matrixString,
+  poly,
+  wallMatrix,
+  type Pt,
+} from "../../_lib/box-geometry";
 
 /**
  * The HOOK takeaway box: amber card, the logo on the lid, and two
  * compartments lined with HOOK's newspaper. Drawn in two sheets so the
- * food can sit between them: BoxBack (lid when open, walls, paper, divider)
- * and BoxFront (front wall, rims, and the lid when it is shut).
+ * products can sit between them: BoxBack (lid when open, walls, paper,
+ * divider) and BoxFront (front wall, rims, the glow when something is
+ * dragged over it, and the lid when it is shut).
  */
 
 const VB = `0 0 ${VIEW.w} ${VIEW.h}`;
@@ -108,10 +120,18 @@ function newsPattern(id: string, matrix: readonly number[], offset: Pt = [0, 0])
   );
 }
 
+/**
+ * Which sheet draws the lid: the back one while it leans back, the front one
+ * once it is shut or coming down over what's in the box.
+ */
+function lidSheet(theta: number, outside: boolean) {
+  return outside || theta < 88 ? "front" : "back";
+}
+
 /** The lid at an angle: its outline, the print on whichever side faces us, and its front edge. */
 export function LidArt({ theta, side }: { theta: number; side: "back" | "front" }) {
   const l = lid(theta);
-  const show = side === "front" ? l.outside : !l.outside;
+  const show = lidSheet(theta, l.outside) === side;
   const [hl, hr, fr, fl] = l.points;
   return (
     <g data-lid={side} style={{ display: show ? undefined : "none" }}>
@@ -128,7 +148,7 @@ export function LidArt({ theta, side }: { theta: number; side: "back" | "front" 
           letterSpacing="3"
           style={{ fontFamily: "var(--font-news)" }}
         >
-          NDËRTOJE VETË
+          MBUSHE VETË
         </text>
       </g>
       <g data-part="inside" transform={matrixString(l.matrix)} style={{ display: l.outside ? "none" : undefined }}>
@@ -172,9 +192,9 @@ export function applyLid(root: Element | null, theta: number) {
   if (!root) return;
   const l = lid(theta);
   const [hl, hr, fr, fl] = l.points;
+  const sheet = lidSheet(theta, l.outside);
   root.querySelectorAll<SVGGElement>("[data-lid]").forEach((g) => {
-    const side = g.dataset.lid;
-    const show = side === "front" ? l.outside : !l.outside;
+    const show = g.dataset.lid === sheet;
     g.style.display = show ? "" : "none";
     if (!show) return;
     g.querySelector("[data-part=face]")?.setAttribute("points", poly(l.points));
@@ -194,8 +214,8 @@ export function applyLid(root: Element | null, theta: number) {
 }
 
 export function BoxBack({ theta, showNote }: { theta: number; showNote: boolean }) {
-  const noteU = floorMatrix.sizeRight[0] / 2;
-  const noteV = floorMatrix.sizeRight[1] / 2 + 6;
+  const noteU = floorMatrix.sizeLeft[0] / 2;
+  const noteV = floorMatrix.sizeLeft[1] / 2 + 6;
   return (
     <svg viewBox={VB} className="hk-box-svg" aria-hidden="true" overflow="visible">
       <defs>
@@ -264,7 +284,7 @@ export function BoxBack({ theta, showNote }: { theta: number; showNote: boolean 
       </g>
 
       {showNote && (
-        <g transform={matrixString(floorMatrix.right)}>
+        <g transform={matrixString(floorMatrix.left)} className="hk-note">
           <g transform={`translate(${noteU} ${noteV}) rotate(-4)`}>
             <rect
               x="-74"
@@ -279,10 +299,10 @@ export function BoxBack({ theta, showNote }: { theta: number; showNote: boolean 
             <rect x="-74" y="-40" width="148" height="80" rx="4" fill="#ffd25e" />
             <text textAnchor="middle" fontSize="21" fill="#142b49" style={{ fontFamily: "var(--font-fun)" }}>
               <tspan x="0" y="-6">
-                Diçka
+                Hidhi
               </tspan>
               <tspan x="0" y="20">
-                anash?
+                këtu!
               </tspan>
             </text>
           </g>
@@ -299,12 +319,15 @@ export function BoxBack({ theta, showNote }: { theta: number; showNote: boolean 
 export function BoxFront({ theta }: { theta: number }) {
   const m = wallMatrix.front;
   return (
-    <svg viewBox={VB} className="hk-box-svg" aria-hidden="true" overflow="visible">
+    <svg viewBox={VB} className="hk-box-svg hk-box-front" aria-hidden="true" overflow="visible">
       <defs>
         <linearGradient id="hk-wall-front" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#f6ae1d" />
           <stop offset="1" stopColor="#d38a08" />
         </linearGradient>
+        <filter id="hk-glow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="7" />
+        </filter>
       </defs>
       <polygon points={poly(faces.rimBack)} fill="#ffc94f" />
       <polygon points={poly(faces.rimLeft)} fill="#ffc94f" />
@@ -337,6 +360,17 @@ export function BoxFront({ theta }: { theta: number }) {
         </text>
       </g>
       <polygon points={poly(faces.rimFront)} fill="#ffd36a" />
+      <g className="hk-drop-glow">
+        <polygon
+          points={poly(OPENING)}
+          fill="none"
+          stroke="#ffe08a"
+          strokeWidth="16"
+          strokeLinejoin="round"
+          filter="url(#hk-glow)"
+        />
+        <polygon points={poly(OPENING)} fill="none" stroke="#fff4cf" strokeWidth="4" strokeLinejoin="round" />
+      </g>
       <LidArt theta={theta} side="front" />
     </svg>
   );

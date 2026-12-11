@@ -1,503 +1,493 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
-import {
-  MAX_SIDES,
-  ingredientById,
-  ingredients,
-  sauceById,
-  sauces,
-  sideById,
-  sides as sideList,
-  type LayerKind,
-  type SauceId,
-  type SideId,
-} from "../_data/box";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useReducer, useRef } from "react";
+import { categories, productById, products, shelves, squashOf, type Category, type Product } from "../_data/products";
 import { euro, venue } from "../_data/venue";
-import { HOOK_POINT, LID_OPEN, SIDE_SLOTS, STACK_ANCHOR } from "../_lib/box-geometry";
-import { arc, jolt, land, makeFlyer, reducedMotion, squeeze } from "../_lib/fly";
-import { orderText, receipt, type SideItem, type StackItem } from "../_lib/order";
+import { DROP_ZONE, LID_CENTRE, LID_OPEN, VIEW, inside } from "../_lib/box-geometry";
+import { layoutBox, type Line, type Spot } from "../_lib/box-layout";
+import { arc, hopOut, jolt, land, makeFlyer, popIn, reducedMotion, slideHome, squeeze } from "../_lib/fly";
+import { orderText, receipt } from "../_lib/order";
 import { BoxBack, BoxFront, applyLid } from "./art/BoxArt";
 import { BottleArt } from "./art/BottleArt";
-import { HEIGHT, LAYER_BOX, LAYER_SCALE, LayerArt, SauceArt, zigzagPoints } from "./art/food";
-import { SideArt } from "./art/SideArt";
-import { TubArt } from "./art/TubArt";
 import { HookGlyph } from "./Logo";
 import { RollingPrice } from "./RollingPrice";
+
+/**
+ * The game: HOOK's products on a steel counter around an open HOOK box.
+ * Tap one, or drag it over the box, and it flies in; sauces are squeezed
+ * in from the bottles. Tap something in the box to take it out. "Mbylle"
+ * shuts the lid and the receipt slides out; "Porosit" copies the order and
+ * a fishing line hooks the box away.
+ */
 
 /* ------------------------------------------------------------------ */
 /* State                                                                */
 /* ------------------------------------------------------------------ */
 
-type Phase = "intro" | "build" | "receipt" | "sending" | "sent";
-type Tab = "burger" | "salcat" | "anash";
+type Phase = "intro" | "opening" | "build" | "closing" | "receipt" | "reopening" | "sending" | "sent";
+type Mode = "pickup" | "delivery";
+type Step = { type: "add" | "remove"; id: string };
 
 type State = {
   phase: Phase;
-  stack: StackItem[];
-  sides: SideItem[];
-  /** Which list each addition went to, newest last (for undo). */
-  history: ("stack" | "side")[];
-  /** Things on their way into the box: drawn in place but hidden until they land. */
-  flying: number[];
+  /** What's in the box: one line per product, in the order they first went in. */
+  lines: Line[];
+  /** Adds and removes, newest last, for "Kthe". */
+  history: Step[];
   toast: { key: number; text: string } | null;
-  mode: "pickup" | "delivery";
-  tab: Tab;
-  /** Set while "Më surprizo" is building, so taps don't interleave with it. */
-  auto: boolean;
+  mode: Mode;
+  /** The shelf the phone strip shows. */
+  tab: Category;
 };
 
 type Action =
-  | { type: "open" }
-  | { type: "add"; item: StackItem; toast: string; fly: boolean }
-  | { type: "addSide"; item: SideItem; toast: string; fly: boolean }
-  | { type: "landed"; uid: number }
+  | { type: "phase"; phase: Phase; toast?: string }
+  | { type: "add"; id: string; uid: number; fly: boolean; undo?: boolean }
+  | { type: "landed"; id: string }
+  | { type: "remove"; id: string; undo?: boolean }
   | { type: "toast"; text: string }
-  | { type: "undo" }
-  | { type: "showReceipt" }
-  | { type: "back" }
-  | { type: "send" }
-  | { type: "sent" }
   | { type: "reset" }
-  | { type: "mode"; mode: State["mode"] }
-  | { type: "tab"; tab: Tab }
-  | { type: "auto"; on: boolean };
+  | { type: "mode"; mode: Mode }
+  | { type: "tab"; tab: Category };
 
-const initial: State = {
-  phase: "intro",
-  stack: [],
-  sides: [],
-  history: [],
-  flying: [],
-  toast: null,
-  mode: "delivery",
-  tab: "burger",
-  auto: false,
-};
+const initial: State = { phase: "intro", lines: [], history: [], toast: null, mode: "delivery", tab: "pjatat" };
+
+/** The most of one product a box takes. */
+const MAX_QTY = 9;
+
+/** What the toast adds when the same thing goes in again. */
+const AGAIN = ["", "", "Edhe një!", "Tre! Për gjithë shoqërinë?", "Kjo po bëhet festë!"];
 
 let toastKey = 0;
 const withToast = (text: string) => ({ key: ++toastKey, text });
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case "open":
+    case "phase":
       return {
         ...state,
-        phase: "build",
-        toast: withToast("Box-i është hapur. Fillo me bukën, ose si të duash."),
+        phase: action.phase,
+        toast: action.toast ? withToast(action.toast) : action.phase === "sending" ? null : state.toast,
       };
-    case "add":
+    case "add": {
+      const p = productById[action.id];
+      if (!p) return state;
+      const line = state.lines.find((l) => l.id === action.id);
+      const qty = (line?.qty ?? 0) + 1;
+      const shown = (line?.shown ?? 0) + (action.fly ? 0 : 1);
+      const lines = line
+        ? state.lines.map((l) => (l.id === action.id ? { ...l, qty, shown } : l))
+        : [...state.lines, { id: action.id, qty, shown, uid: action.uid }];
+      const text = action.undo
+        ? `${p.name}, u kthye në box.`
+        : qty > 1
+          ? `${p.name} ×${qty}. ${AGAIN[Math.min(qty, AGAIN.length - 1)]}`
+          : p.toast;
       return {
         ...state,
-        stack: [...state.stack, action.item],
-        history: [...state.history, "stack"],
-        flying: action.fly ? [...state.flying, action.item.uid] : state.flying,
-        toast: withToast(action.toast),
+        lines,
+        history: action.undo ? state.history.slice(0, -1) : [...state.history, { type: "add", id: action.id }],
+        toast: withToast(text),
       };
-    case "addSide":
+    }
+    case "landed":
       return {
         ...state,
-        sides: [...state.sides, action.item],
-        history: [...state.history, "side"],
-        flying: action.fly ? [...state.flying, action.item.uid] : state.flying,
-        toast: withToast(action.toast),
+        lines: state.lines.map((l) => (l.id === action.id ? { ...l, shown: Math.min(l.qty, l.shown + 1) } : l)),
       };
-    case "landed": {
-      const flying = state.flying.filter((u) => u !== action.uid);
-      const top = state.stack[state.stack.length - 1];
-      const sealedNow = top?.kind === "crown" && top.uid === action.uid && state.phase === "build";
-      return { ...state, flying, phase: sealedNow ? "receipt" : state.phase };
+    case "remove": {
+      const p = productById[action.id];
+      const line = state.lines.find((l) => l.id === action.id);
+      if (!p || !line) return state;
+      const lines =
+        line.qty > 1
+          ? state.lines.map((l) =>
+              l.id === action.id ? { ...l, qty: l.qty - 1, shown: Math.min(l.shown, l.qty - 1) } : l,
+            )
+          : state.lines.filter((l) => l.id !== action.id);
+      return {
+        ...state,
+        lines,
+        history: action.undo ? state.history.slice(0, -1) : [...state.history, { type: "remove", id: action.id }],
+        toast: withToast(`${p.name}, jashtë.`),
+      };
     }
     case "toast":
       return { ...state, toast: withToast(action.text) };
-    case "undo": {
-      const last = state.history[state.history.length - 1];
-      if (!last) return state;
-      const history = state.history.slice(0, -1);
-      if (last === "side") {
-        const gone = state.sides[state.sides.length - 1];
-        return {
-          ...state,
-          history,
-          sides: state.sides.slice(0, -1),
-          flying: state.flying.filter((u) => u !== gone?.uid),
-          toast: withToast(gone ? `${sideById[gone.id].name}, hequr.` : "Hequr."),
-        };
-      }
-      const gone = state.stack[state.stack.length - 1];
-      return {
-        ...state,
-        history,
-        stack: state.stack.slice(0, -1),
-        flying: state.flying.filter((u) => u !== gone?.uid),
-        phase: state.phase === "receipt" ? "build" : state.phase,
-        toast: withToast(gone ? `${itemName(gone)}, hequr.` : "Hequr."),
-      };
-    }
-    case "showReceipt":
-      return { ...state, phase: "receipt" };
-    case "back": {
-      const top = state.stack[state.stack.length - 1];
-      if (top?.kind === "crown") {
-        return {
-          ...state,
-          phase: "build",
-          stack: state.stack.slice(0, -1),
-          history: state.history.slice(0, -1),
-          toast: withToast("Kapaku poshtë. Vazhdo ndërtimin."),
-        };
-      }
-      return { ...state, phase: "build" };
-    }
-    case "send":
-      return { ...state, phase: "sending", toast: null };
-    case "sent":
-      return { ...state, phase: "sent" };
     case "reset":
       return {
         ...initial,
         phase: "build",
         mode: state.mode,
         tab: state.tab,
-        toast: withToast("Box i ri. Çfarë po ndërtojmë tani?"),
+        toast: withToast("Box i ri, bosh e gati. Mbushe!"),
       };
     case "mode":
       return { ...state, mode: action.mode };
     case "tab":
       return { ...state, tab: action.tab };
-    case "auto":
-      return { ...state, auto: action.on };
   }
 }
 
-function itemName(item: StackItem) {
-  if (item.kind === "crown") return "Kapaku";
-  if (item.kind === "sauce") return sauceById[item.sauce].name;
-  return ingredientById[item.kind].name;
-}
+/* ------------------------------------------------------------------ */
+/* Helpers                                                              */
+/* ------------------------------------------------------------------ */
 
-/** Stack height (drawing units, see food.tsx) under item i. */
-function baseOf(stack: StackItem[], i: number) {
-  let h = 0;
-  for (let j = 0; j < i; j++) h += HEIGHT[stack[j]!.kind];
-  return h;
-}
-
-/** Everything under the bun lid stays below this (drawing units), so the burger never towers into the bottles. */
-const MAX_STACK = 300;
-
-/** Where each layer sprite sits in the stack, in stage ems; the squash on landing pivots on the layer's base. */
-const LAYER_RECT = {
-  left: LAYER_BOX.x * LAYER_SCALE,
-  top: LAYER_BOX.y * LAYER_SCALE,
-  width: LAYER_BOX.w * LAYER_SCALE,
-  height: LAYER_BOX.h * LAYER_SCALE,
-  origin: `50% ${Math.round((-LAYER_BOX.y / LAYER_BOX.h) * 1000) / 10}%`,
-};
-
-/** Design pixels to stage ems, rounded so the browser keeps the value exactly as written (no hydration drift). */
+/** Box art units (design pixels) to stage ems, rounded so the browser keeps the value exactly as written. */
 const em = (px: number) => `${Math.round((px / 16) * 1000) / 1000}em`;
+const ems = (n: number) => `${Math.round(n * 1000) / 1000}em`;
 
-const SIDE_SIZE: Record<SideId, { w: number; h: number; baseX: number; baseY: number }> = {
-  fries: { w: 118, h: 157, baseX: 78 / 150, baseY: 192 / 200 },
-  rings: { w: 118, h: 157, baseX: 78 / 150, baseY: 192 / 200 },
-  parmesan: { w: 150, h: 136, baseX: 86 / 172, baseY: 146 / 156 },
+/** A photo's size fitted into a w x h frame; flat shots are squashed so they lie on the counter. */
+function fitPhoto(p: Product, w: number, h: number) {
+  const a = (p.h / p.w) * squashOf(p);
+  return a * w > h ? { width: h / a, height: h } : { width: w, height: a * w };
+}
+
+/** "Extra Tartar" is just "Tartar" on its bottle. */
+const shortName = (p: Product) => p.name.replace(/^Extra /, "");
+
+/** A fresh <img> of a product for a flyer. */
+function photoEl(p: Product) {
+  const img = document.createElement("img");
+  img.src = p.image;
+  img.alt = "";
+  img.draggable = false;
+  return img;
+}
+
+const easeOutBack = (t: number) => 1 + 2.5 * Math.pow(t - 1, 3) + 1.5 * Math.pow(t - 1, 2);
+const easeIn = (t: number) => t * t * t;
+
+/** A flight into the box, asked for by a tap or a drop and started once the box shows the new spot. */
+type Flight = {
+  id: string;
+  /** Where it takes off, on screen. */
+  from: DOMRect;
+  /** Sauces: the bottle drawing that flies, and where it goes back to. */
+  bottle?: { art: SVGSVGElement; home: DOMRect };
+  /** Let go over the box: a shorter hop. */
+  dropped?: boolean;
 };
 
-const TUBS: (LayerKind | "surprise")[] = ["bun", "fish", "cheese", "lettuce", "tomato", "pickles", "onion", "surprise"];
-
-function priceTag(cents: number) {
-  return cents === 0 ? "falas" : `+${euro(cents)}`;
-}
+type Drag = {
+  id: string;
+  source: HTMLElement;
+  art: HTMLElement | SVGSVGElement;
+  pointerId: number;
+  x0: number;
+  y0: number;
+  /** The phone strip scrolls sideways, so there only a pull upwards picks a thing up. */
+  strip: boolean;
+  ghost: HTMLElement | null;
+  over: boolean;
+};
 
 /* ------------------------------------------------------------------ */
-/* The builder                                                          */
+/* The game                                                             */
 /* ------------------------------------------------------------------ */
 
 export function BoxBuilder() {
   const [state, dispatch] = useReducer(reducer, initial);
+  const { phase, lines } = state;
   const sceneRef = useRef<HTMLDivElement>(null);
+  const slotRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const flyRef = useRef<HTMLDivElement>(null);
   const hookRef = useRef<HTMLDivElement>(null);
   const uid = useRef(0);
-  /** Where each flying thing took off from. */
-  const sources = useRef(new Map<number, Element>());
-  const started = useRef(new Set<number>());
-  const timers = useRef<number[]>([]);
+  const queue = useRef<Flight[]>([]);
+  /** Things "Kthe" put back, to pop in once they are drawn. */
+  const pops = useRef<string[]>([]);
+  const drag = useRef<Drag | null>(null);
+  const justDragged = useRef(false);
+  const lidBusy = useRef(false);
+  const sealRef = useRef<HTMLButtonElement>(null);
 
-  const { phase, stack, sides, flying } = state;
-  const sealed = stack[stack.length - 1]?.kind === "crown";
-  const height = baseOf(stack, stack.length);
-  const { total } = receipt(stack, sides);
-  const sauceCount = stack.filter((s) => s.kind === "sauce").length;
+  const spots = useMemo(() => layoutBox(lines), [lines]);
+  const { total } = receipt(lines);
+  const inFlight = lines.some((l) => l.shown < l.qty);
+  const building = phase === "build";
 
-  useEffect(() => {
-    const list = timers.current;
-    return () => list.forEach((t) => window.clearTimeout(t));
-  }, []);
+  /* ---- Where a spot in the box is on screen ------------------------- */
+  function screenRect(spot: Spot) {
+    const r = slotRef.current!.getBoundingClientRect();
+    const k = r.width / VIEW.w;
+    return new DOMRect(r.left + spot.left * k, r.top + spot.top * k, spot.width * k, spot.height * k);
+  }
 
-  /* ---- Flights: start one for every newly added thing ---------------- */
-  useLayoutEffect(() => {
+  function overBox(x: number, y: number) {
+    const slot = slotRef.current;
+    if (!slot) return false;
+    const r = slot.getBoundingClientRect();
+    const k = r.width / VIEW.w;
+    return inside(DROP_ZONE, (x - r.left) / k, (y - r.top) / k);
+  }
+
+  /* ---- Flights ------------------------------------------------------- */
+  function launch(f: Flight) {
     const layer = flyRef.current;
-    const scene = sceneRef.current;
-    if (!layer || !scene) return;
-    for (const id of flying) {
-      if (started.current.has(id)) continue;
-      started.current.add(id);
-      const target = scene.querySelector<HTMLElement>(`[data-uid="${id}"]`);
-      const source = sources.current.get(id);
-      sources.current.delete(id);
-      const done = () => {
-        target?.removeAttribute("data-flying");
-        queueMicrotask(() => dispatch({ type: "landed", uid: id }));
-      };
-      if (!target || !source || !source.isConnected) {
-        done();
-        continue;
-      }
-      const art = target.querySelector("svg");
-      const sourceArt = source.querySelector("svg") ?? source;
-      const to = target.getBoundingClientRect();
-      let from = sourceArt.getBoundingClientRect();
-      // Source not on screen (e.g. the desktop tubs on a phone): drop it in from above.
-      if (from.width === 0) from = new DOMRect(to.left + to.width * 0.2, to.top - 320, to.width * 0.6, to.height * 0.6);
+    const p = productById[f.id];
+    const spot = spots.find((s) => s.id === f.id);
+    const target = sceneRef.current?.querySelector<HTMLElement>(`[data-item="${f.id}"]`);
+    const arrive = () => {
+      target?.removeAttribute("data-flying");
+      dispatch({ type: "landed", id: f.id });
+    };
+    if (!layer || !p || !spot || !target || !slotRef.current) {
+      if (f.bottle) f.bottle.art.style.visibility = "";
+      arrive();
+      return;
+    }
+    const to = screenRect(spot);
 
-      if (target.dataset.kind === "sauce") {
-        // The bottle does the travelling; the sauce draws itself under the nozzle.
-        const bottleArt = source.querySelector("svg");
-        if (!bottleArt) {
-          done();
-          continue;
-        }
-        const flyer = makeFlyer(layer, bottleArt, from);
-        (bottleArt as SVGElement).style.visibility = "hidden";
-        const seed = Number(target.dataset.seed ?? 0);
-        const pts = zigzagPoints(seed);
-        const scale = to.width / LAYER_BOX.w;
-        const path = pts.map(([x, y]) => ({
-          x: to.left + (x - LAYER_BOX.x) * scale,
-          y: to.top + (y - LAYER_BOX.y) * scale,
-        }));
-        void squeeze(flyer, from, path, () => {
-          target.removeAttribute("data-flying");
-          target.setAttribute("data-drawing", "");
-        }).then(() => {
-          flyer.remove();
-          (bottleArt as SVGElement).style.visibility = "";
-          target.removeAttribute("data-drawing");
-          dispatch({ type: "landed", uid: id });
-        });
-        continue;
-      }
-
-      if (!art) {
-        done();
-        continue;
-      }
-      const flyer = makeFlyer(layer, art, to);
-      void arc(flyer, from, to, {
-        duration: target.dataset.kind === "side" ? 560 : 620,
-      }).then(() => {
+    if (f.bottle) {
+      // The bottle does the travelling; the cup pops up under the nozzle.
+      const { art, home } = f.bottle;
+      const flyer = makeFlyer(layer, art, f.from);
+      art.style.visibility = "hidden";
+      const c = { x: to.left + to.width / 2, y: to.top + to.height * 0.45 };
+      const path = Array.from({ length: 7 }, (_, i) => {
+        const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+        return { x: c.x + Math.cos(a) * to.width * 0.2, y: c.y + Math.sin(a) * to.height * 0.16 };
+      });
+      const slot = slotRef.current.getBoundingClientRect();
+      const grow = Math.max(1, (slot.height * 0.3) / Math.max(1, f.from.height));
+      void squeeze(
+        flyer,
+        f.from,
+        path,
+        () => {
+          arrive();
+          popIn(target);
+        },
+        { home, grow },
+      ).then(() => {
         flyer.remove();
-        target.removeAttribute("data-flying");
-        land(target, target.dataset.kind === "crown" ? 1.2 : 1);
-        if (boxRef.current) jolt(boxRef.current);
-        dispatch({ type: "landed", uid: id });
+        art.style.visibility = "";
       });
+      return;
     }
-  }, [flying]);
 
-  /* ---- Adding things ------------------------------------------------ */
-  const nextUid = () => ++uid.current;
-  const animated = () => !reducedMotion();
-
-  function addLayer(kind: LayerKind, source: Element | null) {
-    if (phase !== "build") return;
-    if (sealed) {
-      dispatch({
-        type: "toast",
-        text: "Burgeri është mbyllur. Shtyp “Kthehu te box-i” te fatura.",
-      });
-      return;
-    }
-    if (kind === "bun" && stack.length > 0) {
-      seal(source);
-      return;
-    }
-    if (height + HEIGHT[kind] > MAX_STACK) {
-      dispatch({
-        type: "toast",
-        text: "Mjaft! Ky burger s'ka më vend. Mbylle me bukë.",
-      });
-      return;
-    }
-    const id = nextUid();
-    const count = stack.filter((s) => s.kind === kind).length;
-    const lines = ingredientById[kind].toasts;
-    const fly = animated() && !!source;
-    if (fly && source) sources.current.set(id, source);
-    dispatch({
-      type: "add",
-      item: { uid: id, kind },
-      toast: lines[Math.min(count, lines.length - 1)]!,
-      fly,
+    const flyer = makeFlyer(layer, photoEl(p), to);
+    flyer.style.rotate = `${spot.rot}deg`;
+    void arc(flyer, f.from, to, f.dropped ? { duration: 440, spin: 4 } : undefined).then(() => {
+      flyer.remove();
+      arrive();
+      land(target);
+      if (boxRef.current) jolt(boxRef.current);
     });
   }
 
-  function addSauce(sauce: SauceId, source: Element | null) {
-    if (phase !== "build") return;
-    if (sealed) {
-      dispatch({
-        type: "toast",
-        text: "Salca shkon brenda burgerit. Kthehu te ndërtimi.",
-      });
-      return;
+  useLayoutEffect(() => {
+    if (queue.current.length > 0) queue.current.splice(0).forEach(launch);
+    for (const id of pops.current.splice(0)) {
+      const el = sceneRef.current?.querySelector(`[data-item="${id}"]`);
+      if (el) popIn(el);
     }
-    if (stack.length === 0) {
-      dispatch({
-        type: "toast",
-        text: "Salca do diçka poshtë. Fillo me bukën ose peshkun.",
-      });
-      return;
-    }
-    if (height + HEIGHT.sauce > MAX_STACK) {
-      dispatch({ type: "toast", text: "S'ka më vend as për salcë." });
-      return;
-    }
-    const id = nextUid();
-    const fly = animated() && !!source;
-    if (fly && source) sources.current.set(id, source);
-    const extra = sauceCount > 0 ? " (+€0.50)" : "";
-    dispatch({
-      type: "add",
-      item: { uid: id, kind: "sauce", sauce, seed: id * 7 },
-      toast: sauceById[sauce].toast + extra,
-      fly,
-    });
-  }
-
-  function addSide(side: SideId, source: Element | null) {
-    if (phase !== "build") return;
-    if (sides.length >= MAX_SIDES) {
-      dispatch({ type: "toast", text: "Anash s'ka më vend. Tre mjaftojnë!" });
-      return;
-    }
-    const id = nextUid();
-    const fly = animated() && !!source;
-    if (fly && source) sources.current.set(id, source);
-    dispatch({
-      type: "addSide",
-      item: { uid: id, id: side },
-      toast: sideById[side].toast,
-      fly,
-    });
-  }
-
-  function seal(source: Element | null) {
-    if (phase !== "build" || sealed) return;
-    if (stack.length === 0 && sides.length === 0) {
-      dispatch({
-        type: "toast",
-        text: "Box-i është bosh. Shto diçka së pari.",
-      });
-      return;
-    }
-    if (stack.length === 0) {
-      dispatch({ type: "showReceipt" });
-      return;
-    }
-    const id = nextUid();
-    const fly = animated();
-    const from = source ?? sceneRef.current?.querySelector('[data-pick="bun"]') ?? null;
-    if (fly && from) sources.current.set(id, from);
-    dispatch({
-      type: "add",
-      item: { uid: id, kind: "crown" },
-      toast: "Kapaku sipër. Duket mirë!",
-      fly: fly && !!from,
-    });
-    if (!fly || !from) dispatch({ type: "showReceipt" });
-  }
-
-  /* ---- Opening the box ---------------------------------------------- */
-  function openBox() {
-    if (phase !== "intro") return;
-    const box = boxRef.current;
-    if (!box || reducedMotion()) {
-      dispatch({ type: "open" });
-      return;
-    }
-    const start = performance.now();
-    const dur = 900;
-    const ease = (t: number) => {
-      const c1 = 1.5;
-      const c3 = c1 + 1;
-      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-    };
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / dur);
-      applyLid(box, LID_OPEN * ease(t));
-      if (t < 1) requestAnimationFrame(step);
-      else dispatch({ type: "open" });
-    };
-    requestAnimationFrame(step);
-    box.animate([{ transform: "translateY(0)" }, { transform: "translateY(-6px)" }, { transform: "translateY(0)" }], {
-      duration: 500,
-      easing: "ease-out",
-    });
-  }
-
-  /* ---- Surprise ----------------------------------------------------- */
-  // The plan runs over a few seconds, so each step calls the latest adders.
-  const adders = useRef({ addLayer, addSauce, addSide });
-  useEffect(() => {
-    adders.current = { addLayer, addSauce, addSide };
   });
 
-  function surprise() {
-    if (phase !== "build" || state.auto || sealed) return;
-    const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
-    const toppings = (["cheese", "lettuce", "tomato", "pickles", "onion"] as LayerKind[])
-      .map((k) => ({ k, r: Math.random() }))
-      .sort((a, b) => a.r - b.r)
-      .map((x) => x.k)
-      .slice(0, 2 + Math.floor(Math.random() * 3));
-    const find = (sel: string) => sceneRef.current?.querySelector(`[data-pick="${sel}"]`) ?? null;
-    const steps: (() => void)[] = [];
-    const layer = (k: LayerKind) => steps.push(() => adders.current.addLayer(k, find(k)));
-    const sauce = (s: SauceId) => steps.push(() => adders.current.addSauce(s, find(`sauce-${s}`)));
-    if (stack.length === 0) layer("bun");
-    layer("fish");
-    if (Math.random() < 0.3) layer("fish");
-    layer(toppings[0]!);
-    sauce(pick(sauces).id);
-    toppings.slice(1).forEach(layer);
-    if (Math.random() < 0.6) sauce(pick(sauces).id);
-    if (sides.length < MAX_SIDES) {
-      const side = pick(sideList).id;
-      steps.push(() => adders.current.addSide(side, find(`side-${side}`)));
+  /* ---- Putting things in and taking them out ------------------------ */
+  function add(id: string, source: HTMLElement | null, dropped?: DOMRect) {
+    if (phase !== "build") return;
+    const p = productById[id];
+    if (!p) return;
+    if ((lines.find((l) => l.id === id)?.qty ?? 0) >= MAX_QTY) {
+      dispatch({ type: "toast", text: `${MAX_QTY} herë ${p.name}? Mjaft për një box!` });
+      return;
     }
-    dispatch({ type: "auto", on: true });
-    dispatch({ type: "toast", text: "Le ta ndërtojmë ne. Ti shiko." });
-    let t = 350;
-    for (const step of steps) {
-      timers.current.push(window.setTimeout(step, t));
-      t += 780;
+    const art = source?.querySelector<HTMLElement | SVGSVGElement>("img, svg") ?? null;
+    const fly = !!art && !reducedMotion();
+    if (fly && art) {
+      if (p.bottle) {
+        const svg = art as SVGSVGElement;
+        // That bottle is still out pouring.
+        if (!dropped && svg.style.visibility === "hidden") return;
+        const home = svg.getBoundingClientRect();
+        queue.current.push({ id, from: dropped ?? home, bottle: { art: svg, home } });
+      } else {
+        queue.current.push({ id, from: dropped ?? art.getBoundingClientRect(), dropped: !!dropped });
+      }
     }
-    timers.current.push(window.setTimeout(() => dispatch({ type: "auto", on: false }), t));
+    dispatch({ type: "add", id, uid: ++uid.current, fly });
+  }
+
+  function pick(id: string, source: HTMLElement) {
+    if (justDragged.current) return;
+    add(id, source);
+  }
+
+  function takeOut(id: string, undo = false) {
+    if (phase !== "build") return;
+    const line = lines.find((l) => l.id === id);
+    const p = productById[id];
+    const spot = spots.find((s) => s.id === id);
+    if (!line || !p) return;
+    if (spot && line.shown > 0 && flyRef.current && !reducedMotion()) {
+      const flyer = makeFlyer(flyRef.current, photoEl(p), screenRect(spot));
+      flyer.style.rotate = `${spot.rot}deg`;
+      void hopOut(flyer);
+    }
+    dispatch({ type: "remove", id, undo });
+  }
+
+  function undo() {
+    const last = state.history[state.history.length - 1];
+    if (!last || phase !== "build" || inFlight) return;
+    if (last.type === "add") {
+      takeOut(last.id, true);
+      return;
+    }
+    if (!reducedMotion()) pops.current.push(last.id);
+    dispatch({ type: "add", id: last.id, uid: ++uid.current, fly: false, undo: true });
+  }
+
+  /* ---- Dragging things over the box --------------------------------- */
+  function pickDown(e: React.PointerEvent<HTMLElement>, id: string, strip = false) {
+    if (phase !== "build" || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const art = e.currentTarget.querySelector<HTMLElement | SVGSVGElement>("img, svg");
+    if (!art) return;
+    drag.current = {
+      id,
+      source: e.currentTarget,
+      art,
+      pointerId: e.pointerId,
+      x0: e.clientX,
+      y0: e.clientY,
+      strip,
+      ghost: null,
+      over: false,
+    };
+  }
+
+  const onDragMove = useEffectEvent((e: PointerEvent) => {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.pointerId) return;
+    const dx = e.clientX - d.x0;
+    const dy = e.clientY - d.y0;
+    if (!d.ghost) {
+      if (Math.hypot(dx, dy) < 8) return;
+      if ((d.strip && (Math.abs(dx) > Math.abs(dy) || dy > 0)) || phase !== "build" || !flyRef.current) {
+        drag.current = null;
+        return;
+      }
+      d.ghost = makeFlyer(flyRef.current, d.art, d.art.getBoundingClientRect());
+      d.ghost.classList.add("hk-ghost");
+      d.art.style.opacity = "0.25";
+      sceneRef.current?.setAttribute("data-dragging", "");
+    }
+    const tilt = Math.max(-10, Math.min(10, dx * 0.03));
+    d.ghost.style.transform = `translate(${dx}px, ${dy}px) rotate(${tilt}deg) scale(1.08)`;
+    const over = overBox(e.clientX, e.clientY);
+    if (over !== d.over) {
+      d.over = over;
+      sceneRef.current?.toggleAttribute("data-over", over);
+    }
+  });
+
+  const onDragEnd = useEffectEvent((e: PointerEvent, cancelled: boolean) => {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.pointerId) return;
+    drag.current = null;
+    const ghost = d.ghost;
+    if (!ghost) return;
+    // The click that follows a drag is not a tap.
+    justDragged.current = true;
+    window.setTimeout(() => (justDragged.current = false), 0);
+    sceneRef.current?.removeAttribute("data-dragging");
+    sceneRef.current?.removeAttribute("data-over");
+    if (!cancelled && d.over && phase === "build") {
+      const from = ghost.getBoundingClientRect();
+      ghost.remove();
+      d.art.style.opacity = "";
+      add(d.id, d.source, from);
+      return;
+    }
+    void slideHome(ghost, d.art.getBoundingClientRect()).then(() => {
+      d.art.style.opacity = "";
+    });
+  });
+
+  useEffect(() => {
+    const move = (e: PointerEvent) => onDragMove(e);
+    const up = (e: PointerEvent) => onDragEnd(e, false);
+    const cancel = (e: PointerEvent) => onDragEnd(e, true);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+    };
+  }, []);
+
+  /* ---- The lid -------------------------------------------------------- */
+  function swingLid(from: number, to: number, ms: number, ease: (t: number) => number) {
+    const box = boxRef.current;
+    return new Promise<void>((resolve) => {
+      if (!box || reducedMotion()) {
+        resolve();
+        return;
+      }
+      const start = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - start) / ms);
+        applyLid(box, from + (to - from) * ease(t));
+        if (t < 1) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  function openBox() {
+    if (phase !== "intro" || lidBusy.current) return;
+    lidBusy.current = true;
+    dispatch({ type: "phase", phase: "opening" });
+    if (!reducedMotion()) {
+      boxRef.current?.animate(
+        [{ transform: "translateY(0)" }, { transform: "translateY(-6px)" }, { transform: "translateY(0)" }],
+        { duration: 500, easing: "ease-out" },
+      );
+    }
+    void swingLid(0, LID_OPEN, 900, easeOutBack).then(() => {
+      lidBusy.current = false;
+      dispatch({ type: "phase", phase: "build", toast: "Box-i është hapur. Mbushe si të duash!" });
+    });
+  }
+
+  function closeBox() {
+    if (phase !== "build" || lines.length === 0 || inFlight || lidBusy.current) return;
+    lidBusy.current = true;
+    dispatch({ type: "phase", phase: "closing" });
+    void swingLid(LID_OPEN, 0, 620, easeIn).then(() => {
+      lidBusy.current = false;
+      if (boxRef.current && !reducedMotion()) jolt(boxRef.current);
+      dispatch({ type: "phase", phase: "receipt" });
+    });
+  }
+
+  function reopen() {
+    if (phase !== "receipt" || lidBusy.current) return;
+    lidBusy.current = true;
+    dispatch({ type: "phase", phase: "reopening" });
+    void swingLid(0, LID_OPEN, 800, easeOutBack).then(() => {
+      lidBusy.current = false;
+      dispatch({ type: "phase", phase: "build", toast: "Box-i u hap sërish. Vazhdo!" });
+      // The receipt's buttons are gone; carry on from the dock.
+      requestAnimationFrame(() => sealRef.current?.focus({ preventScroll: true }));
+    });
   }
 
   /* ---- Sending ------------------------------------------------------ */
   function send() {
     if (phase !== "receipt") return;
-    const text = orderText(stack, sides);
-    navigator.clipboard?.writeText(text).catch(() => undefined);
-    dispatch({ type: "send" });
+    navigator.clipboard?.writeText(orderText(lines, state.mode)).catch(() => undefined);
+    dispatch({ type: "phase", phase: "sending" });
     const box = boxRef.current;
     const hook = hookRef.current;
     if (!box || !hook || reducedMotion()) {
-      dispatch({ type: "sent" });
+      dispatch({ type: "phase", phase: "sent" });
       return;
     }
     const down = hook.animate(
@@ -506,12 +496,7 @@ export function BoxBuilder() {
         { transform: "translateY(10px)", offset: 0.8 },
         { transform: "translateY(0)" },
       ],
-      {
-        duration: 700,
-        delay: 250,
-        easing: "cubic-bezier(.3,.8,.4,1)",
-        fill: "forwards",
-      },
+      { duration: 700, delay: 250, easing: "cubic-bezier(.3,.8,.4,1)", fill: "forwards" },
     );
     void down.finished.then(() => {
       const up = box.animate(
@@ -521,22 +506,16 @@ export function BoxBuilder() {
           { transform: "translateY(-40px) rotate(-2deg)", offset: 0.35 },
           { transform: "translateY(-140vh) rotate(3deg)" },
         ],
-        {
-          duration: 1200,
-          easing: "cubic-bezier(.55,0,.75,.4)",
-          fill: "forwards",
-        },
+        { duration: 1200, easing: "cubic-bezier(.55,0,.75,.4)", fill: "forwards" },
       );
-      void up.finished.then(() => dispatch({ type: "sent" }));
+      void up.finished.then(() => dispatch({ type: "phase", phase: "sent" }));
     });
   }
 
   function again() {
     const box = boxRef.current;
-    const hook = hookRef.current;
     box?.getAnimations().forEach((a) => a.cancel());
-    hook?.getAnimations().forEach((a) => a.cancel());
-    started.current.clear();
+    hookRef.current?.getAnimations().forEach((a) => a.cancel());
     dispatch({ type: "reset" });
     if (box && !reducedMotion()) {
       box.animate(
@@ -552,343 +531,281 @@ export function BoxBuilder() {
   }
 
   /* ---- Render ------------------------------------------------------- */
+  const theta = phase === "build" || phase === "closing" ? LID_OPEN : 0;
   const hint =
-    phase === "intro"
-      ? ""
-      : phase === "sending" || phase === "sent"
-        ? "Porosia u kopjua. Ngjite te shënimi në Wolt."
-        : sealed || phase === "receipt"
-          ? "Gati! Shiko faturën."
-          : stack.length === 0
-            ? "Kliko një përbërës. Fillo me bukën."
-            : sauceCount === 0
-              ? "Shtrydh një salcë nga shishet."
-              : "Vazhdo shtresat, ose shto diçka anash.";
+    phase === "build"
+      ? lines.length === 0
+        ? "Kliko ose tërhiq një produkt në box."
+        : "Kliko diçka në box për ta nxjerrë."
+      : phase === "receipt"
+        ? "Shiko faturën dhe porosit."
+        : phase === "sending" || phase === "sent"
+          ? "Porosia u kopjua. Ngjite te shënimi në Wolt."
+          : "";
 
-  const sideSlots = SIDE_SLOTS[Math.max(0, Math.min(sides.length, MAX_SIDES) - 1)] ?? [];
-  const sideOrder = sides.map((s, i) => ({ s, slot: sideSlots[i]! })).sort((a, b) => a.slot[1] - b.slot[1]);
-  const lidTheta = phase === "intro" ? 0 : LID_OPEN;
-  const busy = state.auto;
+  const tile = (id: string, i: number) => {
+    const p = productById[id]!;
+    const size = fitPhoto(p, 11, 7.8);
+    return (
+      <li key={id} style={{ ["--i" as string]: i }}>
+        <button
+          type="button"
+          className="hk-pick hk-tile"
+          data-pick={id}
+          disabled={!building}
+          onClick={(e) => pick(id, e.currentTarget)}
+          onPointerDown={(e) => pickDown(e, id)}
+          aria-label={`Shto ${p.name} në box, ${euro(p.price)}${p.was ? `, ofertë (ishte ${euro(p.was)})` : ""}`}
+        >
+          <span className="hk-tile-photo">
+            <Photo p={p} style={{ width: ems(size.width), height: ems(size.height) }} />
+          </span>
+          <span className="hk-tag">{p.name}</span>
+          <Price p={p} />
+        </button>
+      </li>
+    );
+  };
 
   return (
-    <div className="hk-scene" ref={sceneRef} data-phase={phase} data-tab={state.tab}>
-      <div className="hk-stage-area">
-        <div className="hk-stage">
-          {/* Ingredient tubs */}
-          <div className="hk-col hk-col-left">
-            <p className="hk-sticker hk-sticker-left">Bëje si të do.</p>
-            <ul className="hk-tubs">
-              {TUBS.map((k, i) => {
-                const ing = k === "surprise" ? null : ingredientById[k];
+    <>
+      <div className="hk-scene" ref={sceneRef} data-phase={phase}>
+        <div className="hk-stage-area">
+          <div className="hk-stage">
+            <ul className="hk-shelf hk-shelf-left" aria-label="Pjatat">
+              {shelves.left.map(tile)}
+            </ul>
+            <ul className="hk-shelf hk-shelf-right" aria-label="Box-et dhe anash">
+              {shelves.right.map(tile)}
+            </ul>
+
+            <ul className="hk-bottles" aria-label="Salcat">
+              {shelves.bottles.map((id, i) => {
+                const p = productById[id]!;
                 return (
-                  <li key={k} style={{ ["--i" as string]: i }}>
+                  <li key={id} style={{ ["--i" as string]: i }}>
                     <button
                       type="button"
-                      className="hk-pick hk-tub"
-                      data-pick={k}
-                      disabled={busy}
-                      onClick={(e) => (k === "surprise" ? surprise() : addLayer(k, e.currentTarget))}
-                      aria-label={
-                        ing
-                          ? `Shto ${ing.name}, ${priceTag(ing.price)}`
-                          : "Më surprizo: ndërto një burger të rastësishëm"
-                      }
+                      className="hk-pick hk-bottle"
+                      data-pick={id}
+                      disabled={!building}
+                      onClick={(e) => pick(id, e.currentTarget)}
+                      onPointerDown={(e) => pickDown(e, id)}
+                      aria-label={`Shtrydh ${p.name} në box, ${euro(p.price)}`}
                     >
-                      <TubArt kind={k} className="hk-tub-art" />
-                      <span className="hk-tag">
-                        {ing ? (
-                          <>
-                            {ing.name} <b>{priceTag(ing.price)}</b>
-                          </>
-                        ) : (
-                          <>Më surprizo</>
-                        )}
+                      <BottleArt sauce={p.bottle!} className="hk-bottle-art" />
+                      <span className="hk-tag hk-tag-sm">
+                        {shortName(p)} <b>{euro(p.price)}</b>
                       </span>
                     </button>
                   </li>
                 );
               })}
             </ul>
-          </div>
 
-          {/* Bottles */}
-          <ul className="hk-bottles">
-            {sauces.map((s, i) => (
-              <li key={s.id} style={{ ["--i" as string]: i }}>
-                <button
-                  type="button"
-                  className="hk-pick hk-bottle"
-                  data-pick={`sauce-${s.id}`}
-                  disabled={busy}
-                  onClick={(e) => addSauce(s.id, e.currentTarget)}
-                  aria-label={`Shtrydh ${s.name}${sauceCount > 0 ? ", +€0.50" : ", e para falas"}`}
-                >
-                  <BottleArt sauce={s.id} className="hk-bottle-art" />
-                  <span className="hk-tag hk-tag-sm">{s.name}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+            {(phase === "intro" || phase === "opening") && (
+              <IntroCopy className="hk-intro hk-intro--wide" onOpen={openBox} />
+            )}
 
-          {/* Sides */}
-          <div className="hk-col hk-col-right">
-            <p className="hk-sticker hk-sticker-right">Më mirë bashkë.</p>
-            <ul className="hk-cups">
-              {sideList.map((s, i) => (
-                <li key={s.id} style={{ ["--i" as string]: i }}>
-                  <button
-                    type="button"
-                    className={`hk-pick hk-cup hk-cup-${s.id}`}
-                    data-pick={`side-${s.id}`}
-                    disabled={busy}
-                    onClick={(e) => addSide(s.id, e.currentTarget)}
-                    aria-label={`Shto anash ${s.name}, ${euro(s.price)}`}
-                  >
-                    <SideArt side={s.id} className="hk-cup-art" />
-                    <span className="hk-tag">
-                      {s.name} <b>+{euro(s.price)}</b>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Intro copy (wide screens: beside the closed box) */}
-          {phase === "intro" && <IntroCopy className="hk-intro hk-intro--wide" onOpen={openBox} />}
-
-          {/* The box */}
-          <div className="hk-box-slot">
-            <div className="hk-box" ref={boxRef}>
-              <BoxBack theta={lidTheta} showNote={sides.length === 0} />
-              <div className="hk-stack" style={{ left: em(STACK_ANCHOR[0]), top: em(STACK_ANCHOR[1]) }}>
-                {stack.length > 0 && <span className="hk-stack-shadow" aria-hidden="true" />}
-                {stack.map((item, i) => {
-                  const base = baseOf(stack, i) * LAYER_SCALE;
-                  const style = {
-                    left: em(LAYER_RECT.left),
-                    top: em(LAYER_RECT.top - base),
-                    width: em(LAYER_RECT.width),
-                    height: em(LAYER_RECT.height),
-                    transformOrigin: LAYER_RECT.origin,
-                    zIndex: i + 1,
-                  };
-                  const isFlying = flying.includes(item.uid) || undefined;
-                  if (item.kind === "sauce") {
+            <div className="hk-box-slot" ref={slotRef}>
+              <div className="hk-box" ref={boxRef}>
+                <BoxBack theta={theta} showNote={lines.length === 0} />
+                <div className="hk-items">
+                  {lines.map((l) => {
+                    const s = spots.find((x) => x.uid === l.uid);
+                    const p = productById[l.id];
+                    if (!s || !p) return null;
                     return (
-                      <div
-                        key={item.uid}
-                        className="hk-layer"
-                        style={style}
-                        data-uid={item.uid}
-                        data-kind="sauce"
-                        data-seed={item.seed}
-                        data-flying={isFlying && ""}
+                      <button
+                        key={l.uid}
+                        type="button"
+                        className="hk-item"
+                        data-item={l.id}
+                        data-flying={l.shown === 0 ? "" : undefined}
+                        disabled={!building}
+                        onClick={() => takeOut(l.id)}
+                        aria-label={`Nxirr një ${p.name} nga box-i${l.qty > 1 ? ` (${l.qty} brenda)` : ""}`}
+                        style={{
+                          left: em(s.left),
+                          top: em(s.top),
+                          width: em(s.width),
+                          height: em(s.height),
+                          zIndex: s.z,
+                          ["--r" as string]: `${s.rot}deg`,
+                        }}
                       >
-                        <SauceArt sauce={item.sauce} seed={item.seed} />
-                      </div>
+                        <Photo p={p} />
+                      </button>
                     );
-                  }
-                  return (
-                    <div
-                      key={item.uid}
-                      className="hk-layer"
-                      style={style}
-                      data-uid={item.uid}
-                      data-kind={item.kind}
-                      data-flying={isFlying && ""}
-                    >
-                      <LayerArt kind={item.kind} />
-                    </div>
-                  );
-                })}
-              </div>
-              {sideOrder.map(({ s, slot }) => {
-                const size = SIDE_SIZE[s.id];
-                return (
-                  <div
-                    key={s.uid}
-                    className="hk-side"
-                    data-uid={s.uid}
-                    data-kind="side"
-                    data-flying={flying.includes(s.uid) ? "" : undefined}
-                    style={{
-                      left: em(slot[0] - size.w * size.baseX),
-                      top: em(slot[1] - size.h * size.baseY),
-                      width: em(size.w),
-                      height: em(size.h),
-                    }}
-                  >
-                    <SideArt side={s.id} />
-                  </div>
-                );
-              })}
-              <BoxFront theta={lidTheta} />
-              <div
-                className="hk-hookline"
-                ref={hookRef}
-                style={{ left: em(HOOK_POINT[0]), top: em(HOOK_POINT[1]) }}
-                aria-hidden="true"
-              >
-                <span className="hk-hookline-rope" />
-                <HookGlyph className="hk-hookline-hook" color="#142b49" strokeWidth={5} />
+                  })}
+                  {/* Counts float above everything, so a dish at the back still shows its ×2. */}
+                  {lines.map((l) => {
+                    const s = spots.find((x) => x.uid === l.uid);
+                    if (!s || l.shown < 2) return null;
+                    return (
+                      <span
+                        key={`${l.uid}-${l.shown}`}
+                        className="hk-qty"
+                        aria-hidden="true"
+                        style={{ left: em(s.left + s.width / 2), top: em(s.top + s.height * 0.08) }}
+                      >
+                        ×{l.shown}
+                      </span>
+                    );
+                  })}
+                </div>
+                <BoxFront theta={theta} />
+                <div
+                  className="hk-hookline"
+                  ref={hookRef}
+                  style={{ left: em(LID_CENTRE[0]), top: em(LID_CENTRE[1]) }}
+                  aria-hidden="true"
+                >
+                  <span className="hk-hookline-rope" />
+                  <HookGlyph className="hk-hookline-hook" color="#142b49" strokeWidth={5} />
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Phones: intro copy under the closed box */}
-      {phase === "intro" && <IntroCopy className="hk-intro hk-intro--narrow" onOpen={openBox} />}
+        {/* Phones: the intro under the closed box */}
+        {(phase === "intro" || phase === "opening") && (
+          <IntroCopy className="hk-intro hk-intro--narrow" onOpen={openBox} />
+        )}
 
-      {/* Phones: tabs and a strip instead of the side columns */}
-      <div className="hk-strip">
-        <div className="hk-strip-tabs" role="tablist" aria-label="Çfarë po shton">
-          {(
-            [
-              ["burger", "Burgeri"],
-              ["salcat", "Salcat"],
-              ["anash", "Anash"],
-            ] as const
-          ).map(([id, label]) => (
+        {/* Phones: the shelves as tabs and a strip under the box */}
+        <div className="hk-strip">
+          <div className="hk-strip-tabs" role="tablist" aria-label="Menyja">
+            {categories.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={state.tab === c.id}
+                className="hk-strip-tab"
+                onClick={() => dispatch({ type: "tab", tab: c.id })}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+          <div className="hk-strip-list" role="tabpanel">
+            {products
+              .filter((p) => p.category === state.tab)
+              .map((p) => {
+                const size = fitPhoto(p, 78, 50);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="hk-strip-item"
+                    data-pick={p.id}
+                    disabled={!building}
+                    onClick={(e) => pick(p.id, e.currentTarget)}
+                    onPointerDown={(e) => pickDown(e, p.id, true)}
+                    aria-label={`${p.bottle ? "Shtrydh" : "Shto"} ${p.name} në box, ${euro(p.price)}`}
+                  >
+                    <span className="hk-strip-photo">
+                      {p.bottle ? (
+                        <BottleArt sauce={p.bottle} className="hk-strip-bottle" shadow={false} />
+                      ) : (
+                        <Photo
+                          p={p}
+                          style={{ width: `${Math.round(size.width)}px`, height: `${Math.round(size.height)}px` }}
+                        />
+                      )}
+                    </span>
+                    <span className="hk-strip-name">{shortName(p)}</span>
+                    <span className="hk-strip-price">
+                      {p.was && <s>{euro(p.was)}</s>} <b>{euro(p.price)}</b>
+                    </span>
+                  </button>
+                );
+              })}
+          </div>
+        </div>
+
+        {/* Bottom bar */}
+        <div className="hk-dock">
+          <p className="hk-hint">{hint}</p>
+          <div className="hk-toast-slot" aria-live="polite" aria-atomic="true">
+            {state.toast && phase !== "intro" && (
+              <span key={state.toast.key} className="hk-toast">
+                {state.toast.text}
+              </span>
+            )}
+          </div>
+          <div className="hk-dock-actions">
             <button
-              key={id}
               type="button"
-              role="tab"
-              aria-selected={state.tab === id}
-              className="hk-strip-tab"
-              onClick={() => dispatch({ type: "tab", tab: id })}
+              className="hk-undo"
+              onClick={undo}
+              disabled={!building || state.history.length === 0 || inFlight}
             >
-              {label}
+              <span aria-hidden="true">↶</span> Kthe
             </button>
-          ))}
+            <button
+              type="button"
+              className="hk-seal"
+              ref={sealRef}
+              onClick={closeBox}
+              disabled={!building || lines.length === 0 || inFlight}
+            >
+              <span>Mbylle</span>
+              <RollingPrice cents={total} className="hk-seal-price" />
+              <span aria-hidden="true">↗</span>
+            </button>
+          </div>
         </div>
-        <div className="hk-strip-list" role="tabpanel">
-          {state.tab === "burger" &&
-            ingredients.map((ing) => (
-              <button
-                key={ing.id}
-                type="button"
-                className="hk-strip-item"
-                disabled={busy || phase !== "build"}
-                onClick={(e) => addLayer(ing.id, e.currentTarget)}
-                aria-label={`Shto ${ing.name}, ${priceTag(ing.price)}`}
-              >
-                <TubArt kind={ing.id} className="hk-strip-art" />
-                <span>{ing.name}</span>
-                <b>{priceTag(ing.price)}</b>
-              </button>
-            ))}
-          {state.tab === "salcat" &&
-            sauces.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className="hk-strip-item hk-strip-bottle"
-                disabled={busy || phase !== "build"}
-                onClick={(e) => addSauce(s.id, e.currentTarget)}
-                aria-label={`Shtrydh ${s.name}`}
-              >
-                <BottleArt sauce={s.id} className="hk-strip-art" shadow={false} />
-                <span>{s.name}</span>
-                <b>{sauceCount > 0 ? "+€0.50" : "falas"}</b>
-              </button>
-            ))}
-          {state.tab === "anash" &&
-            sideList.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className="hk-strip-item"
-                disabled={busy || phase !== "build"}
-                onClick={(e) => addSide(s.id, e.currentTarget)}
-                aria-label={`Shto anash ${s.name}, ${euro(s.price)}`}
-              >
-                <SideArt side={s.id} className="hk-strip-art" />
-                <span>{s.name}</span>
-                <b>+{euro(s.price)}</b>
-              </button>
-            ))}
-        </div>
+
+        <Receipt
+          open={phase === "receipt"}
+          lines={lines}
+          mode={state.mode}
+          onMode={(mode) => dispatch({ type: "mode", mode })}
+          onSend={send}
+          onBack={reopen}
+        />
+
+        {phase === "sent" && <Finale total={total} mode={state.mode} onAgain={again} />}
       </div>
 
-      {/* Bottom bar */}
-      <div className="hk-dock">
-        <p className="hk-hint">{hint}</p>
-        <div className="hk-toast-slot" aria-live="polite" aria-atomic="true">
-          {state.toast && phase !== "intro" && (
-            <span key={state.toast.key} className="hk-toast">
-              {state.toast.text}
-            </span>
-          )}
-        </div>
-        <div className="hk-dock-actions">
-          <button
-            type="button"
-            className="hk-undo"
-            onClick={() => dispatch({ type: "undo" })}
-            disabled={
-              state.history.length === 0 || busy || phase === "intro" || phase === "sending" || phase === "sent"
-            }
-          >
-            <span aria-hidden="true">↶</span> Kthe
-          </button>
-          <button
-            type="button"
-            className="hk-dice"
-            onClick={surprise}
-            disabled={busy || phase !== "build"}
-            aria-label="Më surprizo"
-          >
-            <span aria-hidden="true">⚄</span>
-            <span className="hk-dice-label">Më surprizo</span>
-          </button>
-          <button
-            type="button"
-            className="hk-seal"
-            onClick={() => seal(null)}
-            disabled={phase !== "build" || busy || (stack.length === 0 && sides.length === 0)}
-          >
-            <span>Mbylle</span>
-            <RollingPrice cents={total} className="hk-seal-price" />
-            <span aria-hidden="true">↗</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Receipt */}
-      <Receipt
-        open={phase === "receipt"}
-        stack={stack}
-        sides={sides}
-        mode={state.mode}
-        onMode={(mode) => dispatch({ type: "mode", mode })}
-        onSend={send}
-        onBack={() => dispatch({ type: "back" })}
-      />
-
-      {/* Sent */}
-      {phase === "sent" && <Finale total={total} mode={state.mode} onAgain={again} />}
-
+      {/* Flyers live outside the scene, so its size containment can't shift them. */}
       <div className="hk-fly" ref={flyRef} aria-hidden="true" />
-    </div>
+    </>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Intro, receipt and the end                                           */
+/* Pieces                                                               */
 /* ------------------------------------------------------------------ */
+
+/** A product cut-out. */
+function Photo({ p, style }: { p: Product; style?: React.CSSProperties }) {
+  // eslint-disable-next-line @next/next/no-img-element -- small pre-sized cut-outs that the flights copy
+  return <img src={p.image} alt="" draggable={false} style={style} />;
+}
+
+/** The round price sticker on a product: red with the old price crossed out when it's on offer. */
+function Price({ p }: { p: Product }) {
+  return (
+    <span className="hk-price" data-deal={p.was ? "" : undefined} aria-hidden="true">
+      {p.was && <s>{euro(p.was)}</s>}
+      <span>{euro(p.price)}</span>
+    </span>
+  );
+}
 
 function IntroCopy({ className, onOpen }: { className: string; onOpen: () => void }) {
   return (
     <div className={className}>
-      <p className="hk-intro-kicker">HOOK Box · ndërtoje vetë</p>
       <p className="hk-intro-title">
         Ti e mbush.
         <br />
         Ne e skuqim.
       </p>
-      <p className="hk-intro-text">Burger me peshk, salcat që do dhe diçka anash. Gjithçka në një box.</p>
+      <p className="hk-intro-text">Kap produktet e HOOK dhe hidhi në box.</p>
       <button type="button" className="hk-btn-open" onClick={onOpen}>
         Hape box-in <span aria-hidden="true">↗</span>
       </button>
@@ -898,60 +815,57 @@ function IntroCopy({ className, onOpen }: { className: string; onOpen: () => voi
 
 function Receipt({
   open,
-  stack,
-  sides,
+  lines,
   mode,
   onMode,
   onSend,
   onBack,
 }: {
   open: boolean;
-  stack: StackItem[];
-  sides: SideItem[];
-  mode: "pickup" | "delivery";
-  onMode: (m: "pickup" | "delivery") => void;
+  lines: Line[];
+  mode: Mode;
+  onMode: (m: Mode) => void;
   onSend: () => void;
   onBack: () => void;
 }) {
-  const r = receipt(stack, sides);
+  const r = receipt(lines);
   const sendRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (open) sendRef.current?.focus({ preventScroll: true });
   }, [open]);
+  const tab = open ? 0 : -1;
   return (
     <aside className="hk-receipt" data-open={open || undefined} aria-hidden={!open} aria-label="Fatura">
       <div className="hk-receipt-paper">
         <p className="hk-receipt-brand">HOOK</p>
         <p className="hk-receipt-sub">Fish &amp; Chips · Prishtinë</p>
-        <p className="hk-receipt-sub">Një box shumë i mirë</p>
         <hr />
-        {r.burger.length > 0 && (
-          <>
-            <p className="hk-receipt-head">Burgeri</p>
-            <ul>
-              {r.burger.map((l) => (
-                <li key={l.key}>
-                  <span>{l.label}</span>
-                  <span>{l.note ?? euro(l.cents)}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        {r.sides.length > 0 && (
-          <>
-            <p className="hk-receipt-head">Anash</p>
-            <ul>
-              {r.sides.map((l) => (
-                <li key={l.key}>
-                  <span>{l.label}</span>
-                  <span>{euro(l.cents)}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        <div className="hk-receipt-lines">
+          {r.groups.map((g) => (
+            <div key={g.id}>
+              <p className="hk-receipt-head">{g.label}</p>
+              <ul>
+                {g.lines.map((l) => (
+                  <li key={l.id}>
+                    <span>
+                      {l.qty}× {l.label}
+                    </span>
+                    <span>
+                      {l.was && <s>{euro(l.was)}</s>} {euro(l.cents)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
         <hr />
+        {r.saved > 0 && (
+          <p className="hk-receipt-saved">
+            <span>Kursen me oferta</span>
+            <span>−{euro(r.saved)}</span>
+          </p>
+        )}
         <p className="hk-receipt-total">
           <span>Totali</span>
           <span>{euro(r.total)}</span>
@@ -964,7 +878,7 @@ function Receipt({
               name="hk-mode"
               checked={mode === "delivery"}
               onChange={() => onMode("delivery")}
-              tabIndex={open ? 0 : -1}
+              tabIndex={tab}
             />
             Me dërgesë
           </label>
@@ -974,15 +888,15 @@ function Receipt({
               name="hk-mode"
               checked={mode === "pickup"}
               onChange={() => onMode("pickup")}
-              tabIndex={open ? 0 : -1}
+              tabIndex={tab}
             />
             E marr vetë
           </label>
         </fieldset>
-        <button type="button" className="hk-receipt-send" onClick={onSend} ref={sendRef} tabIndex={open ? 0 : -1}>
+        <button type="button" className="hk-receipt-send" onClick={onSend} ref={sendRef} tabIndex={tab}>
           Porosit <span aria-hidden="true">↗</span>
         </button>
-        <button type="button" className="hk-receipt-back" onClick={onBack} tabIndex={open ? 0 : -1}>
+        <button type="button" className="hk-receipt-back" onClick={onBack} tabIndex={tab}>
           ← Kthehu te box-i
         </button>
       </div>
@@ -990,7 +904,7 @@ function Receipt({
   );
 }
 
-function Finale({ total, mode, onAgain }: { total: number; mode: "pickup" | "delivery"; onAgain: () => void }) {
+function Finale({ total, mode, onAgain }: { total: number; mode: Mode; onAgain: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>("a, button")?.focus({ preventScroll: true });
@@ -1027,7 +941,7 @@ function Finale({ total, mode, onAgain }: { total: number; mode: "pickup" | "del
           </a>
         )}
         <button type="button" className="hk-btn-link" onClick={onAgain}>
-          Ndërto një tjetër
+          Mbush një tjetër
         </button>
       </div>
     </div>

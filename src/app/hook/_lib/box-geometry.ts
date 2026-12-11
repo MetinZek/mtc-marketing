@@ -165,16 +165,42 @@ export function lid(theta: number) {
   return { points: [hingeL, hingeR, farR, farL] as [Pt, Pt, Pt, Pt], outside, matrix: m };
 }
 
-/** Where the burger stands: the middle of the left compartment, a touch towards the back. */
-export const STACK_ANCHOR = project((-XI + DL) / 2, 0, -12);
+/** Inside of each compartment on the floor, in world units (x across, z from the back to the front). */
+export const COMPARTMENT = {
+  left: { x0: -XI, x1: DL, z0: -ZI, z1: ZI },
+  right: { x0: DR, x1: XI, z0: -ZI, z1: ZI },
+} as const;
 
-/** Where sides stand in the right compartment, for one, two or three of them (back to front). */
-const midR = (DR + XI) / 2;
-export const SIDE_SLOTS: Pt[][] = [
-  [project(midR, 0, -8)],
-  [project(midR - 46, 0, -52), project(midR + 40, 0, 46)],
-  [project(midR - 52, 0, -66), project(midR + 54, 0, -40), project(midR - 6, 0, 62)],
-];
+/** Screen height (art y) of the front rim: anything in the box lower than this is behind the front wall. */
+export const FRONT_RIM_Y = project(0, h, ZO)[1];
 
-/** Top of the divider at its middle: where the fishing hook catches the box at the end. */
-export const HOOK_POINT = project(BOX.divider, DH, 0);
+/** The open top of the box, in art coordinates: things dropped inside this land in the box. */
+export const OPENING = [project(-XO, h, -ZO), project(XO, h, -ZO), project(XO, h, ZO), project(-XO, h, ZO)] as const;
+
+/** Middle of the shut lid: where the fishing hook catches the box at the end. */
+export const LID_CENTRE = project(0, h, 0);
+
+/**
+ * Where a dragged product counts as dropped in: the box as the camera sees
+ * it, with a margin, reaching higher at the back for things held over it.
+ */
+export const DROP_ZONE = [
+  project(-XO - 30, h + 110, -ZO - 20),
+  project(XO + 30, h + 110, -ZO - 20),
+  project(XO + 30, 0, ZO + 30),
+  project(-XO - 30, 0, ZO + 30),
+] as const;
+
+/** Is (x, y) inside the convex polygon `points` (either winding)? */
+export function inside(points: readonly Pt[], x: number, y: number) {
+  let sign = 0;
+  for (let i = 0; i < points.length; i++) {
+    const [ax, ay] = points[i]!;
+    const [bx, by] = points[(i + 1) % points.length]!;
+    const cross = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    if (cross === 0) continue;
+    if (sign === 0) sign = Math.sign(cross);
+    else if (Math.sign(cross) !== sign) return false;
+  }
+  return true;
+}

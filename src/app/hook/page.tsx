@@ -1,8 +1,7 @@
-import { sides } from "./_data/box";
+import { products } from "./_data/products";
 import { venue } from "./_data/venue";
 import { ArtDefs } from "./_components/art/Defs";
 import { BoxBuilder } from "./_components/BoxBuilder";
-import { Footer } from "./_components/Footer";
 import { Header } from "./_components/Header";
 
 /** Restaurant details for search engines, ready for when the site goes live on HOOK's domain. */
@@ -30,13 +29,10 @@ const jsonLd = {
   ],
   hasMenu: {
     "@type": "Menu",
-    hasMenuItem: [
-      { name: "Fish Burger", price: 410 },
-      ...sides.map((s) => ({ name: s.id === "fries" ? "French Fries" : s.name, price: s.price })),
-    ].map((item) => ({
+    hasMenuItem: products.map((p) => ({
       "@type": "MenuItem",
-      name: item.name,
-      offers: { "@type": "Offer", price: (item.price / 100).toFixed(2), priceCurrency: "EUR" },
+      name: p.name,
+      offers: { "@type": "Offer", price: (p.price / 100).toFixed(2), priceCurrency: "EUR" },
     })),
   },
 };
@@ -49,11 +45,10 @@ export default function HookPage() {
       <div className="hk-app" id="top">
         <Header />
         <main className="hk-main">
-          <h1 className="sr-only">HOOK Fish &amp; Chips, Prishtinë: ndërto box-in tënd</h1>
+          <h1 className="sr-only">HOOK Fish &amp; Chips, Prishtinë: mbushe box-in tënd</h1>
           <BoxBuilder />
         </main>
       </div>
-      <Footer />
     </>
   );
 }
