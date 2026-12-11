@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { euro } from "../_data/menu";
+import { euro } from "../_data/venue";
 
 /** A price that counts up or down to its new value instead of jumping. */
 export function RollingPrice({ cents, className }: { cents: number; className?: string }) {

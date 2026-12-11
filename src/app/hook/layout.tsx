@@ -32,9 +32,18 @@ const titan = localFont({
   display: "swap",
 });
 
+const courier = localFont({
+  src: [
+    { path: "./_fonts/courier-prime-latin-400-normal.woff2", weight: "400" },
+    { path: "./_fonts/courier-prime-latin-700-normal.woff2", weight: "700" },
+  ],
+  variable: "--font-courier",
+  display: "swap",
+});
+
 const title = "HOOK Fish & Chips · Prishtinë";
 const description =
-  "Fish & chips, karkaleca, fish burger dhe box-e me djathë në Rrugën Hajdar Dushi 23, Prishtinë. Ndërto tabakanë tënde dhe porosit në Wolt.";
+  "Ndërto fish burger-in tënd në box-in e HOOK: bukë brioche, peshk krokant, salcat që do dhe patate anash. Rruga Hajdar Dushi 23, Prishtinë.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
@@ -60,7 +69,7 @@ export const viewport: Viewport = {
 
 export default function HookLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="sq" className={`${rubik.variable} ${anton.variable} ${titan.variable}`} data-scroll-behavior="smooth">
+    <html lang="sq" className={`${rubik.variable} ${anton.variable} ${titan.variable} ${courier.variable}`}>
       <body>{children}</body>
     </html>
   );
