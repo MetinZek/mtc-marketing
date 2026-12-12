@@ -1,8 +1,8 @@
 /* ============================================================
    HOOK Fish & Chips: the restaurant site's own design system.
-   Navy and fish-hook amber from the packaging, the wooden deck
-   of a fishing boat with the catch in crates, and HOOK's
-   newspaper inside the kraft box.
+   Calm and clear: a warm off-white page, white cards, navy for
+   text and amber only for the main button. The colour comes from
+   HOOK's kraft box, its newspaper and the food.
    Only files in this folder are scanned, so the agency site's
    classes stay out of this stylesheet and these stay out of it.
    ============================================================ */
@@ -29,8 +29,11 @@
 
 :root {
   --hk-header: 56px;
-  --hk-dock: 74px;
-  --hk-strip: 166px;
+  --hk-panel: clamp(350px, 30vw, 420px);
+  --hk-bg: #f6f2ea;
+  --hk-soft: #f3eee5;
+  --hk-line: #e8e1d4;
+  --hk-muted: #6b6458;
   /* A fish hook for a cursor over things you can put in the box. */
   --hk-cursor:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23fff' stroke-width='6'%3E%3Ccircle cx='21' cy='5' r='2.6'/%3E%3Cpath d='M21 8v12c0 8-13 8-13 0v-5l5 5'/%3E%3C/g%3E%3Cg stroke='%23142b49' stroke-width='2.8'%3E%3Ccircle cx='21' cy='5' r='2.6'/%3E%3Cpath d='M21 8v12c0 8-13 8-13 0v-5l5 5'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")
@@ -43,7 +46,7 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
-    background-color: var(--color-navy-deep);
+    background-color: var(--hk-bg);
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -70,7 +73,7 @@
     min-height: 480px;
     display: flex;
     flex-direction: column;
-    background: #e6ddcd;
+    background: var(--hk-bg);
   }
   .hk-main {
     flex: 1;
@@ -85,39 +88,29 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--color-amber);
+    background: #fff;
+    border-bottom: 1px solid var(--hk-line);
     position: relative;
     z-index: 20;
-    box-shadow:
-      0 1px 0 rgb(0 0 0 / 0.1),
-      0 10px 24px -14px rgb(0 0 0 / 0.55);
   }
   .hk-header-logo {
     display: block;
-    height: 32px;
+    height: 30px;
     width: auto;
   }
 
-  /* ---- The boat deck (scene) --------------------------------------- */
+  /* ---- The scene: the box, and the menu beside it ------------------- */
   .hk-scene {
     container: scene / size;
     flex: 1;
     min-width: 0;
     position: relative;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--hk-panel);
     overflow: hidden;
     user-select: none;
     -webkit-user-select: none;
-    /* The pale, sun-bleached deck of a fishing boat: light, so the food is what you see. */
-    background-color: #e4dac8;
-    background-image:
-      radial-gradient(ellipse 60% 70% at 18% 4%, rgb(255 252 244 / 0.5), transparent 70%),
-      radial-gradient(ellipse 140% 110% at 50% 42%, transparent 55%, rgb(110 88 56 / 0.18) 100%), url("/hook/deck.webp");
-    background-size:
-      auto,
-      auto,
-      1100px 660px;
+    background: var(--hk-bg);
   }
   .hk-scene[data-dragging],
   .hk-scene[data-dragging] * {
@@ -125,344 +118,526 @@
   }
   .hk-stage-area {
     container: stagearea / size;
-    flex: 1;
-    min-height: 0;
     position: relative;
+    min-width: 0;
+    min-height: 0;
+    background: radial-gradient(ellipse 50% 46% at 50% 56%, #fffdf9, rgb(255 253 249 / 0) 72%);
   }
   .hk-stage {
     position: absolute;
     left: 50%;
     top: 50%;
-    width: 90em;
-    height: 47.5em;
+    width: 41em;
+    height: 42em;
     translate: -50% -50%;
-    font-size: min(calc(100cqw / 90), calc(100cqh / 47.5));
+    font-size: min(calc(100cqw / 44), calc(100cqh / 43.5));
   }
 
-  /* Paper labels on the counter */
-  /* The name on a manila tag, like the ones tied to a fish crate. */
-  .hk-tag {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.4em;
-    margin-top: 0.15em;
-    padding: 0.3em 0.65em 0.3em 1.25em;
-    background:
-      radial-gradient(circle at 0.62em 50%, #a8987f 0.17em, #b98c4e 0.2em, #f3e4c2 0.3em),
-      linear-gradient(#f6e9cb, #ead7ad);
-    color: var(--color-navy);
-    font-size: 0.95em;
-    font-weight: 600;
-    line-height: 1.1;
-    white-space: nowrap;
-    clip-path: polygon(0.55em 0, 100% 0, 100% 100%, 0.55em 100%, 0 50%);
-    rotate: -1.5deg;
-    filter: drop-shadow(0 0.2em 0.25em rgb(60 40 20 / 0.32));
-  }
-  .hk-tag b {
-    font-weight: 700;
-    color: #b0610a;
-  }
-  .hk-tag small {
-    font-size: 0.78em;
-    font-weight: 600;
-    color: #8a5a12;
-  }
-  .hk-tag-sm {
-    font-size: 0.86em;
-    rotate: 0deg;
-  }
-
-  /* The price on a fishing float: red cap, white belly, a little stick on top. */
-  .hk-price {
+  /* ---- Messages, over the box ---------------------------------------- */
+  .hk-toast-slot {
     position: absolute;
-    top: -0.1em;
-    right: -0.2em;
-    z-index: 1;
+    left: 0;
+    right: 0;
+    top: 1rem;
+    z-index: 8;
     display: flex;
-    align-items: flex-end;
     justify-content: center;
-    width: 3.5em;
-    height: 3.5em;
-    padding-bottom: 0.62em;
-    border-radius: 999px;
-    background:
-      radial-gradient(circle at 34% 20%, rgb(255 255 255 / 0.55), transparent 26%),
-      linear-gradient(#e2412f 0 31%, #142b49 31% 36%, #fbf6ea 36%);
-    color: var(--color-navy);
-    font: 700 0.9em/1 var(--font-sans);
-    font-variant-numeric: tabular-nums;
-    rotate: 9deg;
-    box-shadow:
-      inset 0 -0.35em 0.5em rgb(0 0 0 / 0.14),
-      0 0.3em 0.6em -0.25em rgb(0 0 0 / 0.6);
+    padding: 0 1rem;
     pointer-events: none;
   }
-  .hk-price::before {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: 100%;
-    width: 0.2em;
-    height: 0.9em;
-    margin-left: -0.1em;
-    border-radius: 0.1em;
-    background: linear-gradient(90deg, #f4a915, #c98400);
-  }
-  .hk-price[data-free] {
-    background:
-      radial-gradient(circle at 34% 20%, rgb(255 255 255 / 0.55), transparent 26%),
-      linear-gradient(#5f9e3a 0 31%, #142b49 31% 36%, #fbf6ea 36%);
-    font-size: 0.82em;
+  .hk-toast {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.55rem 1.05rem;
+    border-radius: 999px;
+    background: var(--color-navy);
+    color: #fff;
+    font-weight: 500;
+    font-size: 0.9rem;
+    line-height: 1.25;
+    text-align: center;
+    box-shadow: 0 10px 24px -14px rgb(20 43 73 / 0.7);
+    animation: hk-toast-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
   }
 
-  /* Things you can pick up */
-  .hk-pick {
+  /* ---- The menu ------------------------------------------------------ */
+  .hk-panel {
+    position: relative;
+    z-index: 6;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    background: none;
-    border: 0;
-    padding: 0;
-    color: inherit;
-    font: inherit;
-    cursor: var(--hk-cursor);
-    touch-action: none;
+    min-width: 0;
+    min-height: 0;
+    background: #fff;
+    border-left: 1px solid var(--hk-line);
+  }
+  .hk-tabs {
+    flex: none;
+    display: flex;
+    gap: 0.125rem;
+    padding: 0.9rem 0.75rem 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .hk-tab {
+    flex: 1 0 auto;
+    padding: 0.5rem clamp(0.35rem, 0.6vw, 0.8rem);
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--hk-muted);
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+  .hk-tab:hover {
+    color: var(--color-navy);
+    background: var(--hk-soft);
+  }
+  .hk-tab[aria-selected="true"] {
+    background: var(--color-navy);
+    color: #fff;
+  }
+  .hk-tab-info {
+    flex: none;
+    padding: 0.65rem 1.15rem 0.15rem;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    color: var(--hk-muted);
+  }
+  .hk-list {
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: 0.6rem 1rem 1rem;
+  }
+  .hk-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .hk-card {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    padding: 0.5rem 0.5rem 0.6rem;
+    border-radius: 14px;
+    border: 1px solid var(--hk-line);
+    background: #fff;
+    touch-action: pan-y;
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s,
+      transform 0.15s;
   }
-  .hk-pick:disabled {
+  .hk-card:not(:disabled):hover {
+    border-color: #d8cdbb;
+    box-shadow: 0 10px 22px -16px rgb(20 43 73 / 0.5);
+    transform: translateY(-1px);
+  }
+  .hk-card:not(:disabled):active {
+    transform: translateY(1px) scale(0.99);
+  }
+  .hk-card:disabled {
     cursor: default;
+    opacity: 0.6;
   }
-  .hk-pick img,
-  .hk-pick svg {
-    display: block;
-    overflow: visible;
-    -webkit-user-drag: none;
-    transition:
-      transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1),
-      opacity 0.2s ease;
-  }
-  .hk-pick:not(:disabled):hover img,
-  .hk-pick:not(:disabled):hover svg {
-    transform: translateY(-0.3em) rotate(-1.5deg);
-  }
-  .hk-pick:not(:disabled):active img,
-  .hk-pick:not(:disabled):active svg {
-    transform: translateY(0.1em) scale(0.96);
-    transition-duration: 0.06s;
-  }
-  .hk-pick:focus-visible {
-    outline: none;
-  }
-  .hk-pick:focus-visible .hk-tag {
-    outline: 0.18em solid var(--color-navy);
-    outline-offset: 0.15em;
-  }
-
-  /* ---- The shelves either side of the box ---------------------------- */
-  .hk-shelf {
-    position: absolute;
-    top: 1.3em;
-    display: grid;
-    grid-template-columns: repeat(2, 11em);
-    column-gap: 0.8em;
-    row-gap: 0.5em;
-    transition:
-      opacity 0.5s ease,
-      filter 0.4s ease;
-  }
-  .hk-shelf-left {
-    left: 1.5em;
-    row-gap: 0.35em;
-  }
-  .hk-shelf-right {
-    position: absolute;
-    top: 1.3em;
-    left: 65.7em;
-    width: 22.8em;
-    transition:
-      opacity 0.5s ease,
-      filter 0.4s ease;
-  }
-  .hk-shelf-right .hk-shelf {
-    position: static;
-  }
-  .hk-tile {
-    position: relative;
-    width: 11em;
-  }
-  /* Each thing waits in its own wooden fish crate, the catch fresh off the boat. */
-  .hk-tile-photo {
-    position: relative;
+  .hk-card-photo {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 11em;
-    height: 7.9em;
+    height: 5.6rem;
+    border-radius: 10px;
+    background: var(--hk-soft);
   }
-  .hk-tile-photo::before {
-    content: "";
-    position: absolute;
-    inset: 15% -0.2em -0.2em;
-    background: url("/hook/crate.webp") center / 100% 100% no-repeat;
+  .hk-card-art {
+    display: block;
+    width: 86%;
+    height: 86%;
+    overflow: visible;
+    -webkit-user-drag: none;
   }
-  .hk-shelf-right .hk-tile-photo::before,
-  .hk-sauces .hk-tile-photo::before {
-    background-image: url("/hook/crate-wide.webp");
-  }
-  .hk-tile-art {
-    position: relative;
-    width: 10.4em;
-    height: 7.2em;
-    filter: drop-shadow(0 0.25em 0.25em rgb(26 14 6 / 0.45));
-  }
-  /* The right side: burger layers and the fries trays three abreast, smaller */
-  .hk-shelf-right .hk-shelf {
-    grid-template-columns: repeat(3, 7.2em);
-    column-gap: 0.6em;
-    row-gap: 0.3em;
-  }
-  .hk-shelf-right .hk-tile,
-  .hk-shelf-right .hk-tile-photo {
-    width: 7.2em;
-  }
-  .hk-shelf-right .hk-tile-photo {
-    height: 4.7em;
-  }
-  .hk-shelf-right .hk-tile-art {
-    width: 6.6em;
-    height: 4.3em;
-  }
-  .hk-shelf-right .hk-tag {
-    font-size: 0.84em;
-    rotate: 0deg;
-  }
-  .hk-shelf-right .hk-tag small {
-    display: none;
-  }
-  .hk-shelf-right .hk-price {
-    width: 2.9em;
-    height: 2.9em;
-    font-size: 0.76em;
-    top: -0.3em;
-    right: -0.45em;
-  }
-  .hk-shelf-trays .hk-tile-art {
-    width: 6.9em;
-    height: 4.6em;
-  }
-  .hk-shelf-title {
-    margin: 0.55em 0 0.75em;
-    font: 1.05em/1 var(--font-fun);
-    color: var(--color-navy);
-    text-shadow: 0 1px 0 rgb(255 255 255 / 0.6);
-  }
-
-  /* HOOK's plates: one tap packs them */
-  .hk-offers {
-    margin-top: 0.55em;
-  }
-  .hk-offers-title {
-    margin-bottom: 0.45em;
-    font: 1.05em/1 var(--font-fun);
-    color: var(--color-navy);
-    text-shadow: 0 1px 0 rgb(255 255 255 / 0.6);
-  }
-  .hk-offers ul {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.4em;
-  }
-  .hk-offer {
-    display: grid;
-    grid-template-columns: 3.4em 1fr;
-    grid-template-rows: auto auto;
-    align-items: center;
-    column-gap: 0.4em;
-    width: 100%;
-    padding: 0.25em 0.6em 0.25em 0.3em;
-    border-radius: 0.7em;
-    background: rgb(251 246 234 / 0.94);
-    color: var(--color-navy);
-    text-align: left;
-    box-shadow: 0 0.3em 0.6em -0.3em rgb(0 0 0 / 0.55);
-    transition:
-      transform 0.15s,
-      background-color 0.15s;
-  }
-  .hk-offer img {
-    grid-row: span 2;
-    width: 3.4em;
-    height: 2.4em;
+  .hk-card-photo img {
+    display: block;
+    max-width: 92%;
+    max-height: 92%;
     object-fit: contain;
     -webkit-user-drag: none;
   }
-  .hk-offer-name {
+  .hk-card-name {
+    margin-top: 0.5rem;
+    font-weight: 600;
+    font-size: 0.94rem;
+    line-height: 1.2;
+    color: var(--color-navy);
+  }
+  .hk-card-meta {
+    margin-top: 0.1rem;
+    min-height: 1.1em;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    color: var(--hk-muted);
+  }
+  .hk-card-foot {
+    margin-top: auto;
+    padding-top: 0.45rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .hk-card-foot b {
     font-weight: 700;
-    font-size: 0.9em;
-    line-height: 1.05;
+    font-size: 0.95rem;
+    color: var(--color-navy);
+    font-variant-numeric: tabular-nums;
   }
-  .hk-offer b {
-    font-size: 0.85em;
-    color: #b0610a;
-  }
-  .hk-offer:hover:not(:disabled) {
-    background: #fff;
-    transform: translateY(-0.12em);
-  }
-  .hk-offer:disabled {
-    cursor: default;
-  }
-  .hk-offer:focus-visible {
-    outline: 0.18em solid var(--color-navy);
-    outline-offset: 0.12em;
-  }
-  .hk-shelf li,
-  .hk-offers li {
+  .hk-card-add {
+    width: 1.85rem;
+    height: 1.85rem;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--color-navy);
+    color: #fff;
+    font-size: 1.15rem;
+    line-height: 1;
     transition:
-      opacity 0.45s ease,
-      translate 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.3);
-    transition-delay: calc(var(--i, 0) * 55ms + 200ms);
+      background-color 0.15s,
+      color 0.15s;
+  }
+  .hk-card:not(:disabled):hover .hk-card-add {
+    background: var(--color-amber);
+    color: var(--color-navy);
+  }
+  /* HOOK's plates: one to a row, the photo on the left */
+  .hk-cards--offers {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+  .hk-card--offer {
+    display: grid;
+    grid-template-columns: 5.4rem minmax(0, 1fr) auto;
+    column-gap: 0.85rem;
+    align-items: center;
+    padding: 0.45rem 0.75rem 0.45rem 0.45rem;
+  }
+  .hk-card--offer .hk-card-photo {
+    grid-row: 1 / span 2;
+    height: 4.4rem;
+  }
+  .hk-card--offer .hk-card-name {
+    grid-column: 2;
+    margin-top: 0;
+    align-self: end;
+  }
+  .hk-card--offer .hk-card-meta {
+    grid-column: 2;
+    align-self: start;
+  }
+  .hk-card--offer .hk-card-foot {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    margin: 0;
+    padding: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.35rem;
   }
 
-  /* Sauce cups along the top, each on its own like the food */
-  .hk-shelf.hk-sauces {
-    top: 0.3em;
-    left: 45em;
-    translate: -50% 0;
-    grid-template-columns: repeat(5, 7.4em);
-    column-gap: 0.55em;
-    z-index: 6;
+  /* The Fish Burger, as you like it */
+  .hk-burger {
+    padding: 0.8rem;
+    border-radius: 14px;
+    border: 1px solid var(--hk-line);
   }
-  .hk-sauces .hk-tile,
-  .hk-sauces .hk-tile-photo {
-    width: 7.4em;
+  .hk-burger-top {
+    display: grid;
+    grid-template-columns: 5.4rem minmax(0, 1fr);
+    gap: 0.85rem;
+    align-items: center;
   }
-  .hk-sauces .hk-tile-photo {
-    height: 4.7em;
+  .hk-burger-top .hk-card-photo {
+    height: 4.4rem;
   }
-  .hk-sauces .hk-tile-art {
-    width: 6.2em;
-    height: 4.5em;
+  .hk-burger-top .hk-card-name {
+    margin-top: 0;
   }
-  .hk-sauces .hk-tag {
-    font-size: 0.86em;
-    rotate: 0deg;
+  .hk-burger-label {
+    margin-top: 0.9rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--hk-muted);
   }
-  .hk-sauces .hk-price {
-    width: 2.9em;
-    height: 2.9em;
-    font-size: 0.78em;
-    top: -0.4em;
-    right: -0.5em;
+  .hk-chips {
+    margin-top: 0.4rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .hk-chip {
+    padding: 0.4rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--hk-line);
+    background: #fff;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--color-navy);
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+  .hk-chip small {
+    margin-left: 0.3em;
+    font-size: 0.8em;
+    color: var(--hk-muted);
+  }
+  .hk-chip:not(:disabled):hover {
+    border-color: var(--color-navy);
+  }
+  .hk-chip[aria-pressed="true"] {
+    background: var(--color-navy);
+    border-color: var(--color-navy);
+    color: #fff;
+  }
+  .hk-chip[aria-pressed="true"] small {
+    color: rgb(255 255 255 / 0.7);
+  }
+  .hk-burger-add {
+    margin-top: 1rem;
+    width: 100%;
+    padding: 0.8rem;
+    border-radius: 12px;
+    background: var(--color-navy);
+    color: #fff;
+    font-weight: 600;
+  }
+  .hk-burger-add:not(:disabled):hover {
+    background: var(--color-navy-soft);
+  }
+  .hk-burger-add:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  /* ---- The order, under the menu --------------------------------------- */
+  .hk-order {
+    flex: none;
+    padding: 0.85rem 1rem 1rem;
+    border-top: 1px solid var(--hk-line);
+    background: #fcfaf6;
+  }
+  .hk-order-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .hk-order-title {
+    font-weight: 700;
+    color: var(--color-navy);
+  }
+  .hk-order-title span {
+    font-weight: 500;
+    color: var(--hk-muted);
+  }
+  .hk-undo {
+    font-size: 0.82rem;
+    color: var(--hk-muted);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .hk-undo:not(:disabled):hover {
+    color: var(--color-navy);
+  }
+  .hk-undo:disabled {
+    opacity: 0.45;
+    text-decoration: none;
+    cursor: default;
+  }
+  .hk-order-empty {
+    margin-top: 0.35rem;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    color: var(--hk-muted);
+  }
+  .hk-order-lines {
+    margin-top: 0.45rem;
+    max-height: 9.6rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    display: grid;
+    gap: 0.1rem;
+  }
+  .hk-order-lines li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.2rem 0;
+    font-size: 0.88rem;
+    color: var(--color-ink);
+  }
+  .hk-order-name b {
+    font-weight: 700;
+    color: var(--color-navy);
+  }
+  .hk-order-name small {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--hk-muted);
+  }
+  .hk-order-price {
+    font-variant-numeric: tabular-nums;
+  }
+  .hk-step {
+    display: inline-flex;
+    gap: 0.25rem;
+  }
+  .hk-step button {
+    width: 1.65rem;
+    height: 1.65rem;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    border: 1px solid var(--hk-line);
+    background: #fff;
+    color: var(--color-navy);
+    font-weight: 700;
+    line-height: 1;
+  }
+  .hk-step button:not(:disabled):hover {
+    border-color: var(--color-navy);
+  }
+  .hk-step button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .hk-order-deal {
+    margin-top: 0.3rem;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #2f7a3a;
+  }
+  .hk-seal {
+    margin-top: 0.8rem;
+    width: 100%;
+    height: 3.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 0.55rem 0 1.25rem;
+    border-radius: 999px;
+    background: var(--color-amber);
+    color: var(--color-navy);
+    font-weight: 700;
+    font-size: 1rem;
+    box-shadow: 0 2px 0 var(--color-amber-deep);
+    transition:
+      background-color 0.15s,
+      transform 0.15s;
+  }
+  .hk-seal:not(:disabled):hover {
+    background: #ffbb2e;
+  }
+  .hk-seal:not(:disabled):active {
+    transform: translateY(1px);
+  }
+  .hk-seal:disabled {
+    background: #efe9de;
+    color: #a59c8d;
+    box-shadow: none;
+    cursor: default;
+  }
+  .hk-seal-price {
+    padding: 0.45rem 0.85rem;
+    border-radius: 999px;
+    background: var(--color-navy);
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.95rem;
+  }
+  .hk-seal:disabled .hk-seal-price {
+    background: #ddd5c7;
+  }
+
+  /* ---- Before the box is open: the welcome, where the menu will be ----- */
+  .hk-intro {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 2rem 1.75rem;
+    animation: hk-rise 0.5s ease both;
+  }
+  .hk-intro-kicker {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-amber-deep);
+  }
+  .hk-intro-title {
+    margin-top: 0.6rem;
+    font: 2.5rem/1.05 var(--font-fun);
+    color: var(--color-navy);
+  }
+  .hk-intro-text {
+    margin-top: 0.9rem;
+    font-size: 1rem;
+    line-height: 1.55;
+    color: var(--hk-muted);
+  }
+  .hk-btn-open {
+    margin-top: 1.6rem;
+    align-self: flex-start;
+    padding: 0.9rem 1.7rem;
+    border-radius: 999px;
+    background: var(--color-amber);
+    color: var(--color-navy);
+    font-weight: 700;
+    font-size: 1rem;
+    box-shadow: 0 2px 0 var(--color-amber-deep);
+    transition: background-color 0.15s;
+  }
+  .hk-btn-open:hover {
+    background: #ffbb2e;
+  }
+
+  /* ---- Phases ----------------------------------------------------- */
+  .hk-scene[data-phase="closing"] .hk-item:not(.hk-item--side) {
+    opacity: 0;
+    transition-delay: 0.36s;
+    transition-duration: 0.2s;
+  }
+  .hk-scene:is([data-phase="receipt"], [data-phase="sending"], [data-phase="sent"]) .hk-item:not(.hk-item--side) {
+    opacity: 0;
+  }
+  /* while the receipt is out, the menu behind it and the last toast step aside */
+  .hk-scene:is([data-phase="receipt"], [data-phase="sending"], [data-phase="sent"])
+    :is(.hk-toast-slot, .hk-tabs, .hk-tab-info, .hk-list) {
+    visibility: hidden;
+  }
+  .hk-scene[data-phase="reopening"] .hk-item {
+    opacity: 1;
+    transition-delay: 0.1s;
   }
 
   /* ---- The box ------------------------------------------------------ */
   .hk-box-slot {
     position: absolute;
-    left: 25.625em;
-    top: 7.4em;
+    left: 1.125em;
+    top: 0.2em;
     width: 38.75em;
     height: 39.69em;
     transition: translate 0.9s cubic-bezier(0.3, 0.9, 0.3, 1);
@@ -626,259 +801,17 @@
     filter: drop-shadow(0 1.6em 1.2em rgb(16 20 26 / 0.38));
   }
 
-  /* ---- Intro (closed box) ------------------------------------------- */
-  .hk-intro {
-    transition:
-      opacity 0.35s ease,
-      translate 0.45s ease;
-  }
-  .hk-intro--wide {
-    position: absolute;
-    left: 2.75em;
-    top: 15em;
-    width: 31em;
-    z-index: 8;
-    animation: hk-rise 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) both;
-  }
-  .hk-scene[data-phase="opening"] .hk-intro {
-    opacity: 0;
-    translate: -1.5em 0;
-    pointer-events: none;
-  }
-  .hk-intro-title {
-    font: 4.6em/0.98 var(--font-fun);
-    color: var(--color-navy);
-    text-shadow: 0 0.04em 0 rgb(255 255 255 / 0.55);
-  }
-  .hk-intro-text {
-    margin-top: 0.7em;
-    font-size: 1.3em;
-    line-height: 1.4;
-    color: #1c2736;
-    font-weight: 600;
-  }
-  .hk-btn-open {
-    margin-top: 1.3em;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6em;
-    padding: 0.85em 1.5em;
-    border-radius: 999px;
-    background: var(--color-amber);
-    color: var(--color-navy);
-    font: 700 1.2em/1 var(--font-sans);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    box-shadow:
-      0 0.15em 0 var(--color-amber-deep),
-      0 0.9em 1.6em -0.6em rgb(60 40 20 / 0.45);
-    animation: hk-nudge 2.4s ease-in-out 1.2s infinite;
-    transition: transform 0.15s;
-  }
-  .hk-btn-open:hover {
-    background: #ffbd33;
-  }
-  .hk-btn-open:active {
-    transform: translateY(0.12em);
-  }
-  .hk-intro--narrow {
-    display: none;
-  }
-
-  /* ---- Phases ----------------------------------------------------- */
-  /* Before the box is open only the box and the intro show. */
-  .hk-scene[data-phase="intro"] .hk-box-slot {
-    translate: 9.5em 0;
-  }
-  .hk-scene:is([data-phase="intro"], [data-phase="opening"]) :is(.hk-shelf li, .hk-offers) {
-    opacity: 0;
-    translate: 0 1.6em;
-    pointer-events: none;
-    transition-delay: 0s;
-  }
-  .hk-scene:is([data-phase="intro"], [data-phase="opening"]) .hk-sauces li {
-    translate: 0 -2.5em;
-  }
-  .hk-scene:is([data-phase="intro"], [data-phase="opening"]) .hk-dock {
-    opacity: 0;
-    pointer-events: none;
-  }
-  /* Box shut: the counter steps back, and what's inside is out of sight. */
-  .hk-scene:not([data-phase="intro"], [data-phase="opening"], [data-phase="build"]) :is(.hk-shelf, .hk-shelf-right) {
-    opacity: 0.35;
-    filter: saturate(0.6);
-    pointer-events: none;
-  }
-  .hk-scene[data-phase="receipt"] .hk-shelf-left {
-    opacity: 0;
-  }
-  .hk-scene[data-phase="closing"] .hk-item:not(.hk-item--side) {
-    opacity: 0;
-    transition-delay: 0.36s;
-    transition-duration: 0.2s;
-  }
-  .hk-scene:is([data-phase="receipt"], [data-phase="sending"], [data-phase="sent"]) .hk-item:not(.hk-item--side) {
-    opacity: 0;
-  }
-  .hk-scene[data-phase="reopening"] .hk-item {
-    opacity: 1;
-    transition-delay: 0.1s;
-  }
-
-  /* ---- Bottom bar ----------------------------------------------------- */
-  .hk-dock {
-    flex: none;
-    height: var(--hk-dock);
-    position: relative;
-    z-index: 10;
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 1rem;
-    padding: 0 clamp(1rem, 2.6vw, 2.2rem);
-    background: linear-gradient(to top, rgb(255 251 243 / 0.6), rgb(255 251 243 / 0));
-    transition: opacity 0.4s ease;
-  }
-  .hk-hint {
-    justify-self: start;
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: var(--color-navy);
-  }
-  .hk-toast-slot {
-    justify-self: center;
-    min-width: 0;
-    display: flex;
-    justify-content: center;
-  }
-  .hk-toast {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.62rem 1.15rem;
-    border-radius: 999px;
-    background: var(--color-navy);
-    color: #fff;
-    font-weight: 600;
-    font-size: 0.95rem;
-    line-height: 1.2;
-    text-align: center;
-    box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.6);
-    animation: hk-toast-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.35) both;
-  }
-  .hk-dock-actions {
-    justify-self: end;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  /* How full the box is: one plate's worth, give or take */
-  .hk-room {
-    display: grid;
-    gap: 0.28rem;
-    width: 5.6rem;
-    margin-right: 0.35rem;
-    color: var(--color-navy);
-    font-size: 0.78rem;
-    font-weight: 600;
-  }
-  .hk-room-bar {
-    position: relative;
-    height: 7px;
-    border-radius: 999px;
-    background: rgb(20 43 73 / 0.16);
-    overflow: hidden;
-  }
-  .hk-room-bar::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: var(--color-amber);
-    transform-origin: left;
-    transform: scaleX(var(--fill, 0));
-    transition: transform 0.45s cubic-bezier(0.3, 1.3, 0.5, 1);
-  }
-  .hk-room[data-full] .hk-room-bar::after {
-    background: #e2553a;
-  }
-  .hk-undo {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    white-space: nowrap;
-    height: 44px;
-    padding: 0 1rem;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.82);
-    color: var(--color-navy);
-    font-weight: 600;
-    font-size: 0.92rem;
-    box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.5);
-    transition:
-      background-color 0.15s,
-      transform 0.15s,
-      opacity 0.2s;
-  }
-  .hk-undo:hover:not(:disabled) {
-    background: #fff;
-  }
-  .hk-undo:disabled,
-  .hk-seal:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-  .hk-seal {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.55rem;
-    white-space: nowrap;
-    height: 50px;
-    padding: 0 1.2rem 0 1.4rem;
-    border-radius: 999px;
-    background: var(--color-amber);
-    color: var(--color-navy);
-    font-weight: 700;
-    font-size: 1rem;
-    letter-spacing: 0.02em;
-    box-shadow:
-      0 3px 0 var(--color-amber-deep),
-      0 12px 24px -10px rgb(0 0 0 / 0.6);
-    transition:
-      transform 0.15s,
-      box-shadow 0.15s;
-  }
-  .hk-seal:active:not(:disabled) {
-    transform: translateY(2px);
-    box-shadow:
-      0 1px 0 var(--color-amber-deep),
-      0 8px 16px -8px rgb(0 0 0 / 0.6);
-  }
-  .hk-seal-price {
-    padding: 0.28rem 0.55rem;
-    border-radius: 999px;
-    background: var(--color-navy);
-    color: #fff;
-    font-variant-numeric: tabular-nums;
-    font-size: 0.92rem;
-  }
-
-  /* ---- Phones: a strip of products under the box --------------------- */
-  .hk-strip {
-    display: none;
-  }
-
   /* ---- Receipt --------------------------------------------------------- */
   .hk-receipt {
     position: absolute;
     z-index: 12;
-    font-size: min(calc(100cqw / 90), calc((100cqh - var(--hk-dock)) / 47.5));
-    left: calc(50% - 45em + 2.25em);
-    top: 1em;
-    width: 22.5em;
-    max-height: calc(100% - var(--hk-dock) - 1.5em);
+    font-size: 15px;
+    right: 1rem;
+    top: 1rem;
+    width: calc(var(--hk-panel) - 2rem);
+    max-height: calc(100% - 2rem);
     display: flex;
-    translate: -120% 0;
-    rotate: -4deg;
+    translate: 0 calc(-100% - 2rem);
     opacity: 0;
     visibility: hidden;
     transition:
@@ -889,7 +822,6 @@
   }
   .hk-receipt[data-open] {
     translate: 0 0;
-    rotate: -1.5deg;
     opacity: 1;
     visibility: visible;
     transition:
@@ -909,7 +841,7 @@
     color: #1b1a17;
     font-family: var(--font-mono);
     font-size: 1em;
-    box-shadow: 0 1.5em 2.5em -1em rgb(0 0 0 / 0.6);
+    box-shadow: 0 1.2em 2.4em -1em rgb(20 43 73 / 0.45);
     --tooth: 0.7em;
     mask:
       conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth)
@@ -1054,8 +986,8 @@
   .hk-finale {
     position: absolute;
     z-index: 15;
-    left: 50%;
-    top: calc((100% - var(--hk-dock)) / 2);
+    left: calc((100% - var(--hk-panel)) / 2);
+    top: 50%;
     translate: -50% -50%;
     width: min(30rem, calc(100% - 2rem));
     padding: 2rem 1.8rem 1.6rem;
@@ -1122,240 +1054,128 @@
     color: #fff;
   }
 
-  /* ---- Portrait screens (phones, tablets standing up) ---------------- */
-  @container scene (aspect-ratio < 1.12) {
+  /* ---- Phones and tablets standing up: the menu is a sheet under the box ---- */
+  @media (max-width: 719px), (max-aspect-ratio: 1/1) {
+    .hk-scene {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
     .hk-stage {
-      width: 40em;
-      height: 40.4em;
-      font-size: min(calc(100cqw / 40), calc(100cqh / 40.4));
+      font-size: min(calc(100cqw / 42), calc(100cqh / 42.5));
     }
-    .hk-shelf,
-    .hk-intro--wide {
+    .hk-toast-slot {
+      top: 0.6rem;
+    }
+    .hk-panel {
+      border-left: 0;
+      border-radius: 18px 18px 0 0;
+      box-shadow: 0 -10px 30px -18px rgb(20 43 73 / 0.35);
+    }
+    .hk-tabs {
+      padding: 0.6rem 0.75rem 0;
+    }
+    .hk-tab {
+      padding: 0.45rem 0.55rem;
+      font-size: 0.86rem;
+    }
+    .hk-tab-info {
       display: none;
     }
-    .hk-box-slot,
-    .hk-scene[data-phase="intro"] .hk-box-slot {
-      left: 0.625em;
-      top: 0.4em;
-      translate: 0 0;
-    }
-    .hk-intro--narrow {
-      display: block;
+    /* the cards scroll sideways; a pull upwards drags one onto the box */
+    .hk-list {
       flex: none;
-      position: relative;
-      z-index: 8;
-      padding: 0.4rem 1.25rem calc(1.6rem + env(safe-area-inset-bottom));
-      text-align: center;
-      font-size: 13px;
-      animation: hk-rise 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) both;
-    }
-    .hk-intro--narrow .hk-intro-title {
-      font-size: 2.9em;
-    }
-    .hk-intro--narrow .hk-intro-text {
-      font-size: 1.2em;
-    }
-    .hk-scene:is([data-phase="intro"], [data-phase="opening"]) :is(.hk-dock, .hk-strip) {
-      display: none;
-    }
-    .hk-strip {
-      display: flex;
-      flex-direction: column;
-      flex: none;
-      height: var(--hk-strip);
-      margin: 0 0.5rem;
-      border-radius: 22px 22px 0 0;
-      background: rgb(11 26 46 / 0.9);
-      box-shadow: 0 -10px 30px -12px rgb(0 0 0 / 0.5);
-      z-index: 9;
-      transition: opacity 0.3s ease;
-    }
-    .hk-scene:not([data-phase="build"]) .hk-strip {
-      opacity: 0.5;
-    }
-    .hk-strip-tabs {
-      display: flex;
-      gap: 0.25rem;
-      padding: 0.55rem 0.55rem 0;
-    }
-    .hk-strip-tab {
-      flex: 1;
-      height: 34px;
-      border-radius: 999px;
-      color: rgb(255 255 255 / 0.72);
-      font-weight: 600;
-      font-size: 0.8rem;
-      white-space: nowrap;
-    }
-    .hk-strip-tab[aria-selected="true"] {
-      background: var(--color-amber);
-      color: var(--color-navy);
-    }
-    .hk-strip-list {
-      flex: 1;
-      display: flex;
-      align-items: stretch;
-      gap: 0.3rem;
+      height: 11.4rem;
       overflow-x: auto;
-      overscroll-behavior-x: contain;
-      scroll-snap-type: x proximity;
-      padding: 0.4rem 0.55rem 0.55rem;
+      overflow-y: hidden;
+      padding: 0.55rem 0.75rem 0.6rem;
       scrollbar-width: none;
     }
-    .hk-strip-list::-webkit-scrollbar {
-      display: none;
+    .hk-list:has(.hk-burger) {
+      overflow-x: hidden;
+      overflow-y: auto;
     }
-    /* A short shelf sits in the middle; a long one still scrolls from the start. */
-    .hk-strip-list > :first-child {
-      margin-left: auto;
+    .hk-cards {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: 7.9rem;
+      gap: 0.5rem;
+      height: 100%;
     }
-    .hk-strip-list > :last-child {
-      margin-right: auto;
+    .hk-cards--offers {
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      grid-auto-columns: 15.5rem;
     }
-    .hk-strip-item {
-      flex: none;
-      /* Narrow enough that the next one peeks in at the edge: the strip scrolls. */
-      width: 82px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 2px;
-      padding: 0.2rem 0.2rem 0.3rem;
-      border-radius: 14px;
-      color: #fff;
-      font-size: 0.76rem;
-      font-weight: 600;
-      line-height: 1.15;
-      text-align: center;
-      scroll-snap-align: start;
-      /* Sideways swipes scroll the strip; pulling up drags the product. */
+    .hk-card {
       touch-action: pan-x;
-      -webkit-tap-highlight-color: transparent;
-      -webkit-touch-callout: none;
-      transition: background-color 0.15s;
     }
-    .hk-strip-item:active:not(:disabled) {
-      background: rgb(255 255 255 / 0.1);
+    .hk-card-photo {
+      height: 4.6rem;
     }
-    .hk-strip-photo {
-      position: relative;
-      flex: 1;
+    .hk-card--offer .hk-card-photo {
+      height: 3.6rem;
+    }
+    .hk-card--offer {
+      grid-template-columns: 4.2rem minmax(0, 1fr) auto;
+      column-gap: 0.6rem;
+    }
+    .hk-card--offer .hk-card-meta {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .hk-order {
+      padding: 0.6rem 0.75rem calc(0.7rem + env(safe-area-inset-bottom));
+    }
+    /* the order as a row of chips */
+    .hk-order-lines {
+      max-height: none;
       display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 0;
-      margin-bottom: 2px;
+      gap: 0.35rem;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
     }
-    /* A small crate under each thing on the strip too */
-    .hk-strip-photo::before {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: -3px;
-      height: 74%;
-      background: url("/hook/crate-wide.webp") center / 100% 100% no-repeat;
-    }
-    .hk-strip-art {
-      position: relative;
-      display: block;
-      width: 74px;
-      height: 50px;
-      overflow: visible;
-      filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.35));
-    }
-    .hk-offer--strip {
+    .hk-order-lines li {
+      flex: none;
       display: flex;
-      background: none;
-      box-shadow: none;
-      color: #fff;
-      text-align: center;
-      padding: 0.2rem 0.2rem 0.3rem;
-      border-radius: 14px;
-    }
-    .hk-offer--strip img {
-      flex: 1;
-      min-height: 0;
-      width: 74px;
-      height: auto;
-      object-fit: contain;
-    }
-    .hk-offer--strip .hk-offer-name {
-      font-size: 0.74rem;
-      font-weight: 600;
-    }
-    .hk-offer--strip b {
-      font-size: 0.72rem;
-      color: var(--color-amber);
-    }
-    .hk-offer--strip:hover:not(:disabled) {
-      background: rgb(255 255 255 / 0.08);
-      transform: none;
-    }
-    .hk-strip-price {
-      font-size: 0.72rem;
+      gap: 0.4rem;
+      padding: 0.2rem 0.25rem 0.2rem 0.7rem;
+      border: 1px solid var(--hk-line);
+      border-radius: 999px;
+      background: #fff;
+      font-size: 0.82rem;
       white-space: nowrap;
     }
-    .hk-strip-price b {
-      color: var(--color-amber);
-      font-weight: 700;
-    }
-    .hk-strip-price s {
-      color: rgb(255 255 255 / 0.55);
-      font-weight: 500;
-    }
-    .hk-dock {
-      height: 66px;
-      grid-template-columns: auto 1fr;
-      gap: 0.5rem;
-      padding: 0 0.75rem env(safe-area-inset-bottom);
-      background: rgb(11 26 46 / 0.9);
-      margin: 0 0.5rem;
-    }
-    .hk-hint {
+    .hk-order-name small,
+    .hk-order-price {
       display: none;
     }
-    /* On phones the toast floats over the open lid, under the header, and steps aside after a moment. */
-    .hk-toast-slot {
-      position: fixed;
-      z-index: 11;
-      left: 0;
-      right: 0;
-      top: calc(var(--hk-header) + 0.7rem);
-      padding: 0 1rem;
-      pointer-events: none;
+    .hk-step button {
+      width: 1.5rem;
+      height: 1.5rem;
     }
-    .hk-toast {
-      font-size: 0.88rem;
-      animation:
-        hk-toast-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.35) both,
-        hk-toast-out 0.35s ease 2.6s forwards;
-    }
-    .hk-dock-actions {
-      grid-column: 1 / -1;
-      justify-self: stretch;
-      justify-content: space-between;
-    }
-    .hk-room {
-      width: 4.4rem;
-      margin: 0 0 0 0.25rem;
-      font-size: 0.72rem;
-      color: #fff;
-    }
-    .hk-room-bar {
-      background: rgb(255 255 255 / 0.28);
-    }
-    .hk-undo {
-      height: 42px;
-      padding: 0 0.9rem;
-      background: rgb(255 255 255 / 0.12);
-      color: #fff;
-      box-shadow: none;
+    .hk-order-empty {
+      font-size: 0.8rem;
     }
     .hk-seal {
-      margin-left: auto;
-      height: 46px;
+      margin-top: 0.55rem;
+      height: 2.9rem;
+    }
+    .hk-intro {
+      padding: 1.1rem 1.25rem calc(1.3rem + env(safe-area-inset-bottom));
+      align-items: center;
+      text-align: center;
+    }
+    .hk-intro-title {
+      font-size: 1.9rem;
+    }
+    .hk-intro-text {
+      font-size: 0.92rem;
+    }
+    .hk-btn-open {
+      align-self: stretch;
+      margin-top: 1.1rem;
     }
     .hk-receipt {
       left: 0.5rem;
@@ -1364,13 +1184,10 @@
       bottom: 0;
       width: auto;
       max-height: calc(100% - 0.5rem);
-      font-size: 15px;
       translate: 0 110%;
-      rotate: 0deg;
     }
     .hk-receipt[data-open] {
       translate: 0 0;
-      rotate: 0deg;
     }
     .hk-receipt-paper {
       padding: 1.2em 1.25em calc(1.2em + env(safe-area-inset-bottom));
@@ -1378,7 +1195,7 @@
       mask: none;
     }
     .hk-finale {
-      top: 50%;
+      left: 50%;
     }
   }
 }

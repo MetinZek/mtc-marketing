@@ -20,7 +20,7 @@ export type TrayId = "parmesan-box" | "spicy-box" | "ketchup-box" | "tartar-box"
 export type PieceKind = "fries" | "rings" | "lemon" | "fillet" | "fingers" | "nuggets" | "crispy" | "grilled" | TrayId;
 /** Everything a tap on the counter can be. */
 export type PickId = PieceKind | LayerKind | SauceId;
-/** Shelves of the counter (and tabs on phones). */
+/** The menu's tabs. */
 export type Shelf = "peshk" | "anash" | "burger" | "salca" | "oferta";
 
 export type Pick = {
@@ -35,11 +35,11 @@ export type Pick = {
 };
 
 export const shelves: { id: Shelf; label: string }[] = [
+  { id: "oferta", label: "Ofertat" },
   { id: "peshk", label: "Peshk" },
   { id: "anash", label: "Anash" },
-  { id: "burger", label: "Burger" },
   { id: "salca", label: "Salca" },
-  { id: "oferta", label: "Ofertat" },
+  { id: "burger", label: "Burger" },
 ];
 
 export const picks: Pick[] = [

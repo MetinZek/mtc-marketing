@@ -9,9 +9,13 @@ import {
   pickById,
   picks,
   shelves,
+  SAUCES,
+  type Filling,
   type Offer,
+  type Pick,
   type PickId,
   type PieceKind,
+  type SauceId,
   type Shelf,
 } from "../_data/menu";
 import { euro, venue } from "../_data/venue";
@@ -37,18 +41,16 @@ import { HookGlyph } from "./Logo";
 import { RollingPrice } from "./RollingPrice";
 
 /**
- * The game: HOOK's food waiting in fish crates on a boat's wooden deck around
- * HOOK's open kraft box. Tap a thing, or drag it
- * into the box, and it lands loose on the newspaper the way HOOK packs it:
- * fries at the back, the fish in front, a lemon wedge and a dip cup in the
- * corner; shrimp, nuggets and rings fly in one piece at a time. A loaded
- * fries tray stands beside the box, not in it. A box takes
- * one plate's worth, give or take (the meter by "Kthe" shows how full). The burger is built in the box layer
- * by layer (bun, salad, fish, sauce, bun); a sauce cup tips onto it, or
- * goes in as a dip when there's no burger open. HOOK's plates
- * pack themselves in one tap, to change from there. "Mbylle" shuts the lid
- * and the receipt slides out; "Porosit" copies the order and a fishing line
- * hooks the box away.
+ * The game: HOOK's open kraft box on the left, one menu on the right (a
+ * sheet under the box on phones). The menu shows one tab at a time:
+ * HOOK's plates, fish and shrimp, sides, sauces and a Fish Burger to make
+ * your way. Tap a card (or drag it onto the box) and it flies in and lands
+ * loose on the newspaper the way HOOK packs it: fries at the back, the fish
+ * in front, a lemon wedge and a dip cup in the corner; shrimp, nuggets and
+ * rings fly in one piece at a time. A loaded fries tray stands beside the
+ * box, not in it. Under the menu, the order: every line with − and +, the
+ * total, and "Mbylle box-in", which shuts the lid and slides the receipt
+ * in; "Porosit" copies the order and a fishing line hooks the box away.
  */
 
 /* ------------------------------------------------------------------ */
@@ -68,7 +70,7 @@ type State = {
   flying: string[];
   toast: { key: number; text: string } | null;
   mode: Mode;
-  /** The shelf the phone strip shows. */
+  /** The menu tab that's showing. */
   tab: Shelf;
   /** How this box gets packed (mirrored or not, nudged): a new one each box. */
   plan: number;
@@ -81,7 +83,7 @@ const initial: State = {
   flying: [],
   toast: null,
   mode: "delivery",
-  tab: "peshk",
+  tab: "oferta",
   plan: 0,
 };
 
@@ -96,6 +98,21 @@ function withSeed(items: Item[], kind: ItemKind, target: { x: number; z: number 
 
 /** How much a box takes: CAPACITY overall (one plate's worth, give or take), and these. */
 const MAX_BURGERS = 2;
+/** A line of the order list that stands for one burger: no "+" for it. */
+const isBurgerLine = (key: string) => /^b\d+$/.test(key);
+
+/** What each menu tab is, in a line. */
+const TAB_INFO: Record<Shelf, string> = {
+  oferta: "Pjatat e HOOK-ut, gati me një prekje. Pastaj ndryshoji si të duash.",
+  peshk: "Peshk e karkaleca, secili ndaras në box.",
+  anash: "Patate, onion rings dhe limon. Patatet me salcë rrinë anash box-it.",
+  salca: "Gota me salcë për ngjyerje.",
+  burger: "Fish Burger, ashtu si e do.",
+};
+
+/** What one of HOOK's plates holds, in words. */
+const packText = (o: Offer) =>
+  o.pack.map((part) => (typeof part === "object" ? "Fish Burger" : pickById[part].name)).join(" · ");
 const MAX_FILLINGS = 6;
 const MAX_SAUCE_ON_BURGER = 2;
 const MAX_DIPS = 4;
@@ -114,9 +131,6 @@ const keysOf = (items: Item[]) =>
 
 const addLayer = (items: Item[], uid: number, layer: Layer) =>
   items.map((it) => (it.uid === uid ? { ...it, layers: [...(it.layers ?? []), layer] } : it));
-
-const layerName = (l: Layer) =>
-  l.kind === "crown" ? "Buka sipër" : l.kind === "sauce" ? pickById[l.sauce!].name : pickById[l.kind].name;
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                              */
@@ -160,13 +174,13 @@ type Drag = {
   pointerId: number;
   x0: number;
   y0: number;
-  /** The phone strip scrolls sideways, so there only a pull upwards picks a thing up. */
+  /** The menu scrolls sideways on phones, so there only a pull upwards picks a thing up. */
   strip: boolean;
   ghost: HTMLElement | null;
   over: boolean;
 };
 
-/** The visible copy of a thing's drawing on the counter (the shelf on wide screens, the strip on phones). */
+/** The visible copy of a thing's drawing in the menu, if its tab is showing. */
 function visibleArt(root: ParentNode | null, id: PickId) {
   if (!root) return null;
   for (const el of root.querySelectorAll<SVGSVGElement>(`[data-pick="${id}"] [data-art]`)) {
@@ -214,10 +228,8 @@ export function BoxBuilder() {
   const sprites = all.filter((sp) => sp.item.side === undefined);
   const sides = all.filter((sp) => sp.item.side !== undefined);
   const { total } = receipt(items);
-  const used = roomUsed(items);
   const inFlight = state.flying.length > 0;
   const building = phase === "build";
-  const burgerOpen = openBurger(items);
 
   /** A portion (or a dip cup, or a fries tray beside the box): tap it to take it out. */
   function pieceButton(it: Item, style: CSSProperties) {
@@ -533,20 +545,39 @@ export function BoxBuilder() {
     if (s.phase !== "build" || s.flying.length > 0 || packing.current) return;
     const it = s.items.find((x) => x.uid === itemUid);
     if (!it) return;
-    let list: Item[];
-    let text: string;
-    const layers = it.layers ?? [];
-    if (it.kind === "burger" && layers.length > 1) {
-      const top = layers[layers.length - 1]!;
-      hop(layerKey(top));
-      list = s.items.map((x) => (x.uid === itemUid ? { ...x, layers: layers.slice(0, -1) } : x));
-      text = `${layerName(top)}, jashtë.`;
-    } else {
-      keysOf([it]).forEach(hop);
-      list = s.items.filter((x) => x.uid !== itemUid);
-      text = `${it.kind === "burger" ? "Buka" : it.kind === "dip" ? pickById[it.sauce!].name : pickById[it.kind].name}, jashtë.`;
-    }
+    keysOf([it]).forEach(hop);
+    const list = s.items.filter((x) => x.uid !== itemUid);
+    const text = `${it.kind === "burger" ? burgerLine(it).label : it.kind === "dip" ? pickById[it.sauce!].name : pickById[it.kind].name}, jashtë.`;
     commit({ ...s, items: list, history: [...s.history, s.items], toast: withToast(text) });
+  }
+
+  /** "−" on a line of the order: the last one of it comes out. */
+  function removeLine(key: string) {
+    const match = (it: Item) =>
+      isBurgerLine(key)
+        ? `b${it.uid}` === key
+        : key.startsWith("dip:")
+          ? it.kind === "dip" && `dip:${it.sauce}` === key
+          : it.kind === key;
+    const it = [...live.current.items].reverse().find(match);
+    if (it) takeOut(it.uid);
+  }
+
+  /** "+" on a line of the order: one more of it. */
+  function addLine(key: string, el: HTMLElement) {
+    if (isBurgerLine(key) || packing.current) return;
+    const from = el.getBoundingClientRect();
+    if (key.startsWith("dip:")) put(key.slice(4) as SauceId, { from, asDip: true });
+    else put(key as PieceKind, { from });
+  }
+
+  /** The Fish Burger, made as asked: it builds itself in the box, layer by layer. */
+  function packBurger(layers: (Filling | SauceId)[], name: string, cents: number, el: HTMLElement) {
+    if (live.current.items.filter((it) => it.kind === "burger").length >= MAX_BURGERS) {
+      say("Dy burgerë mjaftojnë për një box!");
+      return;
+    }
+    packOffer({ id: "burger", name, price: cents, pack: [{ burger: layers }] }, el);
   }
 
   function undo() {
@@ -561,9 +592,11 @@ export function BoxBuilder() {
   }
 
   /* ---- Dragging things over the box --------------------------------- */
-  function pickDown(e: React.PointerEvent<HTMLElement>, id: PickId, strip = false) {
+  function pickDown(e: React.PointerEvent<HTMLElement>, id: PickId) {
     if (phase !== "build" || packing.current || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
     const art = e.currentTarget.querySelector<SVGSVGElement>("[data-art]");
+    const menu = e.currentTarget.closest(".hk-list");
+    const strip = !!menu && getComputedStyle(menu).overflowX === "auto";
     if (!art || art.style.visibility === "hidden") return;
     drag.current = {
       id,
@@ -786,95 +819,48 @@ export function BoxBuilder() {
 
   /* ---- Render ------------------------------------------------------- */
   const theta = phase === "build" || phase === "closing" ? LID_OPEN : 0;
-  const hint =
-    phase === "build"
-      ? items.length === 0
-        ? "Kliko ose tërhiq ushqimin në box."
-        : burgerOpen
-          ? "Burgeri është hapur: shto shtresa e salcë, pastaj bukën sipër."
-          : "Kliko diçka në box për ta hequr."
-      : phase === "receipt"
-        ? "Shiko faturën dhe porosit."
-        : phase === "sending" || phase === "sent"
-          ? "Porosia u kopjua. Ngjite te shënimi në Wolt."
-          : "";
+  const intro = phase === "intro" || phase === "opening";
+  const order = receipt(items);
+  const lines = order.groups.flatMap((g) => g.lines);
+  const tabInfo = TAB_INFO[state.tab];
 
-  const shelfPicks = (shelf: Shelf) => picks.filter((p) => p.shelf === shelf);
-
-  const tile = (id: PickId, i: number) => {
-    const p = pickById[id];
-    return (
-      <li key={id} style={{ ["--i" as string]: i }}>
-        <button
-          type="button"
-          className="hk-pick hk-tile"
-          data-pick={id}
-          disabled={!building}
-          onClick={(e) => pick(id, e.currentTarget)}
-          onPointerDown={(e) => pickDown(e, id)}
-          aria-label={`Vendos ${p.name}${p.note ? ` (${p.note})` : ""} në box, ${p.price ? euro(p.price) : "falas"}`}
-        >
-          <span className="hk-tile-photo">
-            <PickArt id={id} className="hk-tile-art" />
+  const card = (p: Pick) => (
+    <li key={p.id}>
+      <button
+        type="button"
+        className="hk-card"
+        data-pick={p.id}
+        disabled={!building}
+        onClick={(e) => pick(p.id, e.currentTarget)}
+        onPointerDown={(e) => pickDown(e, p.id)}
+        aria-label={`Shto ${p.name}${p.note ? ` (${p.note})` : ""}, ${p.price ? euro(p.price) : "falas"}`}
+      >
+        <span className="hk-card-photo">
+          <PickArt id={p.id} className="hk-card-art" />
+        </span>
+        <span className="hk-card-name">{p.name}</span>
+        <span className="hk-card-meta">{p.note ?? (isTray(p.id) ? "Anash box-it" : isSauce(p.id) ? "Gotë" : "")}</span>
+        <span className="hk-card-foot">
+          <b>{p.price ? euro(p.price) : "Falas"}</b>
+          <span className="hk-card-add" aria-hidden="true">
+            +
           </span>
-          <span className="hk-tag">
-            {p.name}
-            {p.note && <small>{p.note}</small>}
-          </span>
-          <Price cents={p.price} />
-        </button>
-      </li>
-    );
-  };
+        </span>
+      </button>
+    </li>
+  );
 
   return (
     <>
       <div className="hk-scene" ref={sceneRef} data-phase={phase}>
+        {/* The box */}
         <div className="hk-stage-area">
           <div className="hk-stage">
-            <ul className="hk-shelf hk-shelf-left" aria-label="Peshk, karkaleca dhe anash">
-              {[...shelfPicks("peshk"), ...shelfPicks("anash").filter((p) => !isTray(p.id))].map((p, i) =>
-                tile(p.id, i),
-              )}
-            </ul>
-            <div className="hk-shelf-right">
-              <ul className="hk-shelf hk-shelf-burger" aria-label="Burgeri, shtresë pas shtrese">
-                {shelfPicks("burger").map((p, i) => tile(p.id, i))}
-              </ul>
-              <p className="hk-shelf-title">Patate me salcë, anash box-it</p>
-              <ul
-                className="hk-shelf hk-shelf-trays"
-                aria-label="Patate me salcë, secila në kutinë e vet, anash box-it"
-              >
-                {shelfPicks("anash")
-                  .filter((p) => isTray(p.id))
-                  .map((p, i) => tile(p.id, i + 6))}
-              </ul>
-              <div className="hk-offers">
-                <p className="hk-offers-title">Ofertat e HOOK, me një prekje</p>
-                <ul aria-label="Ofertat">
-                  {offers.map((o, i) => (
-                    <li key={o.id} style={{ ["--i" as string]: i + 11 }}>
-                      <OfferButton o={o} disabled={!building} onPack={packOffer} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            <ul className="hk-shelf hk-sauces" aria-label="Salcat: mbi burgerin e hapur, ose si gotë më vete">
-              {shelfPicks("salca").map((p, i) => tile(p.id, i))}
-            </ul>
-
-            {(phase === "intro" || phase === "opening") && (
-              <IntroCopy className="hk-intro hk-intro--wide" onOpen={openBox} />
-            )}
-
             <div className="hk-box-slot" ref={slotRef}>
               <div className="hk-box" ref={boxRef}>
                 <BoxBack theta={theta} showNote={items.length === 0} />
                 <div className="hk-items">
-                  {sprites.map((sp, order) => {
+                  {sprites.map((sp, i) => {
                     const it = sp.item;
                     const r = sp.rect;
                     const style = {
@@ -882,11 +868,10 @@ export function BoxBuilder() {
                       top: em(r.top),
                       width: em(r.width),
                       height: em(r.height),
-                      zIndex: order + 1,
+                      zIndex: i + 1,
                     };
                     if (it.kind === "burger") {
                       const layers = sp.layers ?? [];
-                      const top = it.layers?.[it.layers.length - 1];
                       return (
                         <button
                           key={it.uid}
@@ -894,11 +879,7 @@ export function BoxBuilder() {
                           className="hk-item hk-item--burger"
                           disabled={!building}
                           onClick={() => takeOut(it.uid)}
-                          aria-label={
-                            top && (it.layers?.length ?? 0) > 1
-                              ? `Hiq shtresën e sipërme të burgerit: ${layerName(top)}`
-                              : "Hiq burgerin nga box-i"
-                          }
+                          aria-label={`Hiq ${burgerLine(it).label} nga box-i`}
                           style={style}
                         >
                           {layers.map((l) => {
@@ -949,101 +930,150 @@ export function BoxBuilder() {
               </div>
             </div>
           </div>
-        </div>
-
-        {/* Phones: the intro under the closed box */}
-        {(phase === "intro" || phase === "opening") && (
-          <IntroCopy className="hk-intro hk-intro--narrow" onOpen={openBox} />
-        )}
-
-        {/* Phones: the shelves as tabs and a strip under the box */}
-        <div className="hk-strip">
-          <div className="hk-strip-tabs" role="tablist" aria-label="Menyja">
-            {shelves.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                role="tab"
-                aria-selected={state.tab === c.id}
-                className="hk-strip-tab"
-                onClick={() => commit({ ...live.current, tab: c.id })}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-          <div className="hk-strip-list" role="tabpanel">
-            {state.tab === "oferta"
-              ? offers.map((o) => <OfferButton key={o.id} o={o} disabled={!building} onPack={packOffer} strip />)
-              : shelfPicks(state.tab).map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className="hk-strip-item"
-                    data-pick={p.id}
-                    disabled={!building}
-                    onClick={(e) => pick(p.id, e.currentTarget)}
-                    onPointerDown={(e) => pickDown(e, p.id, true)}
-                    aria-label={`Vendos ${p.name} në box, ${p.price ? euro(p.price) : "falas"}`}
-                  >
-                    <span className="hk-strip-photo">
-                      <PickArt id={p.id} className="hk-strip-art" />
-                    </span>
-                    <span className="hk-strip-name">{p.name}</span>
-                    <span className="hk-strip-price">
-                      <b>{p.price ? euro(p.price) : "Falas"}</b>
-                    </span>
-                  </button>
-                ))}
-          </div>
-        </div>
-
-        {/* Bottom bar */}
-        <div className="hk-dock">
-          <p className="hk-hint">{hint}</p>
           <div className="hk-toast-slot" aria-live="polite" aria-atomic="true">
-            {state.toast && phase !== "intro" && (
+            {state.toast && !intro && (
               <span key={state.toast.key} className="hk-toast">
                 {state.toast.text}
               </span>
             )}
           </div>
-          <div className="hk-dock-actions">
-            <div
-              className="hk-room"
-              role="meter"
-              aria-label="Sa është mbushur box-i"
-              aria-valuemin={0}
-              aria-valuemax={CAPACITY}
-              aria-valuenow={used}
-              aria-valuetext={used >= CAPACITY ? "Plot" : `${Math.round((used / CAPACITY) * 100)}%`}
-              data-full={used >= CAPACITY ? "" : undefined}
-              style={{ ["--fill" as string]: Math.min(1, used / CAPACITY) }}
-            >
-              <span className="hk-room-label">{used >= CAPACITY ? "Plot" : "Vendi"}</span>
-              <span className="hk-room-bar" />
-            </div>
-            <button
-              type="button"
-              className="hk-undo"
-              onClick={undo}
-              disabled={!building || state.history.length === 0 || inFlight}
-            >
-              <span aria-hidden="true">↶</span> Kthe
-            </button>
-            <button
-              type="button"
-              className="hk-seal"
-              ref={sealRef}
-              onClick={closeBox}
-              disabled={!building || items.length === 0 || inFlight}
-            >
-              <span>Mbylle</span>
-              <RollingPrice cents={total} className="hk-seal-price" />
-              <span aria-hidden="true">↗</span>
-            </button>
-          </div>
         </div>
+
+        {/* The menu and the order */}
+        <aside className="hk-panel" aria-label="Menyja dhe porosia">
+          {intro ? (
+            <div className="hk-intro">
+              <p className="hk-intro-kicker">HOOK Fish &amp; Chips · Prishtinë</p>
+              <p className="hk-intro-title">Paketoje box-in tënd.</p>
+              <p className="hk-intro-text">
+                Zgjidh një pjatë të HOOK-ut ose shto vetë peshk, patate e salcë. Çdo gjë hyn në box ndaras, si te HOOK.
+              </p>
+              <button type="button" className="hk-btn-open" onClick={openBox}>
+                Hape box-in
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="hk-tabs" role="tablist" aria-label="Menyja">
+                {shelves.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={state.tab === c.id}
+                    className="hk-tab"
+                    onClick={() => commit({ ...live.current, tab: c.id })}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+              <p className="hk-tab-info">{tabInfo}</p>
+              <div className="hk-list" role="tabpanel" aria-label={tabInfo}>
+                {state.tab === "oferta" ? (
+                  <ul className="hk-cards hk-cards--offers">
+                    {offers.map((o) => (
+                      <li key={o.id}>
+                        <button
+                          type="button"
+                          className="hk-card hk-card--offer"
+                          disabled={!building}
+                          onClick={(e) => packOffer(o, e.currentTarget)}
+                          aria-label={`Shto ofertën ${o.name}, ${euro(o.price)}: ${packText(o)}`}
+                        >
+                          <span className="hk-card-photo">
+                            {/* eslint-disable-next-line @next/next/no-img-element -- small pre-sized cut-outs of HOOK's own plates */}
+                            <img src={`/hook/products/${o.id}.webp`} alt="" draggable={false} />
+                          </span>
+                          <span className="hk-card-name">{o.name}</span>
+                          <span className="hk-card-meta">{packText(o)}</span>
+                          <span className="hk-card-foot">
+                            <b>{euro(o.price)}</b>
+                            <span className="hk-card-add" aria-hidden="true">
+                              +
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : state.tab === "burger" ? (
+                  <BurgerCard disabled={!building} onAdd={packBurger} />
+                ) : (
+                  <ul className="hk-cards">{picks.filter((p) => p.shelf === state.tab).map(card)}</ul>
+                )}
+              </div>
+
+              <div className="hk-order">
+                <div className="hk-order-head">
+                  <p className="hk-order-title">Box-i yt{order.count > 0 && <span> · {order.count}</span>}</p>
+                  <button
+                    type="button"
+                    className="hk-undo"
+                    onClick={undo}
+                    disabled={!building || state.history.length === 0 || inFlight}
+                  >
+                    Kthe hapin
+                  </button>
+                </div>
+                {lines.length === 0 ? (
+                  <p className="hk-order-empty">Ende bosh. Zgjidh një ofertë ose shto diçka nga menyja.</p>
+                ) : (
+                  <ul className="hk-order-lines">
+                    {lines.map((l) => (
+                      <li key={l.key}>
+                        <span className="hk-order-name">
+                          <b>{l.qty}×</b> {l.label}
+                          {l.detail && <small>{l.detail}</small>}
+                        </span>
+                        <span className="hk-order-price">{l.cents ? euro(l.cents) : "falas"}</span>
+                        <span className="hk-step">
+                          <button
+                            type="button"
+                            onClick={() => removeLine(l.key)}
+                            disabled={!building || inFlight}
+                            aria-label={`Hiq një ${l.label}`}
+                          >
+                            −
+                          </button>
+                          {!isBurgerLine(l.key) && (
+                            <button
+                              type="button"
+                              onClick={(e) => addLine(l.key, e.currentTarget)}
+                              disabled={!building || inFlight}
+                              aria-label={`Shto edhe një ${l.label}`}
+                            >
+                              +
+                            </button>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {order.deals.map((d) => (
+                  <p key={d.name} className="hk-order-deal">
+                    <span>
+                      Oferta {d.name}
+                      {d.times > 1 ? ` ×${d.times}` : ""}
+                    </span>
+                    <span>−{euro(d.saved)}</span>
+                  </p>
+                ))}
+                <button
+                  type="button"
+                  className="hk-seal"
+                  ref={sealRef}
+                  onClick={closeBox}
+                  disabled={!building || items.length === 0 || inFlight}
+                >
+                  <span>Mbylle box-in</span>
+                  <RollingPrice cents={total} className="hk-seal-price" />
+                </button>
+              </div>
+            </>
+          )}
+        </aside>
 
         <Receipt
           open={phase === "receipt"}
@@ -1076,56 +1106,74 @@ function PickArt({ id, className }: { id: PickId; className?: string }) {
   return <PieceArt kind={id} seed={5} heap className={className} data-art="" />;
 }
 
-/** The round price sticker: "Falas" when it's free. */
-function Price({ cents }: { cents: number }) {
-  return (
-    <span className="hk-price" data-free={cents === 0 ? "" : undefined} aria-hidden="true">
-      <span>{cents ? euro(cents) : "Falas"}</span>
-    </span>
-  );
-}
-
-/** One of HOOK's plates, with its Wolt photo: a tap packs its pieces into the box. */
-function OfferButton({
-  o,
+/** The Fish Burger as you like it: what goes in, one fish or two, and a sauce. */
+function BurgerCard({
   disabled,
-  onPack,
-  strip,
+  onAdd,
 }: {
-  o: Offer;
   disabled: boolean;
-  onPack: (o: Offer, el: HTMLElement) => void;
-  strip?: boolean;
+  onAdd: (layers: (Filling | SauceId)[], name: string, cents: number, el: HTMLElement) => void;
 }) {
-  return (
-    <button
-      type="button"
-      className={strip ? "hk-strip-item hk-offer hk-offer--strip" : "hk-offer"}
-      disabled={disabled}
-      onClick={(e) => onPack(o, e.currentTarget)}
-      aria-label={`Paketo ofertën ${o.name}, ${euro(o.price)}: pjesët shkojnë në box një nga një`}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element -- small pre-sized cut-outs of HOOK's own plates */}
-      <img src={`/hook/products/${o.id}.webp`} alt="" draggable={false} />
-      <span className="hk-offer-name">{o.name}</span>
-      <b>{euro(o.price)}</b>
+  const [toppings, setToppings] = useState<Filling[]>(["lettuce", "tomato"]);
+  const [double, setDouble] = useState(false);
+  const [sauce, setSauce] = useState<SauceId | null>("mayo");
+  const has = (f: Filling) => toppings.includes(f);
+  const toggle = (f: Filling) => setToppings((t) => (t.includes(f) ? t.filter((x) => x !== f) : [...t, f]));
+  const cents =
+    pickById.bun.price + pickById.fish.price * (double ? 2 : 1) + (has("cheese") ? pickById.cheese.price : 0);
+  const name = double ? "Double Fish Burger" : "Fish Burger";
+  const layers: (Filling | SauceId)[] = [
+    ...(["lettuce", "tomato"] as Filling[]).filter(has),
+    "fish",
+    ...(double ? (["fish"] as Filling[]) : []),
+    ...(["cheese", "pickles"] as Filling[]).filter(has),
+    ...(sauce ? [sauce] : []),
+  ];
+  const chip = (label: string, on: boolean, click: () => void, extra?: string) => (
+    <button key={label} type="button" className="hk-chip" aria-pressed={on} onClick={click} disabled={disabled}>
+      {label}
+      {extra && <small>{extra}</small>}
     </button>
   );
-}
-
-function IntroCopy({ className, onOpen }: { className: string; onOpen: () => void }) {
   return (
-    <div className={className}>
-      <p className="hk-intro-title">
-        Ti e paketon.
-        <br />
-        Ne e skuqim.
-      </p>
-      <p className="hk-intro-text">
-        Patate, karkaleca, limon, salcë: secila ndaras, si te HOOK. Burgerin e ndërton vetë, shtresë pas shtrese.
-      </p>
-      <button type="button" className="hk-btn-open" onClick={onOpen}>
-        Hape box-in <span aria-hidden="true">↗</span>
+    <div className="hk-burger">
+      <div className="hk-burger-top">
+        <span className="hk-card-photo">
+          <BunArt className="hk-card-art" />
+        </span>
+        <div>
+          <p className="hk-card-name">{name}</p>
+          <p className="hk-card-meta">Buka e HOOK-ut, peshk i skuqur dhe çka do ti.</p>
+        </div>
+      </div>
+      <p className="hk-burger-label">Brenda</p>
+      <div className="hk-chips">
+        {(["lettuce", "tomato", "pickles", "cheese"] as Filling[]).map((f) =>
+          chip(
+            pickById[f].name,
+            has(f),
+            () => toggle(f),
+            pickById[f].price ? `+${euro(pickById[f].price)}` : undefined,
+          ),
+        )}
+      </div>
+      <p className="hk-burger-label">Peshku</p>
+      <div className="hk-chips">
+        {chip("Një", !double, () => setDouble(false))}
+        {chip("Dyfish", double, () => setDouble(true), `+${euro(pickById.fish.price)}`)}
+      </div>
+      <p className="hk-burger-label">Salca</p>
+      <div className="hk-chips">
+        {chip("Pa salcë", sauce === null, () => setSauce(null))}
+        {SAUCES.map((s) => chip(pickById[s].name, sauce === s, () => setSauce(s)))}
+      </div>
+      <button
+        type="button"
+        className="hk-burger-add"
+        disabled={disabled}
+        onClick={(e) => onAdd(layers, name, cents, e.currentTarget)}
+      >
+        Shto në box · {euro(cents)}
       </button>
     </div>
   );
