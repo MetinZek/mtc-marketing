@@ -242,12 +242,35 @@
     opacity: 0.6;
   }
   .hk-card-photo {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     height: 5.6rem;
     border-radius: 10px;
     background: var(--hk-soft);
+  }
+  /* how many of it are in the box already */
+  .hk-card-count {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    min-width: 1.45rem;
+    height: 1.45rem;
+    padding: 0 0.35rem;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--color-amber);
+    color: var(--color-navy);
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1;
+    box-shadow: 0 0 0 2px #fff;
+    animation: hk-count-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.5) both;
+  }
+  .hk-card[data-in] {
+    border-color: var(--color-amber);
   }
   .hk-card-art {
     display: block;
@@ -429,8 +452,31 @@
   }
   .hk-order-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
+    gap: 0.8rem;
+  }
+  /* how full the box is */
+  .hk-fill {
+    flex: 1;
+    max-width: 7.5rem;
+    height: 6px;
+    margin-right: auto;
+    border-radius: 999px;
+    background: var(--hk-soft);
+    overflow: hidden;
+  }
+  .hk-fill > i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-amber);
+    transition:
+      width 0.45s cubic-bezier(0.3, 0.9, 0.3, 1),
+      background-color 0.3s;
+  }
+  .hk-fill[data-level="full"] > i {
+    background: #e8503a;
   }
   .hk-order-title {
     font-weight: 700;
@@ -634,6 +680,16 @@
   .hk-scene[data-phase="reopening"] .hk-item {
     opacity: 1;
     transition-delay: 0.1s;
+  }
+
+  /* ---- The 3D layer over the box: steam, crumbs, specks of light, confetti ---- */
+  .hk-fx {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 6;
+    pointer-events: none;
   }
 
   /* ---- The box ------------------------------------------------------ */
@@ -1071,6 +1127,10 @@
     .hk-toast-slot {
       top: 0.6rem;
     }
+    .hk-toast {
+      font-size: 0.82rem;
+      padding: 0.45rem 0.9rem;
+    }
     .hk-panel {
       border-radius: 18px 18px 0 0;
     }
@@ -1200,6 +1260,11 @@
   }
 }
 
+@keyframes hk-count-pop {
+  from {
+    scale: 0.4;
+  }
+}
 @keyframes hk-toast-in {
   from {
     opacity: 0;

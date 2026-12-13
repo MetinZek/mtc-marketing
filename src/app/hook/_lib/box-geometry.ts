@@ -24,6 +24,9 @@ const COS_E = Math.cos(ELEVATION);
 const CAM_Y = TARGET_Y + DISTANCE * SIN_E;
 const CAM_Z = DISTANCE * COS_E;
 
+/** The same camera for the 3D layer: where it stands, how far it looks down, its focal length in art units. */
+export const CAMERA = { y: CAM_Y, z: CAM_Z, elevation: ELEVATION, focal: FOCAL } as const;
+
 /** Outer width, depth and wall height; wall thickness. One big compartment, like HOOK's real box. */
 export const BOX = { w: 560, d: 321, h: 112, t: 6 } as const;
 

@@ -19,7 +19,8 @@ import {
   type Shelf,
 } from "../_data/menu";
 import { euro, venue } from "../_data/venue";
-import { BED, DROP_ZONE, LID_CENTRE, LID_OPEN, VIEW, inside, unproject } from "../_lib/box-geometry";
+import { BED, DROP_ZONE, LID_CENTRE, LID_OPEN, VIEW, inside, project, scaleAt, unproject } from "../_lib/box-geometry";
+import { createFx, type Fx, type HotSpot } from "../_lib/fx3d";
 import { arc, hopOut, jolt, land, makeFlyer, popIn, pour, reducedMotion, slideHome } from "../_lib/fly";
 import { burgerLine, orderText, receipt } from "../_lib/order";
 import {
@@ -117,6 +118,33 @@ const withToast = (text: string) => ({ key: ++toastKey, text });
 /** Ids of the drawings that make up the box's content (a burger is its layers). */
 const keyOf = (it: Item) => `i${it.uid}`;
 const layerKey = (l: Layer) => `l${l.uid}`;
+
+/** What steams in the box: anything fried, and the loaded fries beside it. */
+const HOT = new Set<ItemKind>(["fries", "fillet", "fingers", "nuggets", "crispy", "grilled", "rings", "burger"]);
+const isHot = (it: Item) => HOT.has(it.kind) || isTray(it.kind);
+
+/** Where steam comes off a thing, in world units: the top of its picture, about as wide. */
+function spotOf(it: Item): HotSpot {
+  const r = sprite(it).rect;
+  const id = keyOf(it);
+  const cx = r.left + r.width / 2;
+  const top = r.top + r.height * 0.3;
+  if (it.side !== undefined) {
+    const y = 60;
+    const p = unproject(cx, top, y);
+    return { id, x: p.x, y, z: p.z, r: (r.width / scaleAt(p.z, y)) * 0.28 };
+  }
+  const y0 = BED + it.lift;
+  const base = project(it.x, y0, it.z)[1];
+  const perUnit = base - project(it.x, y0 + 1, it.z)[1];
+  const y = y0 + Math.max(0, (base - top) / perUnit);
+  return { id, x: it.x, y, z: it.z, r: (r.width / scaleAt(it.z, y0)) * 0.28 };
+}
+
+/** How many of a thing from the menu are in the box (dip cups by their sauce). */
+function countOf(items: Item[], id: PickId) {
+  return items.filter((it) => (it.kind === "dip" ? it.sauce === id : it.kind === id)).length;
+}
 const keysOf = (items: Item[]) =>
   items.flatMap((it) => (it.kind === "burger" ? (it.layers ?? []).map(layerKey) : [keyOf(it)]));
 
@@ -208,6 +236,10 @@ export function BoxBuilder() {
   const justDragged = useRef(false);
   const lidBusy = useRef(false);
   const packing = useRef(false);
+  /** The tip about taking things out, told once. */
+  const tipped = useRef(false);
+  const fxCanvas = useRef<HTMLCanvasElement>(null);
+  const fx = useRef<Fx | null>(null);
 
   const commit = (next: State) => {
     live.current = next;
@@ -326,6 +358,7 @@ export function BoxBuilder() {
             fl.style.visibility = "";
             void arc(fl, from, to, f.dropped ? { duration: 420, spin: 4 } : { duration: 560, spin: 12 }).then(() => {
               if (boxRef.current) jolt(boxRef.current, 0.35);
+              fxLand(f.key);
               done();
             });
           }, i * gap);
@@ -343,8 +376,15 @@ export function BoxBuilder() {
       flyer.remove();
       arrived(f.key, target);
       land(target);
+      fxLand(f.key);
       if (boxRef.current) jolt(boxRef.current);
     });
+  }
+
+  /** Crumbs and a puff where a thing just landed, and steam if it's hot. */
+  function fxLand(key: string) {
+    const it = live.current.items.find((x) => keyOf(x) === key || x.layers?.some((l) => layerKey(l) === key));
+    if (it && fx.current) fx.current.land(spotOf(it), it.kind !== "dip" && it.kind !== "lemon");
   }
 
   useLayoutEffect(() => {
@@ -480,6 +520,11 @@ export function BoxBuilder() {
       list = [...list, it];
       fly(keyOf(it));
     }
+    // Once there's a little in it, say how to take things back out.
+    if (!tipped.current && !o.quiet && list.length === 2) {
+      tipped.current = true;
+      toast = "Për ta hequr diçka, prek ushqimin në box.";
+    }
 
     queue.current.push(...flights);
     commit({
@@ -536,7 +581,7 @@ export function BoxBuilder() {
         put(step.id, { from, pour: art ?? undefined, asDip: step.asDip, quiet: true });
         if (i === steps.length - 1) {
           packing.current = false;
-          say(`${o.name} në box (${euro(o.price)}). Tash ndrysho si të duash!`);
+          say(`${o.name} në box (${euro(o.price)})!`);
         }
       }, when);
     });
@@ -689,7 +734,9 @@ export function BoxBuilder() {
       const start = performance.now();
       const step = (now: number) => {
         const t = Math.min(1, (now - start) / ms);
-        applyLid(box, from + (to - from) * ease(t));
+        const theta = from + (to - from) * ease(t);
+        applyLid(box, theta);
+        fx.current?.setLid(theta);
         if (t < 1) requestAnimationFrame(step);
         else resolve();
       };
@@ -709,7 +756,7 @@ export function BoxBuilder() {
     }
     void swingLid(0, LID_OPEN, 900, easeOutBack).then(() => {
       lidBusy.current = false;
-      commit({ ...live.current, phase: "build", toast: withToast("Box-i është hapur. Paketoje vetë!") });
+      commit({ ...live.current, phase: "build", toast: withToast("Box-i është hapur. Prek diçka nga menyja!") });
     });
   }
 
@@ -718,6 +765,7 @@ export function BoxBuilder() {
     commit({ ...live.current, phase: "closing" });
     void swingLid(LID_OPEN, 0, 620, easeIn).then(() => {
       lidBusy.current = false;
+      fx.current?.shut();
       if (boxRef.current && !reducedMotion()) jolt(boxRef.current);
       commit({ ...live.current, phase: "receipt" });
     });
@@ -820,37 +868,87 @@ export function BoxBuilder() {
     }
   }
 
-  /* ---- Render ------------------------------------------------------- */
+  /* ---- The 3D layer -------------------------------------------------- */
   const theta = phase === "build" || phase === "closing" ? LID_OPEN : 0;
+  /** Tell it where the lid is and what's steaming. */
+  const syncFx = useEffectEvent(() => {
+    fx.current?.setLid(theta);
+    fx.current?.setSources(phase === "build" ? items.filter(isHot).map(spotOf) : []);
+  });
+  useEffect(() => syncFx(), [phase, items]);
+  useEffect(() => {
+    if (phase === "sent") fx.current?.confetti();
+  }, [phase]);
+  // three.js comes in once the page is up; without WebGL (or with less motion asked for) there's simply no 3D layer.
+  useEffect(() => {
+    const canvas = fxCanvas.current;
+    if (!canvas || reducedMotion()) return;
+    let gone = false;
+    const frame = () => {
+      const box = boxRef.current;
+      return box ? { box: box.getBoundingClientRect(), view: canvas.getBoundingClientRect() } : null;
+    };
+    const t = window.setTimeout(() => {
+      void createFx(canvas, frame)
+        .then((made) => {
+          if (gone) made?.dispose();
+          else {
+            fx.current = made;
+            syncFx();
+          }
+        })
+        .catch(() => undefined);
+    }, 250);
+    return () => {
+      gone = true;
+      window.clearTimeout(t);
+      fx.current?.dispose();
+      fx.current = null;
+    };
+  }, []);
+
+  /* ---- Render ------------------------------------------------------- */
   const intro = phase === "intro" || phase === "opening";
   const order = receipt(items);
   const lines = order.groups.flatMap((g) => g.lines);
 
-  const card = (p: Pick) => (
-    <li key={p.id}>
-      <button
-        type="button"
-        className="hk-card"
-        data-pick={p.id}
-        disabled={!building}
-        onClick={(e) => pick(p.id, e.currentTarget)}
-        onPointerDown={(e) => pickDown(e, p.id)}
-        aria-label={`Shto ${p.name}${p.note ? ` (${p.note})` : ""}, ${p.price ? euro(p.price) : "falas"}`}
-      >
-        <span className="hk-card-photo">
-          <PickArt id={p.id} className="hk-card-art" />
-        </span>
-        <span className="hk-card-name">{p.name}</span>
-        <span className="hk-card-meta">{p.note ?? (isTray(p.id) ? "Anash box-it" : isSauce(p.id) ? "Gotë" : "")}</span>
-        <span className="hk-card-foot">
-          <b>{p.price ? euro(p.price) : "Falas"}</b>
-          <span className="hk-card-add" aria-hidden="true">
-            +
+  const card = (p: Pick) => {
+    const n = countOf(items, p.id);
+    return (
+      <li key={p.id}>
+        <button
+          type="button"
+          className="hk-card"
+          data-pick={p.id}
+          data-in={n > 0 ? "" : undefined}
+          disabled={!building}
+          onClick={(e) => pick(p.id, e.currentTarget)}
+          onPointerDown={(e) => pickDown(e, p.id)}
+          aria-label={`Shto ${p.name}${p.note ? ` (${p.note})` : ""}, ${p.price ? euro(p.price) : "falas"}${n > 0 ? `; ${n} në box` : ""}`}
+        >
+          <span className="hk-card-photo">
+            <PickArt id={p.id} className="hk-card-art" />
+            {n > 0 && (
+              <span key={n} className="hk-card-count" aria-hidden="true">
+                {n}
+              </span>
+            )}
           </span>
-        </span>
-      </button>
-    </li>
-  );
+          <span className="hk-card-name">{p.name}</span>
+          <span className="hk-card-meta">
+            {p.note ?? (isTray(p.id) ? "Anash box-it" : isSauce(p.id) ? "Gotë" : "")}
+          </span>
+          <span className="hk-card-foot">
+            <b>{p.price ? euro(p.price) : "Falas"}</b>
+            <span className="hk-card-add" aria-hidden="true">
+              +
+            </span>
+          </span>
+        </button>
+      </li>
+    );
+  };
+  const fill = Math.min(1, roomUsed(items) / CAPACITY);
 
   return (
     <>
@@ -935,6 +1033,7 @@ export function BoxBuilder() {
               <button type="button" className="hk-box-open" onClick={openBox} aria-label="Hape box-in" />
             )}
           </div>
+          <canvas className="hk-fx" ref={fxCanvas} aria-hidden="true" />
           <div className="hk-toast-slot" aria-live="polite" aria-atomic="true">
             {state.toast && !intro && (
               <span key={state.toast.key} className="hk-toast">
@@ -1008,6 +1107,19 @@ export function BoxBuilder() {
               <div className="hk-order">
                 <div className="hk-order-head">
                   <p className="hk-order-title">Box-i yt{order.count > 0 && <span> · {order.count}</span>}</p>
+                  <span
+                    className="hk-fill"
+                    role="meter"
+                    aria-label="Sa është mbushur box-i"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(fill * 100)}
+                    aria-valuetext={fill >= 1 ? "Plot" : `${Math.round(fill * 100)}% plot`}
+                    data-level={fill >= 1 ? "full" : fill >= 0.75 ? "high" : undefined}
+                    title={fill >= 1 ? "Box-i është plot" : `${Math.round(fill * 100)}% plot`}
+                  >
+                    <i style={{ width: `${fill * 100}%` }} />
+                  </span>
                   <button
                     type="button"
                     className="hk-undo"
