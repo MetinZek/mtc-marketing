@@ -91,6 +91,9 @@ const initial: State = {
   plan: 0,
 };
 
+/** Where the hook's bend sits on hook-rope.svg, in hook widths down from the top of the rope. */
+const BEND = 17.632;
+
 /** A fresh random number for a box's layout or a portion's look (only ever called from handlers). */
 const fresh = () => Math.floor(Math.random() * 1e6);
 
@@ -185,8 +188,6 @@ type PutOptions = {
   drop?: { x: number; y: number };
   /** Sauce into a dip cup even if a burger is open (the plates' dips). */
   asDip?: boolean;
-  /** No toast (a plate packing itself says its own). */
-  quiet?: boolean;
 };
 
 type Drag = {
@@ -244,8 +245,6 @@ export function BoxBuilder() {
   const justDragged = useRef(false);
   const lidBusy = useRef(false);
   const packing = useRef(false);
-  /** The tip about taking things out, told once. */
-  const tipped = useRef(false);
   const fxCanvas = useRef<HTMLCanvasElement>(null);
   const fx = useRef<Fx | null>(null);
 
@@ -423,7 +422,6 @@ export function BoxBuilder() {
     };
     const next = () => ++uid.current;
     let list = s.items;
-    let toast = p.toast;
     const full = () => {
       say(`S'ka më vend për ${p.name} në box. Hiq diçka ose mbylle.`);
       return false;
@@ -452,7 +450,6 @@ export function BoxBuilder() {
         const layer: Layer = { uid: next(), kind: "sauce", sauce: id };
         list = addLayer(list, burger.uid, layer);
         fly(layerKey(layer), { pour: o.pour });
-        toast = `${p.name} mbi burger. Mmm!`;
       } else {
         if (list.filter((it) => it.kind === "dip").length >= MAX_DIPS) {
           say("Katër salca mjaftojnë për një box!");
@@ -467,7 +464,6 @@ export function BoxBuilder() {
         };
         list = [...list, it];
         fly(keyOf(it));
-        toast = `${p.name} në gotë, për ta ngjyer.`;
       }
     } else if (isLayer(id)) {
       let burger = openBurger(list);
@@ -479,7 +475,6 @@ export function BoxBuilder() {
         const layer: Layer = { uid: next(), kind: "crown" };
         list = addLayer(list, burger.uid, layer);
         fly(layerKey(layer));
-        toast = `${burgerLine(burger).label} gati! Buka sipër.`;
       } else {
         if (!burger) {
           if (list.filter((it) => it.kind === "burger").length >= MAX_BURGERS) {
@@ -497,7 +492,6 @@ export function BoxBuilder() {
           };
           list = [...list, burger];
           fly(layerKey(bun));
-          if (id !== "bun") toast = `Së pari buka poshtë, pastaj ${p.name.toLowerCase()}.`;
         }
         if (id !== "bun") {
           const fillings = (burger.layers ?? []).filter((l) => l.kind !== "bun" && l.kind !== "sauce").length;
@@ -518,20 +512,13 @@ export function BoxBuilder() {
         return false;
       }
       const it: Item = { uid: next(), kind: id, seed: fresh(), ...at };
-      toast = `${p.name} anash box-it, në kutinë e vet.`;
       list = [...list, it];
       fly(keyOf(it));
     } else {
       if (!fits(list, id)) return full();
       const it: Item = { uid: next(), kind: id, ...withSeed(list, id, target, s.plan) };
-      if (list.some((x) => x.kind === id)) toast = `${p.name}, edhe një porcion!`;
       list = [...list, it];
       fly(keyOf(it));
-    }
-    // Once there's a little in it, say how to take things back out.
-    if (!tipped.current && !o.quiet && list.length === 2) {
-      tipped.current = true;
-      toast = "Për ta hequr diçka, prek ushqimin në box.";
     }
 
     queue.current.push(...flights);
@@ -540,7 +527,8 @@ export function BoxBuilder() {
       items: list,
       history: [...s.history, s.items],
       flying: [...s.flying, ...flights.map((f) => f.key)],
-      toast: o.quiet ? s.toast : withToast(toast),
+      // a warning from before is done with
+      toast: null,
     });
     return true;
   }
@@ -576,7 +564,6 @@ export function BoxBuilder() {
       return;
     }
     packing.current = true;
-    say(`Po paketoj ${o.name}…`);
     // One after the other; a portion that flies in piece by piece gets a little longer.
     const quick = reducedMotion();
     let at = 0;
@@ -586,11 +573,8 @@ export function BoxBuilder() {
       window.setTimeout(() => {
         const art = visibleArt(sceneRef.current, step.id);
         const from = (art ?? source).getBoundingClientRect();
-        put(step.id, { from, pour: art ?? undefined, asDip: step.asDip, quiet: true });
-        if (i === steps.length - 1) {
-          packing.current = false;
-          say(`${o.name} në box (${euro(o.price)})!`);
-        }
+        put(step.id, { from, pour: art ?? undefined, asDip: step.asDip });
+        if (i === steps.length - 1) packing.current = false;
       }, when);
     });
   }
@@ -603,8 +587,7 @@ export function BoxBuilder() {
     if (!it) return;
     keysOf([it]).forEach(hop);
     const list = s.items.filter((x) => x.uid !== itemUid);
-    const text = `${it.kind === "burger" ? burgerLine(it).label : it.kind === "dip" ? pickById[it.sauce!].name : pickById[it.kind].name}, jashtë.`;
-    commit({ ...s, items: list, history: [...s.history, s.items], toast: withToast(text) });
+    commit({ ...s, items: list, history: [...s.history, s.items], toast: null });
   }
 
   /** "−" on a line of the order: the last one of it comes out. */
@@ -644,7 +627,7 @@ export function BoxBuilder() {
     const then = new Set(keysOf(prev));
     now.forEach((k) => !then.has(k) && hop(k));
     if (!reducedMotion()) pops.current.push(...[...then].filter((k) => !now.has(k)));
-    commit({ ...s, items: prev, history: s.history.slice(0, -1), toast: withToast("U kthye një hap prapa.") });
+    commit({ ...s, items: prev, history: s.history.slice(0, -1), toast: null });
   }
 
   /* ---- Dragging things over the box --------------------------------- */
@@ -763,7 +746,7 @@ export function BoxBuilder() {
     const open = () =>
       void swingLid(0, LID_OPEN, 900, easeOutBack).then(() => {
         lidBusy.current = false;
-        commit({ ...live.current, phase: "build", toast: withToast("Box-i është hapur. Prek diçka nga menyja!") });
+        commit({ ...live.current, phase: "build" });
       });
     const sheet = sheetRef.current;
     const hello = helloRef.current;
@@ -797,11 +780,16 @@ export function BoxBuilder() {
       .then(() => {
         setRevealed(true);
         window.setTimeout(open, 250);
-        return pull.animate([{ translate: "0 0" }, { translate: "0 -120svh" }], {
-          duration: 800,
-          easing: "cubic-bezier(.12,0,.39,0)",
-          fill: "forwards",
-        }).finished;
+        // Out from behind the card's edge first, whole again, then up and away.
+        const hidden = pull.offsetHeight - (pull.offsetWidth * BEND - 6);
+        return pull.animate(
+          [
+            { translate: "0 0", clipPath: `inset(0 0 ${hidden}px 0)` },
+            { translate: `0 ${-hidden}px`, clipPath: "inset(0 0 0px 0)", offset: 0.25 },
+            { translate: "0 -120svh", clipPath: "inset(0 0 0px 0)" },
+          ],
+          { duration: 950, easing: "cubic-bezier(.33,0,.67,1)", fill: "forwards" },
+        ).finished;
       })
       .then(() => (pull.style.visibility = ""));
   }
@@ -839,7 +827,6 @@ export function BoxBuilder() {
       ...s,
       items: list,
       history: [...s.history, s.items],
-      toast: withToast("Burgerit i vura bukën sipër. Po e mbyll!"),
     });
     window.setTimeout(shut, reducedMotion() ? 0 : 650);
   }
@@ -850,7 +837,7 @@ export function BoxBuilder() {
     commit({ ...live.current, phase: "reopening" });
     void swingLid(0, LID_OPEN, 800, easeOutBack).then(() => {
       lidBusy.current = false;
-      commit({ ...live.current, phase: "build", toast: withToast("Box-i u hap sërish. Vazhdo!") });
+      commit({ ...live.current, phase: "build" });
       // The receipt's buttons are gone; carry on from the dock.
       requestAnimationFrame(() => sealRef.current?.focus({ preventScroll: true }));
     });
@@ -900,7 +887,6 @@ export function BoxBuilder() {
       mode: live.current.mode,
       tab: live.current.tab,
       plan: fresh(),
-      toast: withToast("Box i ri, bosh e gati. Paketoje!"),
     });
     if (box && !reducedMotion()) {
       box.animate(

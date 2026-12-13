@@ -188,12 +188,13 @@
   .hk-hello-hook {
     position: absolute;
     left: calc(50% - var(--w) * 0.5108);
-    top: calc(40% - var(--w) * 8.98);
+    top: calc(40% - var(--w) * 17.632);
     width: var(--w);
     height: auto;
     max-width: none;
     transform-origin: 55% 0;
     animation: hk-sway 3.2s ease-in-out infinite;
+    will-change: translate, rotate;
     filter: drop-shadow(0 10px 12px rgb(0 0 0 / 0.3));
     pointer-events: none;
   }
@@ -250,13 +251,14 @@
     --w: clamp(96px, 13vh, 132px);
     position: absolute;
     left: calc(50% - var(--w) * 0.5108);
-    top: calc(var(--w) * -8.98 + 6px);
+    top: calc(var(--w) * -17.632 + 6px);
     width: var(--w);
     height: auto;
     max-width: none;
     z-index: 30;
     /* the card's edge sits in the bend: what's below the edge is behind the card */
-    clip-path: inset(0 0 calc(100% - var(--w) * 8.98 + 6px) 0);
+    clip-path: inset(0 0 calc(100% - var(--w) * 17.632 + 6px) 0);
+    will-change: translate;
     visibility: hidden;
     pointer-events: none;
     filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.28));
@@ -1058,7 +1060,7 @@
   .hk-hookline img {
     position: absolute;
     left: -3.065em;
-    top: -53.9em;
+    top: -105.79em;
     width: 6em;
     max-width: none;
     height: auto;
@@ -1528,10 +1530,10 @@
 @keyframes hk-sway {
   0%,
   100% {
-    rotate: -0.7deg;
+    rotate: -0.35deg;
   }
   50% {
-    rotate: 0.7deg;
+    rotate: 0.35deg;
   }
 }
 @keyframes hk-swing {

@@ -30,8 +30,6 @@ export type Pick = {
   price: number;
   /** "6 copë": what one tap puts in. */
   note?: string;
-  /** What the toast says when it lands. */
-  toast: string;
 };
 
 export const shelves: { id: Shelf; label: string }[] = [
@@ -43,35 +41,32 @@ export const shelves: { id: Shelf; label: string }[] = [
 ];
 
 export const picks: Pick[] = [
-  { id: "fillet", name: "Fillet peshku", shelf: "peshk", price: 390, toast: "Fileto e artë, krokante." },
-  { id: "fingers", name: "Fish Fingers", shelf: "peshk", price: 390, note: "5 copë", toast: "Pesë fish fingers!" },
+  { id: "fillet", name: "Fillet peshku", shelf: "peshk", price: 390 },
+  { id: "fingers", name: "Fish Fingers", shelf: "peshk", price: 390, note: "5 copë" },
   {
     id: "nuggets",
     name: "Hook Nuggets",
     shelf: "peshk",
     price: 390,
     note: "6 copë",
-    toast: "Nuggets peshku, gjashtë copë.",
   },
-  { id: "crispy", name: "Crispy Shrimp", shelf: "peshk", price: 590, note: "6 copë", toast: "Karkaleca krokantë!" },
+  { id: "crispy", name: "Crispy Shrimp", shelf: "peshk", price: 590, note: "6 copë" },
   {
     id: "grilled",
     name: "Grilled Shrimp",
     shelf: "peshk",
     price: 490,
     note: "5 copë",
-    toast: "Karkaleca në skarë, me piper.",
   },
-  { id: "fries", name: "Patate", shelf: "anash", price: 150, toast: "Patate të freskëta." },
-  { id: "rings", name: "Onion Rings", shelf: "anash", price: 150, note: "5 copë", toast: "Onion rings, rrumbullak." },
-  { id: "lemon", name: "Limon", shelf: "anash", price: 0, toast: "Një fetë limon. Falas!" },
+  { id: "fries", name: "Patate", shelf: "anash", price: 150 },
+  { id: "rings", name: "Onion Rings", shelf: "anash", price: 150, note: "5 copë" },
+  { id: "lemon", name: "Limon", shelf: "anash", price: 0 },
   {
     id: "parmesan-box",
     name: "Parmesan Box",
     shelf: "anash",
     price: 270,
     note: "me parmezan",
-    toast: "Patate me parmezan, në kutinë e vet.",
   },
   {
     id: "spicy-box",
@@ -79,7 +74,6 @@ export const picks: Pick[] = [
     shelf: "anash",
     price: 270,
     note: "me spicy",
-    toast: "Spicy Box! Patate që djegin pak.",
   },
   {
     id: "ketchup-box",
@@ -87,7 +81,6 @@ export const picks: Pick[] = [
     shelf: "anash",
     price: 270,
     note: "me ketchup",
-    toast: "Ketchup Box, patate me ketchup.",
   },
   {
     id: "tartar-box",
@@ -95,7 +88,6 @@ export const picks: Pick[] = [
     shelf: "anash",
     price: 270,
     note: "me tartar",
-    toast: "Tartar Box, patate me tartar.",
   },
   {
     id: "mayo-box",
@@ -103,19 +95,18 @@ export const picks: Pick[] = [
     shelf: "anash",
     price: 270,
     note: "me majonezë",
-    toast: "Mayo Box, me majonezë.",
   },
-  { id: "bun", name: "Bukë", shelf: "burger", price: 100, toast: "Buka poshtë. Tash ndërtoje!" },
-  { id: "lettuce", name: "Sallatë", shelf: "burger", price: 0, toast: "Sallatë e freskët." },
-  { id: "tomato", name: "Domate", shelf: "burger", price: 0, toast: "Domate." },
-  { id: "pickles", name: "Kastravec", shelf: "burger", price: 0, toast: "Kastravec turshi." },
-  { id: "cheese", name: "Djathë", shelf: "burger", price: 50, toast: "Djathë që shkrin." },
-  { id: "fish", name: "Peshk", shelf: "burger", price: 160, toast: "Peshku i skuqur, në mes." },
-  { id: "ketchup", name: "Ketchup", shelf: "salca", price: 50, toast: "Ketchup." },
-  { id: "mayo", name: "Majonezë", shelf: "salca", price: 50, toast: "Majonezë." },
-  { id: "tartar", name: "Tartar", shelf: "salca", price: 50, toast: "Tartar, klasiku me peshk." },
-  { id: "spicy", name: "Spicy", shelf: "salca", price: 50, toast: "Spicy. Kujdes, djeg!" },
-  { id: "chilli", name: "Sweet Chilli", shelf: "salca", price: 50, toast: "Sweet chilli." },
+  { id: "bun", name: "Bukë", shelf: "burger", price: 100 },
+  { id: "lettuce", name: "Sallatë", shelf: "burger", price: 0 },
+  { id: "tomato", name: "Domate", shelf: "burger", price: 0 },
+  { id: "pickles", name: "Kastravec", shelf: "burger", price: 0 },
+  { id: "cheese", name: "Djathë", shelf: "burger", price: 50 },
+  { id: "fish", name: "Peshk", shelf: "burger", price: 160 },
+  { id: "ketchup", name: "Ketchup", shelf: "salca", price: 50 },
+  { id: "mayo", name: "Majonezë", shelf: "salca", price: 50 },
+  { id: "tartar", name: "Tartar", shelf: "salca", price: 50 },
+  { id: "spicy", name: "Spicy", shelf: "salca", price: 50 },
+  { id: "chilli", name: "Sweet Chilli", shelf: "salca", price: 50 },
 ];
 
 export const pickById = Object.fromEntries(picks.map((p) => [p.id, p])) as Record<PickId, Pick>;
