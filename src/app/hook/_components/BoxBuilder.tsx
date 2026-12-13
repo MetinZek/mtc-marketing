@@ -101,15 +101,6 @@ const MAX_BURGERS = 2;
 /** A line of the order list that stands for one burger: no "+" for it. */
 const isBurgerLine = (key: string) => /^b\d+$/.test(key);
 
-/** What each menu tab is, in a line. */
-const TAB_INFO: Record<Shelf, string> = {
-  oferta: "Pjatat e HOOK-ut, gati me një prekje. Pastaj ndryshoji si të duash.",
-  peshk: "Peshk e karkaleca, secili ndaras në box.",
-  anash: "Patate, onion rings dhe limon. Patatet me salcë rrinë anash box-it.",
-  salca: "Gota me salcë për ngjyerje.",
-  burger: "Fish Burger, ashtu si e do.",
-};
-
 /** What one of HOOK's plates holds, in words. */
 const packText = (o: Offer) =>
   o.pack.map((part) => (typeof part === "object" ? "Fish Burger" : pickById[part].name)).join(" · ");
@@ -834,7 +825,6 @@ export function BoxBuilder() {
   const intro = phase === "intro" || phase === "opening";
   const order = receipt(items);
   const lines = order.groups.flatMap((g) => g.lines);
-  const tabInfo = TAB_INFO[state.tab];
 
   const card = (p: Pick) => (
     <li key={p.id}>
@@ -958,12 +948,8 @@ export function BoxBuilder() {
         <aside className="hk-panel" aria-label="Menyja dhe porosia">
           {intro ? (
             <div className="hk-intro">
-              <p className="hk-intro-kicker">HOOK Fish &amp; Chips · Prishtinë</p>
               <p className="hk-intro-title">Paketoje box-in tënd.</p>
-              <p className="hk-intro-text">
-                Zgjidh një pjatë të HOOK-ut ose shto vetë peshk, patate e salcë. Çdo gjë hyn në box ndaras, si te HOOK.
-                Prek box-in për ta hapur.
-              </p>
+              <p className="hk-intro-text">Zgjidh nga menyja, e ne e vendosim në box.</p>
               <button type="button" className="hk-btn-open" onClick={openBox}>
                 Hape box-in
               </button>
@@ -984,8 +970,7 @@ export function BoxBuilder() {
                   </button>
                 ))}
               </div>
-              <p className="hk-tab-info">{tabInfo}</p>
-              <div className="hk-list" role="tabpanel" aria-label={tabInfo}>
+              <div className="hk-list" role="tabpanel" aria-label={shelves.find((c) => c.id === state.tab)?.label}>
                 {state.tab === "oferta" ? (
                   <ul className="hk-cards hk-cards--offers">
                     {offers.map((o) => (
