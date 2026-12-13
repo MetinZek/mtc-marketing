@@ -173,3 +173,136 @@ export function popIn(el: Element) {
     { duration: 420, easing: "ease-out" },
   );
 }
+
+let netId = 0;
+
+/** Where a drawing's content really is on screen (its box has room around it). */
+export function contentRect(art: Element) {
+  const parts = art.querySelectorAll("[data-piece]");
+  const list = parts.length > 0 ? Array.from(parts) : Array.from(art.children).filter((c) => c.tagName !== "defs");
+  let l = Infinity;
+  let t = Infinity;
+  let r = -Infinity;
+  let b = -Infinity;
+  for (const el of list) {
+    const q = el.getBoundingClientRect();
+    if (q.width === 0 && q.height === 0) continue;
+    l = Math.min(l, q.left);
+    t = Math.min(t, q.top);
+    r = Math.max(r, q.right);
+    b = Math.max(b, q.bottom);
+  }
+  return l < r ? new DOMRect(l, t, r - l, b - t) : art.getBoundingClientRect();
+}
+
+/**
+ * A fishing net with a copy of `art` in it, hanging on its rope, drawn in
+ * `layer` so that the copy sits exactly on `to` (screen px) and the bag
+ * fits round `hug` (where the food really is). The net is a bag gathered at
+ * the top: cords behind the food, the food, cords in front. Returns the net
+ * and the food in it (hidden until it's caught).
+ */
+export function makeNet(layer: HTMLElement, art: Element, to: DOMRect, hug: DOMRect = to) {
+  const id = `hk-net-${++netId}`;
+  // the photos have a soft edge of nothing round them: the net hugs the food, not that
+  hug = new DOMRect(hug.left + hug.width * 0.09, hug.top + hug.height * 0.1, hug.width * 0.82, hug.height * 0.84);
+  const padX = Math.max(6, hug.width * 0.05);
+  const padTop = Math.max(24, hug.height * 0.4);
+  const padBot = Math.max(4, hug.height * 0.04);
+  const W = hug.width + padX * 2;
+  const H = hug.height + padTop + padBot;
+  const left = hug.left - padX;
+  const top = hug.top - padTop;
+  const cx = W / 2;
+  const cy = padTop * 0.22;
+  const n = (v: number) => Math.round(v * 10) / 10;
+  const bag =
+    `M${n(cx)} ${n(cy)} C${n(W * 0.12)} ${n(cy + H * 0.1)} 0 ${n(H * 0.45)} ${n(W * 0.03)} ${n(H * 0.72)} ` +
+    `C${n(W * 0.06)} ${n(H * 0.97)} ${n(W * 0.25)} ${n(H)} ${n(cx)} ${n(H)} ` +
+    `C${n(W * 0.75)} ${n(H)} ${n(W * 0.94)} ${n(H * 0.97)} ${n(W * 0.97)} ${n(H * 0.72)} ` +
+    `C${n(W)} ${n(H * 0.45)} ${n(W * 0.88)} ${n(cy + H * 0.1)} ${n(cx)} ${n(cy)} Z`;
+  const cell = n(Math.max(8, Math.min(18, hug.width / 9)));
+  // the cords that run from the knot at the top down round the bag
+  const cords = [0.18, 0.34, 0.5, 0.66, 0.82]
+    .map((k) => {
+      const x = W * k;
+      const bulge = (k - 0.5) * W * 0.5;
+      return `M${n(cx)} ${n(cy)} C${n(cx + bulge * 1.6)} ${n(cy + H * 0.25)} ${n(x + bulge * 0.5)} ${n(H * 0.7)} ${n(x)} ${n(H - Math.abs(k - 0.5) * H * 0.12)}`;
+    })
+    .join("");
+  const mesh = (opacity: number, knots: boolean) =>
+    `<defs><pattern id="${id}-${knots ? "f" : "b"}" width="${cell}" height="${cell}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+    `<path d="M0 0H${cell}M0 0V${cell}" stroke="#f6f2ea" stroke-width="1.5" fill="none"/>` +
+    (knots ? `<circle r="1.9" fill="#f6f2ea"/>` : "") +
+    `</pattern><clipPath id="${id}-${knots ? "fc" : "bc"}"><path d="${bag}"/></clipPath></defs>` +
+    `<rect width="${n(W)}" height="${n(H)}" fill="url(#${id}-${knots ? "f" : "b"})" clip-path="url(#${id}-${knots ? "fc" : "bc"})" opacity="${opacity}"/>`;
+  const svg = (inner: string, cls: string) =>
+    `<svg class="${cls}" width="${n(W)}" height="${n(H)}" viewBox="0 0 ${n(W)} ${n(H)}" overflow="visible" aria-hidden="true">${inner}</svg>`;
+
+  const el = document.createElement("div");
+  el.className = "hk-net";
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+  el.style.width = `${W}px`;
+  el.style.height = `${H}px`;
+  el.insertAdjacentHTML("beforeend", svg(mesh(0.4, false), "hk-net-back"));
+
+  const food = document.createElement("div");
+  food.className = "hk-net-food";
+  food.style.left = `${to.left - left}px`;
+  food.style.top = `${to.top - top}px`;
+  food.style.width = `${to.width}px`;
+  food.style.height = `${to.height}px`;
+  food.style.visibility = "hidden";
+  const copy = art.cloneNode(true) as HTMLElement | SVGElement;
+  for (const p of ["opacity", "visibility", "position", "left", "top", "width", "height"]) copy.style.removeProperty(p);
+  copy.removeAttribute("data-flying");
+  copy.removeAttribute("data-key");
+  food.appendChild(copy);
+  el.appendChild(food);
+
+  el.insertAdjacentHTML(
+    "beforeend",
+    svg(
+      mesh(0.95, true) +
+        `<path d="${bag}" fill="none" stroke="#f6f2ea" stroke-width="2.2"/>` +
+        `<path d="${cords}" fill="none" stroke="#f6f2ea" stroke-width="1.6" opacity="0.9"/>` +
+        `<path d="M${n(cx)} ${n(cy)} V-2000" stroke="#c9a46a" stroke-width="3.2"/>` +
+        `<path d="M${n(cx)} ${n(cy)} V-2000" stroke="#8a6a3c" stroke-width="3.2" stroke-dasharray="3 5" opacity="0.6"/>` +
+        `<circle cx="${n(cx)}" cy="${n(cy)}" r="4.5" fill="none" stroke="#c9a46a" stroke-width="2.6"/>`,
+      "hk-net-front",
+    ),
+  );
+  layer.appendChild(el);
+  return { el, food };
+}
+
+/**
+ * Lower a net (made on its landing spot, waiting `rise` px above it) into
+ * place with a little sway; resolves once it's down.
+ */
+export function lowerNet(el: HTMLElement, rise: number, duration = 520) {
+  const anim = el.animate(
+    [
+      { transform: `translateY(${-rise}px) rotate(0deg)` },
+      { transform: `translateY(${-rise * 0.45}px) rotate(-2.5deg)`, offset: 0.45 },
+      { transform: "translateY(5px) rotate(1deg)", offset: 0.85 },
+      { transform: "translateY(0px) rotate(0deg)" },
+    ],
+    { duration, easing: "ease-in-out", fill: "forwards" },
+  );
+  return anim.finished.then(() => undefined);
+}
+
+/** The empty net goes back up on its rope and fades. */
+export function liftNet(el: HTMLElement) {
+  const anim = el.animate(
+    [
+      { transform: "translateY(0px)", opacity: 1 },
+      { transform: "translateY(-14px)", opacity: 1, offset: 0.3 },
+      { transform: "translateY(-90px)", opacity: 0 },
+    ],
+    { duration: 380, easing: "cubic-bezier(.4,0,.7,1)", fill: "forwards" },
+  );
+  return anim.finished.then(() => el.remove());
+}
