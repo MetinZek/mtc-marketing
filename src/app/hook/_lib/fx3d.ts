@@ -3,9 +3,8 @@
  * that took HOOK's photo of the box (box-geometry's CAMERA), so a point in
  * the world lands on the same spot of the photo. It adds what a photo
  * can't: steam curling up off hot food, crumbs and a puff of flour when
- * something lands, a breath of air when the lid shuts, a few soft specks of
- * light drifting round the box in depth (they go behind it and its lid, and
- * lean with the pointer), and confetti at the end.
+ * something lands, a breath of air when the lid shuts, and confetti at the
+ * end.
  *
  * It draws nothing you can tap and owns no state of the game: the game
  * tells it where hot food is and when things happen. three.js is loaded
@@ -43,7 +42,6 @@ const CONFETTI = 150;
 /** Particle kinds, as the shader knows them. */
 const PUFF = 0;
 const DOT = 1;
-const BOKEH = 2;
 const WISP = 3;
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -82,12 +80,9 @@ void main() {
     a = texture2D(uPuff, mat2(c, -s, s, c) * p + 0.5).a;
   } else if (vKind < 1.5) {
     a = smoothstep(0.5, 0.32, length(p));
-  } else if (vKind > 2.5) {
+  } else {
     float c = cos(vSpin), s = sin(vSpin);
     a = texture2D(uWisp, mat2(c, -s, s, c) * p + 0.5).a;
-  } else {
-    float r = length(p);
-    a = smoothstep(0.5, 0.4, r) * (0.5 + 0.5 * smoothstep(0.15, 0.45, r));
   }
   a *= vTint.a;
   if (a < 0.003) discard;
@@ -294,7 +289,7 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
   };
   const live: P[] = [];
   const add = (p: Partial<P> & Pick<P, "kind" | "x" | "y" | "z" | "life">) => {
-    if (live.length >= MAX - BOKEH_N) return;
+    if (live.length >= MAX) return;
     live.push({
       vx: 0,
       vy: 0,
@@ -316,9 +311,10 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
     });
   };
   const hex = (c: number) => ({ r: ((c >> 16) & 255) / 255, g: ((c >> 8) & 255) / 255, b: (c & 255) / 255 });
-  const STEAM = hex(0xfff8ee);
+  // cool grey, so it reads on the white card
+  const STEAM = hex(0xaab6c4);
   const CRUMBS = [0xe2a53c, 0xc9832a, 0xf0c060, 0xb86d1f].map(hex);
-  const FLOUR = hex(0xfff3dc);
+  const FLOUR = hex(0xe6dccb);
 
   function steam(s: HotSpot, strong: boolean) {
     const a = rand(0, Math.PI * 2);
@@ -335,36 +331,17 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
       life: rand(2.4, 3.6),
       s0: rand(50, 70),
       s1: rand(150, 220),
-      a: strong ? rand(0.85, 1) : rand(0.6, 0.75),
+      a: strong ? rand(0.38, 0.46) : rand(0.24, 0.32),
       ...STEAM,
       spin: rand(-0.25, 0.25),
       vs: rand(-0.12, 0.12),
     });
   }
 
-  // Drifting light: kept in screen terms (where across, where down, how deep), so it always fills the view.
-  const BOKEH_N = 22;
-  const D0 = 2516; // how deep the middle of the box is
-  const bokeh = Array.from({ length: BOKEH_N }, (_, i) => {
-    const behind = i % 3 !== 0;
-    return {
-      u: Math.random(),
-      v: Math.random(),
-      depth: behind ? rand(2700, 4200) : rand(1300, 2200),
-      px: behind ? rand(4, 11) : rand(10, 24),
-      a: behind ? rand(0.12, 0.3) : rand(0.06, 0.14),
-      speed: rand(0.006, 0.016),
-      phase: rand(0, 6.28),
-      warm: Math.random() < 0.55,
-    };
-  });
-
   /* ---- State from the game --------------------------------------------- */
   let sources = new Map<string, HotSpot>();
   const boost = new Map<string, number>();
   const owed = new Map<string, number>();
-  /** The specks of light fade in once three.js is up. */
-  let ambientLevel = 0;
   let lidTheta = 0;
   let confettiOn = false;
   type C = { x: number; y: number; z: number; vy: number; sway: number; ph: number } & {
@@ -374,13 +351,6 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
     vr: Three.Vector3;
   };
   let bits: C[] = [];
-
-  const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
-  const onPointer = (e: PointerEvent) => {
-    pointer.tx = (e.clientX / window.innerWidth) * 2 - 1;
-    pointer.ty = (e.clientY / window.innerHeight) * 2 - 1;
-  };
-  window.addEventListener("pointermove", onPointer, { passive: true });
 
   /* ---- The loop --------------------------------------------------------- */
   let raf = 0;
@@ -404,9 +374,6 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
       schedule();
       return;
     }
-    ambientLevel += (1 - ambientLevel) * Math.min(1, dt * 1.2);
-    pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 3);
-    pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 3);
 
     // Steam: a little all the time while there's hot food, a lot just after it lands.
     {
@@ -472,35 +439,6 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
       n++;
     }
 
-    // The specks of light, placed through the camera from where they are on screen.
-    {
-      const f = CAMERA.focal * k;
-      const cx = ax + VIEW.ox * k;
-      const cy = ay + VIEW.oy * k;
-      for (const b of bokeh) {
-        b.v -= b.speed * dt;
-        if (b.v < -0.08) {
-          b.v = 1.08;
-          b.u = Math.random();
-        }
-        const lean = (D0 / b.depth - 1) * 0.03;
-        const sx = (b.u + Math.sin(time * 0.3 + b.phase) * 0.01 - pointer.x * lean) * W;
-        const sy = (b.v - pointer.y * lean) * H;
-        v3.set(((sx - cx) * b.depth) / f, ((cy - sy) * b.depth) / f, -b.depth).applyMatrix4(camera.matrixWorld);
-        pos[n * 3] = v3.x;
-        pos[n * 3 + 1] = v3.y;
-        pos[n * 3 + 2] = v3.z;
-        size[n] = (b.px * b.depth) / f;
-        const c = b.warm ? [1, 0.84, 0.5] : [0.82, 0.9, 1];
-        tint[n * 4] = c[0]!;
-        tint[n * 4 + 1] = c[1]!;
-        tint[n * 4 + 2] = c[2]!;
-        tint[n * 4 + 3] = b.a * ambientLevel * (0.75 + 0.25 * Math.sin(time * 1.1 + b.phase));
-        spin[n] = 0;
-        kind[n] = BOKEH;
-        n++;
-      }
-    }
     geometry.setDrawRange(0, n);
     for (const name of ["position", "size", "tint", "spin", "kind"]) {
       const a = geometry.getAttribute(name) as Three.BufferAttribute;
@@ -660,7 +598,6 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
     },
     dispose() {
       cancelAnimationFrame(raf);
-      window.removeEventListener("pointermove", onPointer);
       document.removeEventListener("visibilitychange", onVisible);
       geometry.dispose();
       material.dispose();

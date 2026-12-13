@@ -28,7 +28,7 @@
 }
 
 :root {
-  --hk-header: 56px;
+  --hk-header: 84px;
   --hk-panel: clamp(350px, 30vw, 420px);
   --hk-bg: #f6f2ea;
   --hk-soft: #f3eee5;
@@ -67,35 +67,193 @@
 }
 
 @layer components {
-  /* ---- Page frame ------------------------------------------------- */
+  /* ---- Page frame: HOOK navy, a header, and the white card ------------ */
   .hk-app {
     height: 100svh;
-    min-height: 480px;
+    min-height: 520px;
     display: flex;
     flex-direction: column;
     background: var(--color-navy);
+    overflow: hidden;
   }
   .hk-main {
     flex: 1;
     min-height: 0;
+    position: relative;
     display: flex;
+    flex-direction: column;
   }
 
-  /* ---- Header: just the logo -------------------------------------- */
+  /* ---- Header: undo, the logo, the cart --------------------------------- */
   .hk-header {
     flex: none;
     height: var(--hk-header);
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    justify-content: center;
+    padding: 0 clamp(1rem, 3vw, 2.5rem);
     background: var(--color-navy);
     position: relative;
     z-index: 20;
   }
   .hk-header-logo {
     display: block;
-    height: 30px;
+    height: clamp(40px, 5.6vh, 54px);
     width: auto;
+  }
+  .hk-icon {
+    position: relative;
+    width: 46px;
+    height: 46px;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    background: rgb(255 255 255 / 0.08);
+    border: 1px solid rgb(255 255 255 / 0.12);
+    color: #fff;
+    transition:
+      background-color 0.15s,
+      opacity 0.2s;
+  }
+  .hk-icon:not(:disabled):hover {
+    background: rgb(255 255 255 / 0.16);
+  }
+  .hk-icon:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .hk-icon svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .hk-cart {
+    justify-self: end;
+  }
+  .hk-cart b {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--color-amber);
+    color: var(--color-navy);
+    font-size: 12px;
+    font-weight: 800;
+    box-shadow: 0 0 0 2px var(--color-navy);
+    animation: hk-count-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.5) both;
+  }
+  .hk-cart[aria-expanded="true"] {
+    background: var(--color-amber);
+    color: var(--color-navy);
+  }
+  /* before the card is up there's nothing to undo or count */
+  .hk-app:has(.hk-main[data-phase="intro"], .hk-main[data-phase="opening"]) .hk-icon {
+    visibility: hidden;
+  }
+
+  /* ---- The start: the hook on its rope ----------------------------------- */
+  .hk-hello {
+    --w: clamp(96px, 13vh, 132px);
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: block;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .hk-hello:focus-visible {
+    outline: none;
+  }
+  .hk-hello:focus-visible .hk-hello-title {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  /* the rope runs up out of sight: the bend of the hook sits at 40% down */
+  .hk-hello-hook {
+    position: absolute;
+    left: calc(50% - var(--w) * 0.5108);
+    top: calc(40% - var(--w) * 8.98);
+    width: var(--w);
+    height: auto;
+    max-width: none;
+    transform-origin: 55% 0;
+    animation: hk-sway 3.2s ease-in-out infinite;
+    filter: drop-shadow(0 10px 12px rgb(0 0 0 / 0.3));
+    pointer-events: none;
+  }
+  .hk-hello-text {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(40% + var(--w) * 0.62);
+    display: grid;
+    gap: 0.45rem;
+    justify-items: center;
+    text-align: center;
+  }
+  .hk-hello-title {
+    font: clamp(1.7rem, 4.2vh, 2.2rem) / 1 var(--font-fun);
+    color: #fff;
+  }
+  .hk-hello-sub {
+    font-size: 0.98rem;
+    color: rgb(255 255 255 / 0.62);
+  }
+
+  /* ---- The white card ------------------------------------------------------ */
+  .hk-sheet {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border-radius: 30px 30px 0 0;
+    box-shadow: 0 -14px 40px -24px rgb(0 0 0 / 0.6);
+  }
+  .hk-main:is([data-phase="intro"], [data-phase="opening"]) .hk-sheet {
+    translate: 0 calc(100% + 8rem);
+  }
+  /* the hook, holding the card's top edge on the way up */
+  .hk-pull {
+    --w: clamp(96px, 13vh, 132px);
+    position: absolute;
+    left: calc(50% - var(--w) * 0.5108);
+    top: calc(var(--w) * -8.98);
+    width: var(--w);
+    height: auto;
+    max-width: none;
+    z-index: 30;
+    visibility: hidden;
+    pointer-events: none;
+    filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.28));
+  }
+  .hk-sheet-head {
+    flex: none;
+    padding: 1.4rem 1.25rem 0;
+    text-align: center;
+  }
+  .hk-title {
+    font-weight: 800;
+    font-size: clamp(1.6rem, 3.6vh, 2.1rem);
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+    color: var(--color-navy);
+  }
+  .hk-sub {
+    margin-top: 0.35rem;
+    font-size: 1rem;
+    color: #6f7a8a;
   }
 
   /* ---- The scene: the box, and the menu beside it ------------------- */
@@ -103,13 +261,12 @@
     container: scene / size;
     flex: 1;
     min-width: 0;
+    min-height: 0;
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--hk-panel);
-    overflow: hidden;
     user-select: none;
     -webkit-user-select: none;
-    background: var(--color-navy);
   }
   .hk-scene[data-dragging],
   .hk-scene[data-dragging] * {
@@ -120,8 +277,6 @@
     position: relative;
     min-width: 0;
     min-height: 0;
-    /* plain HOOK navy, like their packaging */
-    background: var(--color-navy);
   }
   .hk-stage {
     position: absolute;
@@ -138,7 +293,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: 1rem;
+    top: 0.6rem;
     z-index: 8;
     display: flex;
     justify-content: center;
@@ -150,13 +305,13 @@
     align-items: center;
     padding: 0.55rem 1.05rem;
     border-radius: 999px;
-    background: #fff;
-    color: var(--color-navy);
+    background: var(--color-navy);
+    color: #fff;
     font-weight: 500;
     font-size: 0.9rem;
     line-height: 1.25;
     text-align: center;
-    box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.55);
+    box-shadow: 0 10px 24px -12px rgb(20 43 73 / 0.6);
     animation: hk-toast-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
   }
 
@@ -168,30 +323,29 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    background: #fff;
   }
   .hk-tabs {
     flex: none;
     display: flex;
-    gap: 0.125rem;
-    padding: 0.9rem 0.75rem 0;
+    gap: 0.4rem;
+    padding: 0.6rem 1rem 0;
     overflow-x: auto;
     scrollbar-width: none;
   }
   .hk-tab {
-    flex: 1 0 auto;
-    padding: 0.5rem clamp(0.35rem, 0.6vw, 0.8rem);
+    flex: none;
+    padding: 0.5rem 0.95rem;
     border-radius: 999px;
     font-weight: 600;
     font-size: 0.9rem;
-    color: var(--hk-muted);
+    color: var(--color-navy);
+    background: #f3f4f7;
     transition:
       background-color 0.15s,
       color 0.15s;
   }
   .hk-tab:hover {
-    color: var(--color-navy);
-    background: var(--hk-soft);
+    background: #e8eaef;
   }
   .hk-tab[aria-selected="true"] {
     background: var(--color-navy);
@@ -204,23 +358,31 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    padding: 0.9rem 1rem 1rem;
+    padding: 0.8rem 1rem 0.8rem;
   }
+  /* two big cards, then three to a row */
   .hk-cards {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 0.6rem;
+  }
+  .hk-cards > li {
+    grid-column: span 2;
+  }
+  .hk-cards > li:nth-child(-n + 2) {
+    grid-column: span 3;
   }
   .hk-card {
     width: 100%;
     height: 100%;
     display: flex;
     flex-direction: column;
-    text-align: left;
-    padding: 0.5rem 0.5rem 0.6rem;
-    border-radius: 14px;
-    border: 1px solid var(--hk-line);
-    background: #fff;
+    align-items: center;
+    text-align: center;
+    padding: 0.55rem 0.4rem 0.6rem;
+    border-radius: 20px;
+    border: 1.5px solid #eef0f4;
+    background: #f7f8fa;
     touch-action: pan-y;
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
@@ -230,140 +392,100 @@
       transform 0.15s;
   }
   .hk-card:not(:disabled):hover {
-    border-color: #d8cdbb;
-    box-shadow: 0 10px 22px -16px rgb(20 43 73 / 0.5);
+    border-color: #dfe3ea;
+    box-shadow: 0 12px 22px -16px rgb(20 43 73 / 0.45);
     transform: translateY(-1px);
   }
   .hk-card:not(:disabled):active {
-    transform: translateY(1px) scale(0.99);
+    transform: translateY(1px) scale(0.98);
   }
   .hk-card:disabled {
     cursor: default;
-    opacity: 0.6;
   }
   .hk-card-photo {
     position: relative;
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
+    height: 4.6rem;
+  }
+  .hk-cards > li:nth-child(-n + 2) .hk-card-photo {
     height: 5.6rem;
-    border-radius: 10px;
-    background: var(--hk-soft);
   }
   /* how many of it are in the box already */
   .hk-card-count {
     position: absolute;
-    top: 0.35rem;
-    right: 0.35rem;
+    top: 0;
+    right: 0.15rem;
     min-width: 1.45rem;
     height: 1.45rem;
     padding: 0 0.35rem;
     display: grid;
     place-items: center;
     border-radius: 999px;
-    background: var(--color-amber);
-    color: var(--color-navy);
+    background: var(--color-navy);
+    color: #fff;
     font-size: 0.78rem;
     font-weight: 700;
     line-height: 1;
-    box-shadow: 0 0 0 2px #fff;
+    box-shadow: 0 0 0 2px #f7f8fa;
     animation: hk-count-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.5) both;
   }
   .hk-card[data-in] {
     border-color: var(--color-amber);
+    background: #fffaf0;
   }
   .hk-card-art {
     display: block;
-    width: 86%;
-    height: 86%;
+    width: 88%;
+    height: 92%;
     overflow: visible;
     -webkit-user-drag: none;
   }
   .hk-card-photo img {
     display: block;
-    max-width: 92%;
-    max-height: 92%;
+    max-width: 96%;
+    max-height: 100%;
     object-fit: contain;
     -webkit-user-drag: none;
   }
   .hk-card-name {
-    margin-top: 0.5rem;
-    font-weight: 600;
-    font-size: 0.94rem;
-    line-height: 1.2;
+    margin-top: 0.35rem;
+    font-weight: 700;
+    font-size: 0.92rem;
+    line-height: 1.15;
     color: var(--color-navy);
-  }
-  .hk-card-meta {
-    margin-top: 0.1rem;
-    min-height: 1.1em;
-    font-size: 0.78rem;
-    line-height: 1.35;
-    color: var(--hk-muted);
   }
   .hk-card-foot {
     margin-top: auto;
-    padding-top: 0.45rem;
+    padding-top: 0.4rem;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
+    gap: 0.5rem;
   }
   .hk-card-foot b {
-    font-weight: 700;
-    font-size: 0.95rem;
-    color: var(--color-navy);
+    font-weight: 600;
+    font-size: 0.82rem;
+    color: #6f7a8a;
     font-variant-numeric: tabular-nums;
   }
   .hk-card-add {
-    width: 1.85rem;
-    height: 1.85rem;
+    width: 1.9rem;
+    height: 1.9rem;
     display: grid;
     place-items: center;
     border-radius: 999px;
-    background: var(--color-navy);
-    color: #fff;
-    font-size: 1.15rem;
-    line-height: 1;
-    transition:
-      background-color 0.15s,
-      color 0.15s;
-  }
-  .hk-card:not(:disabled):hover .hk-card-add {
     background: var(--color-amber);
     color: var(--color-navy);
+    font-size: 1.2rem;
+    font-weight: 800;
+    line-height: 1;
+    transition: transform 0.15s;
   }
-  /* HOOK's plates: one to a row, the photo on the left */
-  .hk-cards--offers {
-    grid-template-columns: 1fr;
-    gap: 0.5rem;
-  }
-  .hk-card--offer {
-    display: grid;
-    grid-template-columns: 5.4rem minmax(0, 1fr) auto;
-    column-gap: 0.85rem;
-    align-items: center;
-    padding: 0.45rem 0.75rem 0.45rem 0.45rem;
-  }
-  .hk-card--offer .hk-card-photo {
-    grid-row: 1 / span 2;
-    height: 4.4rem;
-  }
-  .hk-card--offer .hk-card-name {
-    grid-column: 2;
-    margin-top: 0;
-    align-self: end;
-  }
-  .hk-card--offer .hk-card-meta {
-    grid-column: 2;
-    align-self: start;
-  }
-  .hk-card--offer .hk-card-foot {
-    grid-column: 3;
-    grid-row: 1 / span 2;
-    margin: 0;
-    padding: 0;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.35rem;
+  .hk-card:not(:disabled):hover .hk-card-add {
+    transform: scale(1.08);
   }
 
   /* The Fish Burger, as you like it */
@@ -383,6 +505,16 @@
   }
   .hk-burger-top .hk-card-name {
     margin-top: 0;
+  }
+  .hk-burger-top .hk-card-photo {
+    border-radius: 14px;
+    background: #f7f8fa;
+  }
+  .hk-card-meta {
+    margin-top: 0.15rem;
+    font-size: 0.8rem;
+    line-height: 1.35;
+    color: #6f7a8a;
   }
   .hk-burger-label {
     margin-top: 0.9rem;
@@ -443,12 +575,37 @@
     cursor: default;
   }
 
-  /* ---- The order, under the menu --------------------------------------- */
+  /* ---- The order: a sheet over the menu, from the cart ------------------- */
   .hk-order {
-    flex: none;
-    padding: 0.85rem 1rem 1rem;
-    border-top: 1px solid var(--hk-line);
-    background: #fcfaf6;
+    position: absolute;
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: var(--hk-dock, 5.2rem);
+    z-index: 4;
+    max-height: calc(100% - var(--hk-dock, 5.2rem) - 0.6rem);
+    display: flex;
+    flex-direction: column;
+    padding: 1rem 1rem 0.9rem;
+    border-radius: 22px;
+    background: #fff;
+    border: 1px solid #eef0f4;
+    box-shadow: 0 24px 48px -20px rgb(20 43 73 / 0.45);
+    translate: 0 1rem;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      translate 0.3s cubic-bezier(0.2, 0.9, 0.3, 1),
+      opacity 0.2s,
+      visibility 0s linear 0.3s;
+  }
+  .hk-order[data-open] {
+    translate: 0 0;
+    opacity: 1;
+    visibility: visible;
+    transition:
+      translate 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1),
+      opacity 0.2s,
+      visibility 0s;
   }
   .hk-order-head {
     display: flex;
@@ -463,7 +620,7 @@
     height: 6px;
     margin-right: auto;
     border-radius: 999px;
-    background: var(--hk-soft);
+    background: #eef0f4;
     overflow: hidden;
   }
   .hk-fill > i {
@@ -479,49 +636,47 @@
     background: #e8503a;
   }
   .hk-order-title {
-    font-weight: 700;
+    font-weight: 800;
+    font-size: 1.05rem;
     color: var(--color-navy);
   }
   .hk-order-title span {
     font-weight: 500;
-    color: var(--hk-muted);
+    color: #6f7a8a;
   }
-  .hk-undo {
-    font-size: 0.82rem;
-    color: var(--hk-muted);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+  .hk-order-close {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #6f7a8a;
+    padding: 0.3rem 0.6rem;
+    border-radius: 999px;
+    background: #f3f4f7;
   }
-  .hk-undo:not(:disabled):hover {
+  .hk-order-close:hover {
     color: var(--color-navy);
   }
-  .hk-undo:disabled {
-    opacity: 0.45;
-    text-decoration: none;
-    cursor: default;
-  }
   .hk-order-empty {
-    margin-top: 0.35rem;
-    font-size: 0.85rem;
+    margin-top: 0.5rem;
+    font-size: 0.88rem;
     line-height: 1.4;
-    color: var(--hk-muted);
+    color: #6f7a8a;
   }
   .hk-order-lines {
-    margin-top: 0.45rem;
-    max-height: 9.6rem;
+    margin-top: 0.6rem;
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
     display: grid;
-    gap: 0.1rem;
+    gap: 0.15rem;
   }
   .hk-order-lines li {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 0.6rem;
-    padding: 0.2rem 0;
-    font-size: 0.88rem;
+    padding: 0.3rem 0;
+    font-size: 0.9rem;
     color: var(--color-ink);
   }
   .hk-order-name b {
@@ -531,7 +686,7 @@
   .hk-order-name small {
     display: block;
     font-size: 0.74rem;
-    color: var(--hk-muted);
+    color: #6f7a8a;
   }
   .hk-order-price {
     font-variant-numeric: tabular-nums;
@@ -541,126 +696,71 @@
     gap: 0.25rem;
   }
   .hk-step button {
-    width: 1.65rem;
-    height: 1.65rem;
+    width: 1.8rem;
+    height: 1.8rem;
     display: grid;
     place-items: center;
     border-radius: 999px;
-    border: 1px solid var(--hk-line);
-    background: #fff;
+    background: #f3f4f7;
     color: var(--color-navy);
     font-weight: 700;
     line-height: 1;
   }
   .hk-step button:not(:disabled):hover {
-    border-color: var(--color-navy);
+    background: var(--color-amber);
   }
   .hk-step button:disabled {
     opacity: 0.5;
     cursor: default;
   }
   .hk-order-deal {
-    margin-top: 0.3rem;
+    margin-top: 0.4rem;
     display: flex;
     justify-content: space-between;
     font-size: 0.85rem;
     font-weight: 600;
     color: #2f7a3a;
   }
+
+  /* ---- The big yellow button --------------------------------------------- */
+  .hk-dock {
+    flex: none;
+    padding: 0.4rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  }
   .hk-seal {
-    margin-top: 0.8rem;
     width: 100%;
-    height: 3.1rem;
+    height: 3.6rem;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 0 0.55rem 0 1.25rem;
-    border-radius: 999px;
+    justify-content: center;
+    gap: 0.7rem;
+    padding: 0 1.2rem;
+    border-radius: 20px;
     background: var(--color-amber);
     color: var(--color-navy);
-    font-weight: 700;
-    font-size: 1rem;
-    box-shadow: 0 2px 0 var(--color-amber-deep);
+    font-weight: 800;
+    font-size: 1.12rem;
+    box-shadow: 0 10px 24px -12px rgb(214 139 0 / 0.9);
     transition:
       background-color 0.15s,
       transform 0.15s;
   }
   .hk-seal:not(:disabled):hover {
-    background: #ffbb2e;
+    background: #ffb92a;
   }
   .hk-seal:not(:disabled):active {
-    transform: translateY(1px);
+    transform: translateY(1px) scale(0.99);
   }
   .hk-seal:disabled {
-    background: #efe9de;
-    color: #a59c8d;
+    background: #f6dc9f;
+    color: rgb(20 43 73 / 0.55);
     box-shadow: none;
     cursor: default;
   }
   .hk-seal-price {
-    padding: 0.45rem 0.85rem;
-    border-radius: 999px;
-    background: var(--color-navy);
-    color: #fff;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
-    font-size: 0.95rem;
-  }
-  .hk-seal:disabled .hk-seal-price {
-    background: #ddd5c7;
-  }
-
-  /* ---- Before the box is open: the welcome, where the menu will be ----- */
-  .hk-intro {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 2rem 1.75rem;
-    animation: hk-rise 0.5s ease both;
-  }
-  .hk-intro-title {
-    font: 2.5rem/1.05 var(--font-fun);
-    color: var(--color-navy);
-  }
-  .hk-intro-text {
-    margin-top: 0.9rem;
-    font-size: 1rem;
-    line-height: 1.55;
-    color: var(--hk-muted);
-  }
-  .hk-btn-open {
-    margin-top: 1.6rem;
-    align-self: flex-start;
-    padding: 0.9rem 1.7rem;
-    border-radius: 999px;
-    background: var(--color-amber);
-    color: var(--color-navy);
-    font-weight: 700;
-    font-size: 1rem;
-    box-shadow: 0 2px 0 var(--color-amber-deep);
-    transition: background-color 0.15s;
-  }
-  .hk-btn-open:hover {
-    background: #ffbb2e;
-  }
-
-  /* ---- Before it's open, the box itself opens it ---------------------- */
-  .hk-box-open {
-    position: absolute;
-    left: 1.125em;
-    top: 0.2em;
-    width: 38.75em;
-    height: 39.69em;
-    z-index: 7;
-    border-radius: 1.5em;
-    cursor: pointer;
-  }
-  .hk-box-open:focus-visible {
-    outline: 3px solid var(--color-amber);
-    outline-offset: -1em;
-  }
-  .hk-stage:has(.hk-box-open:hover) .hk-box {
-    translate: 0 -0.35em;
+    opacity: 0.8;
   }
 
   /* ---- Phases ----------------------------------------------------- */
@@ -682,7 +782,7 @@
     transition-delay: 0.1s;
   }
 
-  /* ---- The 3D layer over the box: steam, crumbs, specks of light, confetti ---- */
+  /* ---- The 3D layer over the box: steam, crumbs, confetti ---- */
   .hk-fx {
     position: absolute;
     inset: 0;
@@ -812,23 +912,20 @@
     z-index: 3;
     transform: translateY(-140vh);
     pointer-events: none;
+    visibility: hidden;
   }
-  .hk-hookline-rope {
-    position: absolute;
-    left: 0.66em;
-    bottom: 3.05em;
-    width: 0.14em;
-    height: 160vh;
-    background: linear-gradient(90deg, #0b1a2e, #3d5a80, #0b1a2e);
+  .hk-scene:is([data-phase="sending"], [data-phase="sent"]) .hk-hookline {
+    visibility: visible;
   }
-  .hk-hookline-hook {
+  /* the hook, with its bend right at the middle of the lid */
+  .hk-hookline img {
     position: absolute;
-    left: -1em;
-    top: -3.25em;
-    width: 2.5em;
-    height: 4em;
-    overflow: visible;
-    filter: drop-shadow(0 0.15em 0.2em rgb(0 0 0 / 0.35));
+    left: -3.065em;
+    top: -53.9em;
+    width: 6em;
+    max-width: none;
+    height: auto;
+    filter: drop-shadow(0 0.3em 0.4em rgb(0 0 0 / 0.3));
   }
 
   /* Flyers and the thing being dragged */
@@ -1060,9 +1157,9 @@
     animation: hk-pop-in 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
   }
   .hk-finale-hook {
-    width: 2.6rem;
-    height: 4.2rem;
-    margin: -0.4rem auto 0.4rem;
+    width: 3.4rem;
+    height: auto;
+    margin: -0.2rem auto 0.6rem;
     display: block;
     animation: hk-swing 2.2s ease-in-out infinite;
     transform-origin: 68% 8%;
@@ -1115,8 +1212,40 @@
     color: #fff;
   }
 
-  /* ---- Phones and tablets standing up: the menu is a sheet under the box ---- */
+  /* ---- Wide screens: a little air round the card ---------------------- */
+  @media (min-width: 720px) and (min-aspect-ratio: 1/1) {
+    .hk-sheet {
+      margin: 0 clamp(0.75rem, 2vw, 2rem);
+    }
+    .hk-sheet-head {
+      padding-top: 1.6rem;
+    }
+    .hk-panel {
+      padding-right: 0.4rem;
+    }
+    .hk-tabs {
+      flex-wrap: wrap;
+    }
+  }
+
+  /* ---- Phones and tablets standing up: the menu under the box ---- */
   @media (max-width: 719px), (max-aspect-ratio: 1/1) {
+    :root {
+      --hk-header: 76px;
+    }
+    .hk-header {
+      padding: 0 1rem;
+    }
+    .hk-sheet {
+      border-radius: 26px 26px 0 0;
+    }
+    .hk-sheet-head {
+      padding: 1.05rem 1rem 0;
+    }
+    .hk-sub {
+      margin-top: 0.2rem;
+      font-size: 0.92rem;
+    }
     .hk-scene {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: minmax(0, 1fr) auto;
@@ -1124,118 +1253,40 @@
     .hk-stage {
       font-size: min(calc(100cqw / 42), calc(100cqh / 42.5));
     }
-    .hk-toast-slot {
-      top: 0.6rem;
-    }
     .hk-toast {
       font-size: 0.82rem;
       padding: 0.45rem 0.9rem;
     }
-    .hk-panel {
-      border-radius: 18px 18px 0 0;
-    }
     .hk-tabs {
-      padding: 0.6rem 0.75rem 0;
+      padding: 0.2rem 0.85rem 0;
     }
     .hk-tab {
-      padding: 0.45rem 0.55rem;
+      padding: 0.42rem 0.8rem;
       font-size: 0.86rem;
     }
-    /* the cards scroll sideways; a pull upwards drags one onto the box */
     .hk-list {
       flex: none;
-      height: 11.4rem;
-      overflow-x: auto;
-      overflow-y: hidden;
-      padding: 0.55rem 0.75rem 0.6rem;
-      scrollbar-width: none;
-    }
-    .hk-list:has(.hk-burger) {
-      overflow-x: hidden;
-      overflow-y: auto;
+      height: clamp(9rem, 26svh, 15rem);
+      padding: 0.6rem 0.85rem 0.5rem;
     }
     .hk-cards {
-      grid-template-columns: none;
-      grid-auto-flow: column;
-      grid-auto-columns: 7.9rem;
       gap: 0.5rem;
-      height: 100%;
-    }
-    .hk-cards--offers {
-      grid-template-rows: repeat(2, minmax(0, 1fr));
-      grid-auto-columns: 15.5rem;
-    }
-    .hk-card {
-      touch-action: pan-x;
     }
     .hk-card-photo {
+      height: 3.9rem;
+    }
+    .hk-cards > li:nth-child(-n + 2) .hk-card-photo {
       height: 4.6rem;
     }
-    .hk-card--offer .hk-card-photo {
-      height: 3.6rem;
+    .hk-card-name {
+      font-size: 0.86rem;
     }
-    .hk-card--offer {
-      grid-template-columns: 4.2rem minmax(0, 1fr) auto;
-      column-gap: 0.6rem;
-    }
-    .hk-card--offer .hk-card-meta {
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .hk-order {
-      padding: 0.6rem 0.75rem calc(0.7rem + env(safe-area-inset-bottom));
-    }
-    /* the order as a row of chips */
-    .hk-order-lines {
-      max-height: none;
-      display: flex;
-      gap: 0.35rem;
-      overflow-x: auto;
-      overflow-y: hidden;
-      scrollbar-width: none;
-    }
-    .hk-order-lines li {
-      flex: none;
-      display: flex;
-      gap: 0.4rem;
-      padding: 0.2rem 0.25rem 0.2rem 0.7rem;
-      border: 1px solid var(--hk-line);
-      border-radius: 999px;
-      background: #fff;
-      font-size: 0.82rem;
-      white-space: nowrap;
-    }
-    .hk-order-name small,
-    .hk-order-price {
-      display: none;
-    }
-    .hk-step button {
-      width: 1.5rem;
-      height: 1.5rem;
-    }
-    .hk-order-empty {
-      font-size: 0.8rem;
+    .hk-dock {
+      padding: 0.35rem 0.85rem calc(0.8rem + env(safe-area-inset-bottom));
     }
     .hk-seal {
-      margin-top: 0.55rem;
-      height: 2.9rem;
-    }
-    .hk-intro {
-      padding: 1.1rem 1.25rem calc(1.3rem + env(safe-area-inset-bottom));
-      align-items: center;
-      text-align: center;
-    }
-    .hk-intro-title {
-      font-size: 1.9rem;
-    }
-    .hk-intro-text {
-      font-size: 0.92rem;
-    }
-    .hk-btn-open {
-      align-self: stretch;
-      margin-top: 1.1rem;
+      height: 3.3rem;
+      border-radius: 18px;
     }
     .hk-receipt {
       left: 0.5rem;
@@ -1300,6 +1351,15 @@
   }
   94% {
     transform: translateY(0) rotate(1deg);
+  }
+}
+@keyframes hk-sway {
+  0%,
+  100% {
+    rotate: -0.7deg;
+  }
+  50% {
+    rotate: 0.7deg;
   }
 }
 @keyframes hk-swing {

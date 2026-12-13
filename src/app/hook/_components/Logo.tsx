@@ -35,28 +35,3 @@ export function Logo({
     </svg>
   );
 }
-
-/** The fish hook on its own (eye, shank, bend, barb): icons, stickers, the hero line. */
-export function HookGlyph({
-  className,
-  color = "currentColor",
-  strokeWidth = 7,
-}: {
-  className?: string;
-  color?: string;
-  strokeWidth?: number;
-}) {
-  return (
-    <svg viewBox="0 0 40 64" className={className} aria-hidden="true">
-      <circle cx="27" cy="8" r="5" fill="none" stroke={color} strokeWidth={strokeWidth * 0.62} />
-      <path
-        d="M27 14 L27 42 C27 60 6 60 6 42 L6 33 L14 41"
-        fill="none"
-        stroke={color}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}

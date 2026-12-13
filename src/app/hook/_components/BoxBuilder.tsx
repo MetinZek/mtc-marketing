@@ -38,20 +38,22 @@ import {
 } from "../_lib/packing";
 import { BOX_PHOTO_URLS, BoxBack, BoxFront, applyLid } from "./art/BoxArt";
 import { BunArt, FriesCupArt, LayerArt, PHOTO_URLS, PIECE_COUNT, PieceArt, SauceArt } from "./art/food";
-import { HookGlyph } from "./Logo";
+import { Logo } from "./Logo";
 import { RollingPrice } from "./RollingPrice";
 
 /**
- * The game: HOOK's open kraft box on the left, one menu on the right (a
- * sheet under the box on phones). The menu shows one tab at a time:
+ * The game. A fish hook hangs on HOOK's navy; tap it and it drops, comes
+ * back up with a white card on it and lets go: on the card, HOOK's open
+ * kraft box with the menu beside it (under it on phones). The menu shows
+ * one tab at a time:
  * HOOK's plates, fish and shrimp, sides, sauces and a Fish Burger to make
  * your way. Tap a card (or drag it onto the box) and it flies in and lands
  * loose on the newspaper the way HOOK packs it: fries at the back, the fish
  * in front, a lemon wedge and a dip cup in the corner; shrimp, nuggets and
  * rings fly in one piece at a time. A loaded fries tray stands beside the
- * box, not in it. Under the menu, the order: every line with − and +, the
- * total, and "Mbylle box-in", which shuts the lid and slides the receipt
- * in; "Porosit" copies the order and a fishing line hooks the box away.
+ * box, not in it. The cart in the header opens the order: every line with
+ * − and +. "Mbylle box-in" shuts the lid and slides the receipt in;
+ * "Porosit" copies the order and the hook comes down and takes the box away.
  */
 
 /* ------------------------------------------------------------------ */
@@ -193,8 +195,6 @@ type Drag = {
   pointerId: number;
   x0: number;
   y0: number;
-  /** The menu scrolls sideways on phones, so there only a pull upwards picks a thing up. */
-  strip: boolean;
   ghost: HTMLElement | null;
   over: boolean;
 };
@@ -227,6 +227,11 @@ export function BoxBuilder() {
   const boxRef = useRef<HTMLDivElement>(null);
   const flyRef = useRef<HTMLDivElement>(null);
   const hookRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const helloRef = useRef<HTMLButtonElement>(null);
+  const pullRef = useRef<HTMLImageElement>(null);
+  /** The order, over the menu, is open. */
+  const [cartOpen, setCartOpen] = useState(false);
   const sealRef = useRef<HTMLButtonElement>(null);
   const uid = useRef(0);
   const queue = useRef<Flight[]>([]);
@@ -641,10 +646,10 @@ export function BoxBuilder() {
 
   /* ---- Dragging things over the box --------------------------------- */
   function pickDown(e: React.PointerEvent<HTMLElement>, id: PickId) {
-    if (phase !== "build" || packing.current || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+    // On a touch screen a finger on the menu scrolls it; things go in with a tap.
+    if (phase !== "build" || packing.current || !e.isPrimary || e.pointerType === "touch") return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
     const art = e.currentTarget.querySelector<SVGSVGElement>("[data-art]");
-    const menu = e.currentTarget.closest(".hk-list");
-    const strip = !!menu && getComputedStyle(menu).overflowX === "auto";
     if (!art || art.style.visibility === "hidden") return;
     drag.current = {
       id,
@@ -653,7 +658,6 @@ export function BoxBuilder() {
       pointerId: e.pointerId,
       x0: e.clientX,
       y0: e.clientY,
-      strip,
       ghost: null,
       over: false,
     };
@@ -666,7 +670,7 @@ export function BoxBuilder() {
     const dy = e.clientY - d.y0;
     if (!d.ghost) {
       if (Math.hypot(dx, dy) < 8) return;
-      if ((d.strip && (Math.abs(dx) > Math.abs(dy) || dy > 0)) || live.current.phase !== "build" || !flyRef.current) {
+      if (live.current.phase !== "build" || !flyRef.current) {
         drag.current = null;
         return;
       }
@@ -744,24 +748,57 @@ export function BoxBuilder() {
     });
   }
 
+  /**
+   * The hook drops out of sight, comes back up with the white card hanging
+   * on it, lets go and goes back up; then the lid opens.
+   */
   function openBox() {
     if (live.current.phase !== "intro" || lidBusy.current) return;
     lidBusy.current = true;
     commit({ ...live.current, phase: "opening", plan: fresh() });
-    if (!reducedMotion()) {
-      boxRef.current?.animate(
-        [{ transform: "translateY(0)" }, { transform: "translateY(-6px)" }, { transform: "translateY(0)" }],
-        { duration: 500, easing: "ease-out" },
-      );
+    const open = () =>
+      void swingLid(0, LID_OPEN, 900, easeOutBack).then(() => {
+        lidBusy.current = false;
+        commit({ ...live.current, phase: "build", toast: withToast("Box-i është hapur. Prek diçka nga menyja!") });
+      });
+    const sheet = sheetRef.current;
+    const hello = helloRef.current;
+    const hook = hello?.querySelector(".hk-hello-hook");
+    const pull = pullRef.current;
+    if (!sheet || !hello || !hook || !pull || reducedMotion()) {
+      open();
+      return;
     }
-    void swingLid(0, LID_OPEN, 900, easeOutBack).then(() => {
-      lidBusy.current = false;
-      commit({ ...live.current, phase: "build", toast: withToast("Box-i është hapur. Prek diçka nga menyja!") });
+    hello.querySelector(".hk-hello-text")?.animate([{ opacity: 1 }, { opacity: 0, translate: "0 12px" }], {
+      duration: 300,
+      fill: "forwards",
     });
+    const drop = hook.animate(
+      [{ translate: "0 0" }, { translate: "0 -16px", offset: 0.25 }, { translate: "0 115svh" }],
+      { duration: 650, easing: "cubic-bezier(.5,0,.9,.6)", fill: "forwards" },
+    );
+    void drop.finished
+      .then(() => {
+        pull.style.visibility = "visible";
+        return sheet.animate(
+          [{ translate: "0 calc(100% + 8rem)" }, { translate: "0 -12px", offset: 0.8 }, { translate: "0 0" }],
+          { duration: 850, easing: "cubic-bezier(.25,.8,.35,1)", fill: "forwards" },
+        ).finished;
+      })
+      .then(() => {
+        window.setTimeout(open, 200);
+        return pull.animate([{ translate: "0 0" }, { translate: "0 10px", offset: 0.15 }, { translate: "0 -120svh" }], {
+          duration: 700,
+          easing: "cubic-bezier(.5,0,.8,.5)",
+          fill: "forwards",
+        }).finished;
+      })
+      .then(() => (pull.style.visibility = ""));
   }
 
   function shut() {
     lidBusy.current = true;
+    setCartOpen(false);
     commit({ ...live.current, phase: "closing" });
     void swingLid(LID_OPEN, 0, 620, easeIn).then(() => {
       lidBusy.current = false;
@@ -935,9 +972,6 @@ export function BoxBuilder() {
             )}
           </span>
           <span className="hk-card-name">{p.name}</span>
-          <span className="hk-card-meta">
-            {p.note ?? (isTray(p.id) ? "Anash box-it" : isSauce(p.id) ? "Gotë" : "")}
-          </span>
           <span className="hk-card-foot">
             <b>{p.price ? euro(p.price) : "Falas"}</b>
             <span className="hk-card-add" aria-hidden="true">
@@ -952,109 +986,152 @@ export function BoxBuilder() {
 
   return (
     <>
-      <div className="hk-scene" ref={sceneRef} data-phase={phase}>
-        {/* The box */}
-        <div className="hk-stage-area">
-          <div className="hk-stage">
-            <div className="hk-box-slot" ref={slotRef}>
-              <div className="hk-box" ref={boxRef}>
-                <BoxBack theta={theta} showNote={items.length === 0} />
-                <div className="hk-items">
-                  {sprites.map((sp, i) => {
-                    const it = sp.item;
-                    const r = sp.rect;
-                    const style = {
-                      left: em(r.left),
-                      top: em(r.top),
-                      width: em(r.width),
-                      height: em(r.height),
-                      zIndex: i + 1,
-                    };
-                    if (it.kind === "burger") {
-                      const layers = sp.layers ?? [];
-                      return (
-                        <button
-                          key={it.uid}
-                          type="button"
-                          className="hk-item hk-item--burger"
-                          disabled={!building}
-                          onClick={() => takeOut(it.uid)}
-                          aria-label={`Hiq ${burgerLine(it).label} nga box-i`}
-                          style={style}
-                        >
-                          {layers.map((l) => {
-                            const key = `l${l.uid}`;
-                            const props = {
-                              "data-key": key,
-                              "data-flying": state.flying.includes(key) ? "" : undefined,
-                              style: {
-                                left: em(l.rect.left),
-                                top: em(l.rect.top),
-                                width: em(l.rect.width),
-                                height: em(l.rect.height),
-                              },
-                            };
-                            return l.kind === "sauce" ? (
-                              <SauceArt key={key} sauce={l.sauce!} seed={l.uid} {...props} />
-                            ) : (
-                              <LayerArt key={key} kind={l.kind} {...props} />
-                            );
-                          })}
-                        </button>
-                      );
-                    }
-                    return pieceButton(it, style);
-                  })}
-                </div>
-                <BoxFront theta={theta} />
-                {/* HOOK's loaded fries, each in its own tray, beside the box */}
-                <div className="hk-sides">
-                  {sides.map((sp) =>
-                    pieceButton(sp.item, {
-                      left: em(sp.rect.left),
-                      top: em(sp.rect.top),
-                      width: em(sp.rect.width),
-                      height: em(sp.rect.height),
-                    }),
-                  )}
-                </div>
-                <div
-                  className="hk-hookline"
-                  ref={hookRef}
-                  style={{ left: em(LID_CENTRE[0]), top: em(LID_CENTRE[1]) }}
-                  aria-hidden="true"
-                >
-                  <span className="hk-hookline-rope" />
-                  <HookGlyph className="hk-hookline-hook" color="#142b49" strokeWidth={5} />
+      <header className="hk-header">
+        <button
+          type="button"
+          className="hk-icon"
+          onClick={undo}
+          disabled={!building || state.history.length === 0 || inFlight}
+          aria-label="Kthe hapin"
+          title="Kthe hapin"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 14 4 9l5-5" />
+            <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+          </svg>
+        </button>
+        <Logo className="hk-header-logo" top="#fff" bottom="var(--color-amber)" />
+        <button
+          type="button"
+          className="hk-icon hk-cart"
+          onClick={() => setCartOpen((o) => !o)}
+          disabled={!building}
+          aria-expanded={cartOpen}
+          aria-controls="hk-order"
+          aria-label={`Box-i yt, ${order.count} gjëra`}
+          title="Box-i yt"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 4h2.2l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.3" />
+            <circle cx="9.5" cy="19.5" r="1.2" />
+            <circle cx="17" cy="19.5" r="1.2" />
+          </svg>
+          <b key={order.count}>{order.count}</b>
+        </button>
+      </header>
+
+      <main className="hk-main" data-phase={phase}>
+        {/* The start: the hook on its rope. Tap it. */}
+        {intro && (
+          <button type="button" className="hk-hello" ref={helloRef} onClick={openBox} aria-label="Prek grepin dhe nis">
+            {/* eslint-disable-next-line @next/next/no-img-element -- HOOK's own hook, drawn as a vector */}
+            <img className="hk-hello-hook" src="/hook/brand/hook-rope.svg" alt="" draggable={false} />
+            <span className="hk-hello-text">
+              <span className="hk-hello-title">Prek grepin</span>
+              <span className="hk-hello-sub">dhe mbushe box-in tënd</span>
+            </span>
+          </button>
+        )}
+
+        {/* The white card the hook pulls up */}
+        <div className="hk-sheet" ref={sheetRef}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- the same hook, holding the card on the way up */}
+          <img className="hk-pull" ref={pullRef} src="/hook/brand/hook-rope.svg" alt="" aria-hidden="true" />
+          <div className="hk-sheet-head">
+            <h2 className="hk-title">Ndërto box-in tënd</h2>
+            <p className="hk-sub">Shto çfarë të pëlqen në box</p>
+          </div>
+
+          <div className="hk-scene" ref={sceneRef} data-phase={phase}>
+            {/* The box */}
+            <div className="hk-stage-area">
+              <div className="hk-stage">
+                <div className="hk-box-slot" ref={slotRef}>
+                  <div className="hk-box" ref={boxRef}>
+                    <BoxBack theta={theta} showNote={items.length === 0} />
+                    <div className="hk-items">
+                      {sprites.map((sp, i) => {
+                        const it = sp.item;
+                        const r = sp.rect;
+                        const style = {
+                          left: em(r.left),
+                          top: em(r.top),
+                          width: em(r.width),
+                          height: em(r.height),
+                          zIndex: i + 1,
+                        };
+                        if (it.kind === "burger") {
+                          const layers = sp.layers ?? [];
+                          return (
+                            <button
+                              key={it.uid}
+                              type="button"
+                              className="hk-item hk-item--burger"
+                              disabled={!building}
+                              onClick={() => takeOut(it.uid)}
+                              aria-label={`Hiq ${burgerLine(it).label} nga box-i`}
+                              style={style}
+                            >
+                              {layers.map((l) => {
+                                const key = `l${l.uid}`;
+                                const props = {
+                                  "data-key": key,
+                                  "data-flying": state.flying.includes(key) ? "" : undefined,
+                                  style: {
+                                    left: em(l.rect.left),
+                                    top: em(l.rect.top),
+                                    width: em(l.rect.width),
+                                    height: em(l.rect.height),
+                                  },
+                                };
+                                return l.kind === "sauce" ? (
+                                  <SauceArt key={key} sauce={l.sauce!} seed={l.uid} {...props} />
+                                ) : (
+                                  <LayerArt key={key} kind={l.kind} {...props} />
+                                );
+                              })}
+                            </button>
+                          );
+                        }
+                        return pieceButton(it, style);
+                      })}
+                    </div>
+                    <BoxFront theta={theta} />
+                    {/* HOOK's loaded fries, each in its own tray, beside the box */}
+                    <div className="hk-sides">
+                      {sides.map((sp) =>
+                        pieceButton(sp.item, {
+                          left: em(sp.rect.left),
+                          top: em(sp.rect.top),
+                          width: em(sp.rect.width),
+                          height: em(sp.rect.height),
+                        }),
+                      )}
+                    </div>
+                    <div
+                      className="hk-hookline"
+                      ref={hookRef}
+                      style={{ left: em(LID_CENTRE[0]), top: em(LID_CENTRE[1]) }}
+                      aria-hidden="true"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- the hook that takes the box away */}
+                      <img src="/hook/brand/hook-rope.svg" alt="" />
+                    </div>
+                  </div>
                 </div>
               </div>
+              <canvas className="hk-fx" ref={fxCanvas} aria-hidden="true" />
+              <div className="hk-toast-slot" aria-live="polite" aria-atomic="true">
+                {state.toast && !intro && (
+                  <span key={state.toast.key} className="hk-toast">
+                    {state.toast.text}
+                  </span>
+                )}
+              </div>
             </div>
-            {phase === "intro" && (
-              <button type="button" className="hk-box-open" onClick={openBox} aria-label="Hape box-in" />
-            )}
-          </div>
-          <canvas className="hk-fx" ref={fxCanvas} aria-hidden="true" />
-          <div className="hk-toast-slot" aria-live="polite" aria-atomic="true">
-            {state.toast && !intro && (
-              <span key={state.toast.key} className="hk-toast">
-                {state.toast.text}
-              </span>
-            )}
-          </div>
-        </div>
 
-        {/* The menu and the order */}
-        <aside className="hk-panel" aria-label="Menyja dhe porosia">
-          {intro ? (
-            <div className="hk-intro">
-              <p className="hk-intro-title">Paketoje box-in tënd.</p>
-              <p className="hk-intro-text">Zgjidh nga menyja, e ne e vendosim në box.</p>
-              <button type="button" className="hk-btn-open" onClick={openBox}>
-                Hape box-in
-              </button>
-            </div>
-          ) : (
-            <>
+            {/* The menu and the order */}
+            <aside className="hk-panel" aria-label="Menyja dhe porosia">
               <div className="hk-tabs" role="tablist" aria-label="Menyja">
                 {shelves.map((c) => (
                   <button
@@ -1071,7 +1148,7 @@ export function BoxBuilder() {
               </div>
               <div className="hk-list" role="tabpanel" aria-label={shelves.find((c) => c.id === state.tab)?.label}>
                 {state.tab === "oferta" ? (
-                  <ul className="hk-cards hk-cards--offers">
+                  <ul className="hk-cards">
                     {offers.map((o) => (
                       <li key={o.id}>
                         <button
@@ -1086,7 +1163,6 @@ export function BoxBuilder() {
                             <img src={`/hook/products/${o.id}.webp`} alt="" draggable={false} />
                           </span>
                           <span className="hk-card-name">{o.name}</span>
-                          <span className="hk-card-meta">{packText(o)}</span>
                           <span className="hk-card-foot">
                             <b>{euro(o.price)}</b>
                             <span className="hk-card-add" aria-hidden="true">
@@ -1104,7 +1180,14 @@ export function BoxBuilder() {
                 )}
               </div>
 
-              <div className="hk-order">
+              {/* The order: opened from the cart in the header */}
+              <div
+                className="hk-order"
+                id="hk-order"
+                data-open={(cartOpen && building) || undefined}
+                aria-hidden={!(cartOpen && building)}
+                inert={!(cartOpen && building)}
+              >
                 <div className="hk-order-head">
                   <p className="hk-order-title">Box-i yt{order.count > 0 && <span> · {order.count}</span>}</p>
                   <span
@@ -1120,13 +1203,8 @@ export function BoxBuilder() {
                   >
                     <i style={{ width: `${fill * 100}%` }} />
                   </span>
-                  <button
-                    type="button"
-                    className="hk-undo"
-                    onClick={undo}
-                    disabled={!building || state.history.length === 0 || inFlight}
-                  >
-                    Kthe hapin
+                  <button type="button" className="hk-order-close" onClick={() => setCartOpen(false)}>
+                    Mbyll
                   </button>
                 </div>
                 {lines.length === 0 ? (
@@ -1173,6 +1251,9 @@ export function BoxBuilder() {
                     <span>−{euro(d.saved)}</span>
                   </p>
                 ))}
+              </div>
+
+              <div className="hk-dock">
                 <button
                   type="button"
                   className="hk-seal"
@@ -1184,21 +1265,21 @@ export function BoxBuilder() {
                   <RollingPrice cents={total} className="hk-seal-price" />
                 </button>
               </div>
-            </>
-          )}
-        </aside>
+            </aside>
 
-        <Receipt
-          open={phase === "receipt"}
-          items={items}
-          mode={state.mode}
-          onMode={(mode) => commit({ ...live.current, mode })}
-          onSend={send}
-          onBack={reopen}
-        />
+            <Receipt
+              open={phase === "receipt"}
+              items={items}
+              mode={state.mode}
+              onMode={(mode) => commit({ ...live.current, mode })}
+              onSend={send}
+              onBack={reopen}
+            />
 
-        {phase === "sent" && <Finale total={total} mode={state.mode} onAgain={again} />}
-      </div>
+            {phase === "sent" && <Finale total={total} mode={state.mode} onAgain={again} />}
+          </div>
+        </div>
+      </main>
 
       {/* Flyers live outside the scene, so its size containment can't shift them. */}
       <div className="hk-fly" ref={flyRef} aria-hidden="true" />
@@ -1392,7 +1473,8 @@ function Finale({ total, mode, onAgain }: { total: number; mode: Mode; onAgain: 
   }, []);
   return (
     <div className="hk-finale" role="dialog" aria-modal="false" aria-labelledby="hk-finale-title" ref={ref}>
-      <HookGlyph className="hk-finale-hook" color="#f4a915" strokeWidth={6} />
+      {/* eslint-disable-next-line @next/next/no-img-element -- HOOK's hook, from the logo */}
+      <img className="hk-finale-hook" src="/hook/brand/hook-amp.svg" alt="" />
       <h2 id="hk-finale-title" className="hk-finale-title">
         U kap në grep!
       </h2>

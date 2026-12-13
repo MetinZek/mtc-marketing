@@ -2,7 +2,6 @@ import { offers, pickById } from "./_data/menu";
 import { venue } from "./_data/venue";
 import { ArtDefs } from "./_components/art/Defs";
 import { BoxBuilder } from "./_components/BoxBuilder";
-import { Header } from "./_components/Header";
 
 /** Restaurant details for search engines, ready for when the site goes live on HOOK's domain. */
 const jsonLd = {
@@ -47,11 +46,8 @@ export default function HookPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <ArtDefs />
       <div className="hk-app" id="top">
-        <Header />
-        <main className="hk-main">
-          <h1 className="sr-only">HOOK Fish &amp; Chips, Prishtinë: paketoje box-in vetë</h1>
-          <BoxBuilder />
-        </main>
+        <h1 className="sr-only">HOOK Fish &amp; Chips, Prishtinë: paketoje box-in vetë</h1>
+        <BoxBuilder />
       </div>
     </>
   );
