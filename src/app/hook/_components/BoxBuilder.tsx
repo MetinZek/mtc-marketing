@@ -1064,10 +1064,6 @@ export function BoxBuilder() {
         <div className="hk-sheet" ref={sheetRef}>
           {/* eslint-disable-next-line @next/next/no-img-element -- the same hook, holding the card on the way up */}
           <img className="hk-pull" ref={pullRef} src="/hook/brand/hook-rope.svg" alt="" aria-hidden="true" />
-          <div className="hk-sheet-head">
-            <h2 className="hk-title">Ndërto box-in tënd</h2>
-          </div>
-
           <div className="hk-scene" ref={sceneRef} data-phase={phase}>
             {/* The box */}
             <div className="hk-stage-area">

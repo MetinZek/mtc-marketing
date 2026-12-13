@@ -263,18 +263,6 @@
     pointer-events: none;
     filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.28));
   }
-  .hk-sheet-head {
-    flex: none;
-    padding: 1.4rem 1.25rem 0;
-    text-align: center;
-  }
-  .hk-title {
-    font-weight: 800;
-    font-size: clamp(1.6rem, 3.6vh, 2.1rem);
-    line-height: 1.05;
-    letter-spacing: -0.015em;
-    color: var(--color-navy);
-  }
   /* ---- The scene: the box, and the menu beside it ------------------- */
   .hk-scene {
     container: scene / size;
@@ -1356,8 +1344,8 @@
     .hk-sheet {
       margin: 0 clamp(0.75rem, 2vw, 2rem);
     }
-    .hk-sheet-head {
-      padding-top: 1.6rem;
+    .hk-sheet {
+      padding-top: 1rem;
     }
     .hk-panel {
       padding-right: 0.4rem;
@@ -1378,8 +1366,8 @@
     .hk-sheet {
       border-radius: 26px 26px 0 0;
     }
-    .hk-sheet-head {
-      padding: 1.05rem 1rem 0;
+    .hk-sheet {
+      padding-top: 0.6rem;
     }
     .hk-scene {
       grid-template-columns: minmax(0, 1fr);
