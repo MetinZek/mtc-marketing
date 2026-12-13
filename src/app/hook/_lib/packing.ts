@@ -45,7 +45,7 @@ export type Item = {
 /** Burger footprint: the bun is round, drawn a little flatter than the floor. */
 const BURGER_FP = { rx: 150, rz: 100 };
 
-/** How much of the box each thing takes, in quarters of a plate: a box holds CAPACITY. */
+/** How much of the box each thing takes, in quarters of a plate: a box holds CAPACITY (a plate and a half). */
 const ROOM: Record<Exclude<ItemKind, TrayId>, number> = {
   fries: 4,
   fillet: 4,
@@ -58,7 +58,7 @@ const ROOM: Record<Exclude<ItemKind, TrayId>, number> = {
   dip: 1,
   burger: 6,
 };
-export const CAPACITY = 16;
+export const CAPACITY = 24;
 
 /** A fries tray stands beside the box, so it takes none of it. */
 export const roomOf = (kind: ItemKind) => (isTray(kind) ? 0 : ROOM[kind]);

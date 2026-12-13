@@ -39,15 +39,20 @@ export function makeFlyer(layer: HTMLElement, art: Element, at: DOMRect) {
 
 /**
  * Fly a flyer sitting on `to` so that it starts over `from`, arcs up and
- * drops into place. Resolves when it has landed.
+ * drops into place (`lift`: how high it goes, in px). Resolves when it has landed.
  */
-export function arc(el: HTMLElement, from: DOMRect, to: DOMRect, { duration = 620, spin = 8 } = {}) {
+export function arc(
+  el: HTMLElement,
+  from: DOMRect,
+  to: DOMRect,
+  { duration = 620, spin = 8, lift: high }: { duration?: number; spin?: number; lift?: number } = {},
+) {
   const a = center(from);
   const b = center(to);
   const dx = a.x - b.x;
   const dy = a.y - b.y;
   const s0 = Math.max(0.2, Math.min(1.6, from.width / to.width));
-  const lift = Math.max(90, Math.min(220, Math.hypot(dx, dy) * 0.32));
+  const lift = high ?? Math.max(90, Math.min(220, Math.hypot(dx, dy) * 0.32));
   const apexY = Math.min(dy, 0) - lift;
   const anim = el.animate(
     [

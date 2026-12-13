@@ -30,6 +30,7 @@
 :root {
   --hk-header: 56px;
   --hk-panel: clamp(350px, 30vw, 420px);
+  --hk-raw: saturate(0.4) sepia(0.35) brightness(1.45) contrast(0.75);
   --hk-bg: #f6f2ea;
   --hk-soft: #f3eee5;
   --hk-line: #e8e1d4;
@@ -144,6 +145,7 @@
     justify-content: center;
     padding: 0 1rem;
     pointer-events: none;
+    transition: opacity 0.2s;
   }
   .hk-toast {
     display: inline-flex;
@@ -614,6 +616,110 @@
     background: #ffbb2e;
   }
 
+  /* ---- The fryer ------------------------------------------------------ */
+  /* It shows up in front of the open lid while something fries, then goes. */
+  .hk-fryer {
+    position: absolute;
+    left: 10em;
+    top: 2.5em;
+    width: 21em;
+    aspect-ratio: 300 / 186;
+    z-index: 6;
+    pointer-events: none;
+    opacity: 0;
+    scale: 0.92;
+    transform-origin: 50% 100%;
+    transition:
+      opacity 0.25s ease-out,
+      scale 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .hk-fryer[data-on] {
+    opacity: 1;
+    scale: 1;
+  }
+  .hk-scene:not([data-phase="build"]) .hk-fryer {
+    opacity: 0;
+  }
+  .hk-fryer-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  /* the basket is cut off at the oil line, so going down sinks it */
+  .hk-fryer-dip {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(-80% -20% 47.3% -20%);
+  }
+  .hk-basket,
+  .hk-basket-load {
+    position: absolute;
+    inset: 0;
+  }
+  .hk-basket-food {
+    position: absolute;
+    left: 28%;
+    top: 10.75%;
+    width: 44%;
+    height: 30.1%;
+  }
+  .hk-basket-load > .hk-flyer {
+    position: absolute;
+  }
+  .hk-fryer-bubbles circle {
+    fill: #fff6dc;
+    fill-opacity: 0.55;
+    stroke: #fffbe9;
+    stroke-width: 0.8;
+    opacity: 0;
+  }
+  .hk-fryer[data-frying] .hk-fryer-bubbles circle {
+    animation: hk-bubble 0.62s ease-out infinite;
+  }
+  .hk-fryer-steam path {
+    opacity: 0;
+  }
+  .hk-fryer[data-steam] .hk-fryer-steam path {
+    animation: hk-steam 1.4s ease-out forwards;
+  }
+  .hk-fryer[data-steam] .hk-fryer-steam path:nth-child(2) {
+    animation-delay: 0.12s;
+  }
+  .hk-fryer[data-steam] .hk-fryer-steam path:nth-child(3) {
+    animation-delay: 0.24s;
+  }
+  /* what HOOK fries goes in cold and pale, and comes out golden */
+  .hk-flyer.hk-chill {
+    animation: hk-chill 0.4s ease-out forwards;
+  }
+  .hk-raw {
+    filter: var(--hk-raw);
+  }
+  .hk-cook {
+    animation: hk-cook 0.95s ease-in forwards;
+  }
+
+  /* ---- Before it's open, the box itself opens it ---------------------- */
+  .hk-box-open {
+    position: absolute;
+    left: 1.125em;
+    top: 0.2em;
+    width: 38.75em;
+    height: 39.69em;
+    z-index: 7;
+    border-radius: 1.5em;
+    cursor: pointer;
+  }
+  .hk-box-open:focus-visible {
+    outline: 3px solid var(--color-amber);
+    outline-offset: -1em;
+  }
+  .hk-stage:has(.hk-box-open:hover) .hk-box {
+    translate: 0 -0.35em;
+  }
+
   /* ---- Phases ----------------------------------------------------- */
   .hk-scene[data-phase="closing"] .hk-item:not(.hk-item--side) {
     opacity: 0;
@@ -740,7 +846,9 @@
     scale: 1.015;
   }
   .hk-box {
-    transition: scale 0.2s ease;
+    transition:
+      scale 0.2s ease,
+      translate 0.25s ease-out;
   }
 
   /* The fishing line that takes the box away */
@@ -1066,6 +1174,10 @@
     .hk-toast-slot {
       top: 0.6rem;
     }
+    /* the fryer sits where the message would: it says enough on its own */
+    .hk-stage-area:has(.hk-fryer[data-on]) .hk-toast-slot {
+      opacity: 0;
+    }
     .hk-panel {
       border-left: 0;
       border-radius: 18px 18px 0 0;
@@ -1243,6 +1355,45 @@
   }
 }
 
+@keyframes hk-bubble {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35) translateY(-2px);
+  }
+}
+@keyframes hk-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  30% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+}
+@keyframes hk-chill {
+  to {
+    filter: var(--hk-raw);
+  }
+}
+@keyframes hk-cook {
+  from {
+    filter: var(--hk-raw);
+  }
+  to {
+    filter: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
