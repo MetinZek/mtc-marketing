@@ -76,6 +76,8 @@ type State = {
   tab: Shelf;
   /** How this box gets packed (mirrored or not, nudged): a new one each box. */
   plan: number;
+  /** Fry what HOOK fries on the way in (the customer can turn it off). */
+  fry: boolean;
 };
 
 const initial: State = {
@@ -87,6 +89,7 @@ const initial: State = {
   mode: "delivery",
   tab: "oferta",
   plan: 0,
+  fry: true,
 };
 
 /** A fresh random number for a box's layout or a portion's look (only ever called from handlers). */
@@ -419,7 +422,7 @@ export function BoxBuilder() {
     F.load.push(entry);
     const flyer = makeFlyer(layer, target, at);
     flyer.classList.add("hk-chill");
-    void arc(flyer, f.from, at, { duration: 560, spin: 6, lift: 70 }).then(() => {
+    void arc(flyer, f.from, at, { duration: 500, spin: 6, lift: 70 }).then(() => {
       const r = load.getBoundingClientRect();
       entry.copy = makeFlyer(load, target, new DOMRect(at.left - r.left, at.top - r.top, w, h));
       entry.copy.classList.add("hk-raw");
@@ -436,7 +439,7 @@ export function BoxBuilder() {
   function fryWhenReady() {
     const F = fryer.current;
     window.clearTimeout(F.timer);
-    F.timer = window.setTimeout(() => (F.load.every((e) => e.copy) ? fryNow() : fryWhenReady()), 260);
+    F.timer = window.setTimeout(() => (F.load.every((e) => e.copy) ? fryNow() : fryWhenReady()), 200);
   }
 
   /** Down into the oil, a sizzle, up golden and steaming; then each thing flies on into the box. */
@@ -480,7 +483,7 @@ export function BoxBuilder() {
           lot.length * 140 + 120,
         );
       });
-    }, 1250);
+    }, 900);
   }
 
   useLayoutEffect(() => {
@@ -614,8 +617,9 @@ export function BoxBuilder() {
       const it: Item = { uid: next(), kind: id, ...withSeed(list, id, target, s.plan) };
       if (list.some((x) => x.kind === id)) toast = `${p.name}, edhe një porcion!`;
       list = [...list, it];
-      fly(keyOf(it), { fry: FRIED.has(id) });
-      if (animate && FRIED.has(id)) toast = `${p.name} në fritezë… ${toast}`;
+      const fried = s.fry && FRIED.has(id);
+      fly(keyOf(it), { fry: fried });
+      if (animate && fried) toast = `${p.name} në fritezë… ${toast}`;
     }
 
     queue.current.push(...flights);
@@ -718,6 +722,19 @@ export function BoxBuilder() {
       return;
     }
     packOffer({ id: "burger", name, price: cents, pack: [{ burger: layers }] }, el);
+  }
+
+  /** The fryer on or off: off, everything goes straight into the box. */
+  function toggleFry() {
+    const s = live.current;
+    const fry = !s.fry;
+    commit({
+      ...s,
+      fry,
+      toast: withToast(
+        fry ? "Friteza e ndezur: peshku e patatet skuqen para syve." : "Pa fritezë: gjithçka shkon drejt në box.",
+      ),
+    });
   }
 
   function undo() {
@@ -1164,6 +1181,16 @@ export function BoxBuilder() {
               <div className="hk-order">
                 <div className="hk-order-head">
                   <p className="hk-order-title">Box-i yt{order.count > 0 && <span> · {order.count}</span>}</p>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={state.fry}
+                    className="hk-fry-switch"
+                    onClick={toggleFry}
+                    title={state.fry ? "Pa fritezë: drejt në box" : "Skuqe para syve"}
+                  >
+                    Friteza
+                  </button>
                   <button
                     type="button"
                     className="hk-undo"

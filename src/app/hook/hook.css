@@ -439,10 +439,43 @@
   }
   .hk-order-head {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  /* the fryer, on or off: a small switch */
+  .hk-fry-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.82rem;
+    color: var(--hk-muted);
+  }
+  .hk-fry-switch::after {
+    content: "";
+    width: 1.9rem;
+    height: 1.1rem;
+    border-radius: 999px;
+    background:
+      radial-gradient(circle at 0.55rem 50%, #fff 0.38rem, transparent 0.4rem) no-repeat,
+      #cfc8bb;
+    transition:
+      background-color 0.2s,
+      background-position 0.2s;
+  }
+  .hk-fry-switch[aria-checked="true"] {
+    color: var(--color-navy);
+  }
+  .hk-fry-switch[aria-checked="true"]::after {
+    background-color: var(--color-amber);
+    background-position: 0.8rem 0;
+  }
+  .hk-fry-switch:focus-visible {
+    outline: 2px solid var(--color-navy);
+    outline-offset: 3px;
+    border-radius: 6px;
   }
   .hk-order-title {
+    margin-right: auto;
     font-weight: 700;
     color: var(--color-navy);
   }
@@ -698,7 +731,7 @@
     filter: var(--hk-raw);
   }
   .hk-cook {
-    animation: hk-cook 0.95s ease-in forwards;
+    animation: hk-cook 0.7s ease-in forwards;
   }
 
   /* ---- Before it's open, the box itself opens it ---------------------- */
