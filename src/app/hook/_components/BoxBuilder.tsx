@@ -42,8 +42,9 @@ import { Logo } from "./Logo";
 import { RollingPrice } from "./RollingPrice";
 
 /**
- * The game. A fish hook hangs on HOOK's navy; tap it and it drops, comes
- * back up with a white card on it and lets go: on the card, HOOK's open
+ * The game. A fish hook hangs on HOOK's navy over "Të kapi uria?" and the
+ * logo; tap it and the words fade, the hook glides down, comes back up with
+ * a white card hanging on it and lets go: on the card, HOOK's open
  * kraft box with the menu beside it (under it on phones). The menu shows
  * one tab at a time:
  * HOOK's plates, fish and shrimp, sides, sauces and a Fish Burger to make
@@ -232,6 +233,8 @@ export function BoxBuilder() {
   const pullRef = useRef<HTMLImageElement>(null);
   /** The order, over the menu, is open. */
   const [cartOpen, setCartOpen] = useState(false);
+  /** The card is up: the logo comes down into the header. */
+  const [revealed, setRevealed] = useState(false);
   const sealRef = useRef<HTMLButtonElement>(null);
   const uid = useRef(0);
   const queue = useRef<Flight[]>([]);
@@ -749,8 +752,9 @@ export function BoxBuilder() {
   }
 
   /**
-   * The hook drops out of sight, comes back up with the white card hanging
-   * on it, lets go and goes back up; then the lid opens.
+   * The words and the logo fade away, the hook glides down out of sight and
+   * comes back up with the white card hanging on it, lets go and goes back
+   * up; the logo comes down into the header, and the lid opens.
    */
   function openBox() {
     if (live.current.phase !== "intro" || lidBusy.current) return;
@@ -766,30 +770,36 @@ export function BoxBuilder() {
     const hook = hello?.querySelector(".hk-hello-hook");
     const pull = pullRef.current;
     if (!sheet || !hello || !hook || !pull || reducedMotion()) {
+      setRevealed(true);
       open();
       return;
     }
-    hello.querySelector(".hk-hello-text")?.animate([{ opacity: 1 }, { opacity: 0, translate: "0 12px" }], {
-      duration: 300,
+    const soft = "cubic-bezier(.37,0,.63,1)";
+    hello
+      .querySelectorAll(".hk-hello-text, .hk-hello-logo")
+      .forEach((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: soft, fill: "forwards" }));
+    const drop = hook.animate([{ translate: "0 0" }, { translate: `0 ${window.innerHeight}px` }], {
+      duration: 1050,
+      delay: 50,
+      easing: soft,
       fill: "forwards",
     });
-    const drop = hook.animate(
-      [{ translate: "0 0" }, { translate: "0 -16px", offset: 0.25 }, { translate: "0 115svh" }],
-      { duration: 650, easing: "cubic-bezier(.5,0,.9,.6)", fill: "forwards" },
-    );
     void drop.finished
       .then(() => {
         pull.style.visibility = "visible";
-        return sheet.animate(
-          [{ translate: "0 calc(100% + 8rem)" }, { translate: "0 -12px", offset: 0.8 }, { translate: "0 0" }],
-          { duration: 850, easing: "cubic-bezier(.25,.8,.35,1)", fill: "forwards" },
-        ).finished;
+        return sheet.animate([{ translate: "0 calc(100% + 8rem)" }, { translate: "0 0" }], {
+          duration: 1650,
+          delay: 100,
+          easing: "cubic-bezier(.65,0,.35,1)",
+          fill: "forwards",
+        }).finished;
       })
       .then(() => {
-        window.setTimeout(open, 200);
-        return pull.animate([{ translate: "0 0" }, { translate: "0 10px", offset: 0.15 }, { translate: "0 -120svh" }], {
-          duration: 700,
-          easing: "cubic-bezier(.5,0,.8,.5)",
+        setRevealed(true);
+        window.setTimeout(open, 250);
+        return pull.animate([{ translate: "0 0" }, { translate: "0 -120svh" }], {
+          duration: 800,
+          easing: "cubic-bezier(.12,0,.39,0)",
           fill: "forwards",
         }).finished;
       })
@@ -949,15 +959,15 @@ export function BoxBuilder() {
   const order = receipt(items);
   const lines = order.groups.flatMap((g) => g.lines);
 
+  /** A thing on the menu: tap it (or drag it onto the box); once it's in, − and + beside its price. */
   const card = (p: Pick) => {
     const n = countOf(items, p.id);
+    const line = isSauce(p.id) ? `dip:${p.id}` : p.id;
     return (
-      <li key={p.id}>
+      <li key={p.id} className="hk-card" data-pick={p.id} data-in={n > 0 ? "" : undefined}>
         <button
           type="button"
-          className="hk-card"
-          data-pick={p.id}
-          data-in={n > 0 ? "" : undefined}
+          className="hk-card-hit"
           disabled={!building}
           onClick={(e) => pick(p.id, e.currentTarget)}
           onPointerDown={(e) => pickDown(e, p.id)}
@@ -967,26 +977,54 @@ export function BoxBuilder() {
             <PickArt id={p.id} className="hk-card-art" />
             {n > 0 && (
               <span key={n} className="hk-card-count" aria-hidden="true">
-                {n}
+                ×{n}
               </span>
             )}
           </span>
           <span className="hk-card-name">{p.name}</span>
+          <span className="hk-card-note">{p.note}</span>
           <span className="hk-card-foot">
             <b>{p.price ? euro(p.price) : "Falas"}</b>
-            <span className="hk-card-add" aria-hidden="true">
-              +
-            </span>
+            {n === 0 && <span className="hk-card-add" aria-hidden="true" />}
           </span>
         </button>
+        {n > 0 && (
+          <span className="hk-qty">
+            <button
+              type="button"
+              onClick={() => removeLine(line)}
+              disabled={!building || inFlight}
+              aria-label={`Hiq një ${p.name}`}
+            >
+              −
+            </button>
+            <b aria-hidden="true">{n}</b>
+            <button
+              type="button"
+              className="hk-qty-add"
+              onClick={(e) => pick(p.id, e.currentTarget.closest("li") ?? e.currentTarget)}
+              disabled={!building}
+              aria-label={`Shto edhe një ${p.name}`}
+            >
+              +
+            </button>
+          </span>
+        )}
       </li>
     );
   };
+  /** How many things from a tab are in the box. */
+  const tabCount = (id: Shelf) =>
+    id === "oferta"
+      ? 0
+      : id === "burger"
+        ? items.filter((it) => it.kind === "burger").length
+        : picks.filter((p) => p.shelf === id).reduce((sum, p) => sum + countOf(items, p.id), 0);
   const fill = Math.min(1, roomUsed(items) / CAPACITY);
 
   return (
     <>
-      <header className="hk-header">
+      <header className="hk-header" data-show={revealed || !intro || undefined}>
         <button
           type="button"
           className="hk-icon"
@@ -1027,9 +1065,12 @@ export function BoxBuilder() {
             {/* eslint-disable-next-line @next/next/no-img-element -- HOOK's own hook, drawn as a vector */}
             <img className="hk-hello-hook" src="/hook/brand/hook-rope.svg" alt="" draggable={false} />
             <span className="hk-hello-text">
-              <span className="hk-hello-title">Prek grepin</span>
-              <span className="hk-hello-sub">dhe mbushe box-in tënd</span>
+              <span className="hk-hello-title">
+                Të kapi <em>uria?</em>
+              </span>
+              <span className="hk-hello-sub">Prek grepin</span>
             </span>
+            <Logo className="hk-hello-logo" top="#fff" bottom="var(--color-amber)" />
           </button>
         )}
 
@@ -1039,7 +1080,6 @@ export function BoxBuilder() {
           <img className="hk-pull" ref={pullRef} src="/hook/brand/hook-rope.svg" alt="" aria-hidden="true" />
           <div className="hk-sheet-head">
             <h2 className="hk-title">Ndërto box-in tënd</h2>
-            <p className="hk-sub">Shto çfarë të pëlqen në box</p>
           </div>
 
           <div className="hk-scene" ref={sceneRef} data-phase={phase}>
@@ -1143,6 +1183,7 @@ export function BoxBuilder() {
                     onClick={() => commit({ ...live.current, tab: c.id })}
                   >
                     {c.label}
+                    {tabCount(c.id) > 0 && <i>{tabCount(c.id)}</i>}
                   </button>
                 ))}
               </div>
@@ -1150,10 +1191,10 @@ export function BoxBuilder() {
                 {state.tab === "oferta" ? (
                   <ul className="hk-cards">
                     {offers.map((o) => (
-                      <li key={o.id}>
+                      <li key={o.id} className="hk-card hk-card--offer">
                         <button
                           type="button"
-                          className="hk-card hk-card--offer"
+                          className="hk-card-hit"
                           disabled={!building}
                           onClick={(e) => packOffer(o, e.currentTarget)}
                           aria-label={`Shto ofertën ${o.name}, ${euro(o.price)}: ${packText(o)}`}
@@ -1163,11 +1204,10 @@ export function BoxBuilder() {
                             <img src={`/hook/products/${o.id}.webp`} alt="" draggable={false} />
                           </span>
                           <span className="hk-card-name">{o.name}</span>
+                          <span className="hk-card-note">{packText(o)}</span>
                           <span className="hk-card-foot">
                             <b>{euro(o.price)}</b>
-                            <span className="hk-card-add" aria-hidden="true">
-                              +
-                            </span>
+                            <span className="hk-card-add" aria-hidden="true" />
                           </span>
                         </button>
                       </li>
@@ -1261,8 +1301,20 @@ export function BoxBuilder() {
                   onClick={closeBox}
                   disabled={!building || items.length === 0 || inFlight}
                 >
-                  <span>Mbylle box-in</span>
-                  <RollingPrice cents={total} className="hk-seal-price" />
+                  <span className="hk-seal-sum">
+                    <RollingPrice cents={total} className="hk-seal-price" />
+                    <small>
+                      {order.count === 0
+                        ? "Box-i është bosh"
+                        : `${order.count} ${order.count === 1 ? "artikull" : "artikuj"} në box`}
+                    </small>
+                  </span>
+                  <span className="hk-seal-go">
+                    Mbylle box-in
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M9 5l7 7-7 7" />
+                    </svg>
+                  </span>
                 </button>
               </div>
             </aside>
