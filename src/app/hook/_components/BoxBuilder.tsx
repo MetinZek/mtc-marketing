@@ -20,21 +20,7 @@ import {
 } from "../_data/menu";
 import { euro, venue } from "../_data/venue";
 import { BED, DROP_ZONE, LID_CENTRE, LID_OPEN, VIEW, inside, unproject } from "../_lib/box-geometry";
-import {
-  arc,
-  hopOut,
-  jolt,
-  land,
-  liftNet,
-  lowerNet,
-  contentRect,
-  makeFlyer,
-  makeNet,
-  popIn,
-  pour,
-  reducedMotion,
-  slideHome,
-} from "../_lib/fly";
+import { arc, hopOut, jolt, land, makeFlyer, popIn, pour, reducedMotion, slideHome } from "../_lib/fly";
 import { burgerLine, orderText, receipt } from "../_lib/order";
 import {
   CAPACITY,
@@ -51,7 +37,6 @@ import {
 } from "../_lib/packing";
 import { BOX_PHOTO_URLS, BoxBack, BoxFront, applyLid } from "./art/BoxArt";
 import { BunArt, FriesCupArt, LayerArt, PHOTO_URLS, PIECE_COUNT, PieceArt, SauceArt } from "./art/food";
-import { BasketBack, BasketFront, FRYER, FryerBack, FryerFront } from "./art/Fryer";
 import { HookGlyph } from "./Logo";
 import { RollingPrice } from "./RollingPrice";
 
@@ -60,8 +45,7 @@ import { RollingPrice } from "./RollingPrice";
  * sheet under the box on phones). The menu shows one tab at a time:
  * HOOK's plates, fish and shrimp, sides, sauces and a Fish Burger to make
  * your way. Tap a card (or drag it onto the box) and it flies in and lands
- * loose on the newspaper the way HOOK packs it (what HOOK fries goes in
- * cold, into the fryer's basket first, and comes out golden): fries at the back, the fish
+ * loose on the newspaper the way HOOK packs it: fries at the back, the fish
  * in front, a lemon wedge and a dip cup in the corner; shrimp, nuggets and
  * rings fly in one piece at a time. A loaded fries tray stands beside the
  * box, not in it. Under the menu, the order: every line with − and +, the
@@ -90,8 +74,6 @@ type State = {
   tab: Shelf;
   /** How this box gets packed (mirrored or not, nudged): a new one each box. */
   plan: number;
-  /** Fry what HOOK fries on the way in (the customer can turn it off). */
-  fry: boolean;
 };
 
 const initial: State = {
@@ -103,7 +85,6 @@ const initial: State = {
   mode: "delivery",
   tab: "oferta",
   plan: 0,
-  fry: true,
 };
 
 /** A fresh random number for a box's layout or a portion's look (only ever called from handlers). */
@@ -123,7 +104,7 @@ const isBurgerLine = (key: string) => /^b\d+$/.test(key);
 /** What each menu tab is, in a line. */
 const TAB_INFO: Record<Shelf, string> = {
   oferta: "Pjatat e HOOK-ut, gati me një prekje. Pastaj ndryshoji si të duash.",
-  peshk: "Peshk e karkaleca: skuqen në fritezë para syve, pastaj në box.",
+  peshk: "Peshk e karkaleca, secili ndaras në box.",
   anash: "Patate, onion rings dhe limon. Patatet me salcë rrinë anash box-it.",
   salca: "Gota me salcë për ngjyerje.",
   burger: "Fish Burger, ashtu si e do.",
@@ -172,20 +153,7 @@ type Flight = {
   dropped?: boolean;
   /** Wait this long before taking off (the bun goes in before what's on it). */
   delay?: number;
-  /** Fried first: it goes into the fryer's basket cold and comes out golden. */
-  fry?: boolean;
-  /** Food: it comes down into the box in a fishing net. */
-  net?: boolean;
 };
-
-/** What HOOK fries: these go through the fryer on the way to the box. */
-const FRIED = new Set<PickId>(["fries", "fillet", "fingers", "nuggets", "crispy", "rings"]);
-
-/** Where the next thing goes in the basket, left or right of the middle (a share of its width). */
-const BASKET_SHIFT = [0, -0.22, 0.22, -0.11, 0.11];
-
-/** A thing in the fryer's basket: its flight, where it goes, and its copy in the basket once it's in. */
-type FryEntry = { f: Flight; target: SVGSVGElement; copy: HTMLElement | null };
 
 type PutOptions = {
   from?: DOMRect;
@@ -239,8 +207,6 @@ export function BoxBuilder() {
   const slotRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const flyRef = useRef<HTMLDivElement>(null);
-  /** The nets' own layer, cut off at the top of the box's area so a rope never crosses the header. */
-  const netsRef = useRef<HTMLDivElement>(null);
   const hookRef = useRef<HTMLDivElement>(null);
   const sealRef = useRef<HTMLButtonElement>(null);
   const uid = useRef(0);
@@ -251,12 +217,6 @@ export function BoxBuilder() {
   const justDragged = useRef(false);
   const lidBusy = useRef(false);
   const packing = useRef(false);
-  const fryerRef = useRef<HTMLDivElement>(null);
-  const basketRef = useRef<HTMLDivElement>(null);
-  const loadRef = useRef<HTMLDivElement>(null);
-  const foodRef = useRef<HTMLDivElement>(null);
-  /** The fryer: what's in the basket, what waits for it, and its timers. */
-  const fryer = useRef({ busy: false, load: [] as FryEntry[], wait: [] as Flight[], timer: 0, hide: 0 });
 
   const commit = (next: State) => {
     live.current = next;
@@ -342,9 +302,7 @@ export function BoxBuilder() {
         return;
       }
 
-      if (f.fry && fryerRef.current) fryIn(f, target);
-      else if (f.net) netIn(f, target, f.from);
-      else flyIn(f, target, f.from);
+      flyIn(f, target, f.from);
     };
     if (f.delay) window.setTimeout(run, f.delay);
     else run();
@@ -352,20 +310,17 @@ export function BoxBuilder() {
 
   /**
    * From `from` into its place in the box. A portion goes in piece by piece:
-   * each flyer carries one, and they stay put until the last is in. `source`
-   * is the copy in the fryer's basket, which the pieces leave one by one.
+   * each flyer carries one, and they stay put until the last is in.
    */
-  function flyIn(f: Flight, target: SVGSVGElement, from: DOMRect, source?: HTMLElement) {
+  function flyIn(f: Flight, target: SVGSVGElement, from: DOMRect) {
     const layer = flyRef.current;
     if (!layer || !target.isConnected) {
-      source?.remove();
       arrived(f.key, target);
       return;
     }
     const to = target.getBoundingClientRect();
     const pieces = target.querySelectorAll("[data-piece]");
     if (pieces.length > 1) {
-      const left = source?.querySelectorAll<SVGElement>("[data-piece]");
       const gap = f.dropped ? 70 : 105;
       const flyers = Array.from(pieces, (_, i) => {
         const fl = makeFlyer(layer, target, to);
@@ -378,14 +333,7 @@ export function BoxBuilder() {
         new Promise<void>((done) => {
           window.setTimeout(() => {
             fl.style.visibility = "";
-            const piece = left?.[i];
-            if (piece) piece.style.visibility = "hidden";
-            const how = source
-              ? { duration: 480, spin: 6, lift: 20 }
-              : f.dropped
-                ? { duration: 420, spin: 4 }
-                : { duration: 560, spin: 12 };
-            void arc(fl, from, to, how).then(() => {
+            void arc(fl, from, to, f.dropped ? { duration: 420, spin: 4 } : { duration: 560, spin: 12 }).then(() => {
               if (boxRef.current) jolt(boxRef.current, 0.35);
               done();
             });
@@ -394,164 +342,18 @@ export function BoxBuilder() {
       void Promise.all(flyers.map(one)).then(() => {
         arrived(f.key, target);
         flyers.forEach((fl) => fl.remove());
-        source?.remove();
         if (boxRef.current) jolt(boxRef.current);
       });
       return;
     }
 
-    source?.remove();
     const flyer = makeFlyer(layer, target, to);
-    const how = source ? { duration: 520, spin: 5, lift: 20 } : f.dropped ? { duration: 440, spin: 4 } : undefined;
-    void arc(flyer, from, to, how).then(() => {
+    void arc(flyer, from, to, f.dropped ? { duration: 440, spin: 4 } : undefined).then(() => {
       flyer.remove();
       arrived(f.key, target);
       land(target);
       if (boxRef.current) jolt(boxRef.current);
     });
-  }
-
-  /**
-   * Food goes in by net: a fishing net comes down on its rope over the box,
-   * the food flies into it (from the menu, or out of the fryer's basket),
-   * the net lowers it onto its spot and goes back up empty.
-   */
-  function netIn(f: Flight, target: SVGSVGElement, from: DOMRect, source?: HTMLElement) {
-    const layer = flyRef.current;
-    const nets = netsRef.current;
-    const slot = slotRef.current;
-    if (!layer || !nets || !slot || !target.isConnected) return flyIn(f, target, from, source);
-    const area = slot.closest(".hk-stage-area")?.getBoundingClientRect();
-    if (area) nets.style.clipPath = `inset(${area.top}px ${window.innerWidth - area.right}px 0 ${area.left}px)`;
-    const to = target.getBoundingClientRect();
-    const box = slot.getBoundingClientRect();
-    // the net waits high over the box, above where the food goes
-    const rise = Math.max(f.dropped ? 50 : 80, to.top - (box.top + box.height * 0.06));
-    const net = makeNet(nets, target, to, contentRect(target));
-    const hold = new DOMRect(to.left, to.top - rise, to.width, to.height);
-    const fall = to.top + to.height + 60;
-    const enter = net.el.animate(
-      [{ transform: `translateY(${-rise - fall}px)` }, { transform: `translateY(${-rise}px)` }],
-      { duration: 460, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" },
-    );
-    source?.remove();
-    const flyer = makeFlyer(layer, target, hold);
-    const caught = arc(flyer, from, hold, { duration: f.dropped ? 380 : 480, spin: 6, lift: 50 }).then(() => {
-      flyer.remove();
-      net.food.style.visibility = "";
-      net.el.animate(
-        [
-          { transform: `translateY(${-rise}px)` },
-          { transform: `translateY(${-rise + 9}px)` },
-          { transform: `translateY(${-rise}px)` },
-        ],
-        { duration: 220, easing: "ease-out" },
-      );
-    });
-    void Promise.all([enter.finished, caught])
-      .then(() => new Promise((r) => window.setTimeout(r, 160)))
-      .then(() => lowerNet(net.el, rise, f.dropped ? 380 : 520))
-      .then(() => {
-        net.food.remove();
-        arrived(f.key, target);
-        land(target, 0.7);
-        if (boxRef.current) jolt(boxRef.current);
-        return liftNet(net.el);
-      });
-  }
-
-  /* ---- The fryer ------------------------------------------------------ */
-  /**
-   * Into the basket, cold: it flies there pale, and whatever comes in close
-   * behind it joins it. Then the basket goes down into the oil (fryNow).
-   */
-  function fryIn(f: Flight, target: SVGSVGElement) {
-    const F = fryer.current;
-    const box = fryerRef.current;
-    const food = foodRef.current;
-    const load = loadRef.current;
-    const layer = flyRef.current;
-    if (!box || !food || !load || !layer) return netIn(f, target, f.from);
-    if (F.busy) {
-      // the basket is in the oil: this one goes in with the next lot
-      F.wait.push(f);
-      return;
-    }
-    window.clearTimeout(F.hide);
-    box.setAttribute("data-on", "");
-    const slot = food.getBoundingClientRect();
-    const to = target.getBoundingClientRect();
-    const k = Math.min(slot.width / to.width, slot.height / to.height, 1.2);
-    const w = to.width * k;
-    const h = to.height * k;
-    const shift = (BASKET_SHIFT[F.load.length % BASKET_SHIFT.length] ?? 0) * slot.width;
-    const at = new DOMRect(slot.left + (slot.width - w) / 2 + shift, slot.bottom - h, w, h);
-    const entry: FryEntry = { f, target, copy: null };
-    F.load.push(entry);
-    const flyer = makeFlyer(layer, target, at);
-    flyer.classList.add("hk-chill");
-    void arc(flyer, f.from, at, { duration: 500, spin: 6, lift: 70 }).then(() => {
-      const r = load.getBoundingClientRect();
-      entry.copy = makeFlyer(load, target, new DOMRect(at.left - r.left, at.top - r.top, w, h));
-      entry.copy.classList.add("hk-raw");
-      flyer.remove();
-      basketRef.current?.animate(
-        [{ transform: "translateY(0)" }, { transform: "translateY(1.6%)" }, { transform: "translateY(0)" }],
-        { duration: 240, easing: "ease-out" },
-      );
-      fryWhenReady();
-    });
-  }
-
-  /** Fry once everything heading for the basket is in it and nothing more comes for a moment. */
-  function fryWhenReady() {
-    const F = fryer.current;
-    window.clearTimeout(F.timer);
-    F.timer = window.setTimeout(() => (F.load.every((e) => e.copy) ? fryNow() : fryWhenReady()), 200);
-  }
-
-  /** Down into the oil, a sizzle, up golden and steaming; then each thing flies on into the box. */
-  function fryNow() {
-    const F = fryer.current;
-    const box = fryerRef.current;
-    const basket = basketRef.current;
-    if (!box || !basket) return;
-    F.busy = true;
-    const down = `translateY(${(FRYER.dip / FRYER.h) * 100}%)`;
-    basket.animate([{ transform: "translateY(0)" }, { transform: down }], {
-      duration: 280,
-      easing: "cubic-bezier(.5,0,.8,.6)",
-      fill: "forwards",
-    });
-    window.setTimeout(() => {
-      box.setAttribute("data-frying", "");
-      F.load.forEach((e) => e.copy?.classList.replace("hk-raw", "hk-cook"));
-    }, 220);
-    window.setTimeout(() => {
-      box.removeAttribute("data-frying");
-      box.setAttribute("data-steam", "");
-      window.setTimeout(() => box.removeAttribute("data-steam"), 1500);
-      const up = basket.animate(
-        [{ transform: down }, { transform: "translateY(-3%)", offset: 0.7 }, { transform: "translateY(0)" }],
-        { duration: 380, easing: "ease-out", fill: "forwards" },
-      );
-      void up.finished.then(() => {
-        const lot = F.load.splice(0);
-        lot.forEach((e, i) =>
-          window.setTimeout(() => netIn(e.f, e.target, e.copy!.getBoundingClientRect(), e.copy!), i * 140),
-        );
-        window.setTimeout(
-          () => {
-            F.busy = false;
-            const wait = F.wait.splice(0);
-            if (wait.length > 0) wait.forEach(launch);
-            else
-              F.hide = window.setTimeout(() => !F.busy && F.load.length === 0 && box.removeAttribute("data-on"), 1200);
-          },
-          lot.length * 140 + 120,
-        );
-      });
-    }, 900);
   }
 
   useLayoutEffect(() => {
@@ -625,7 +427,7 @@ export function BoxBuilder() {
           ...withSeed(list, "dip", target, s.plan),
         };
         list = [...list, it];
-        fly(keyOf(it), { net: true });
+        fly(keyOf(it));
         toast = `${p.name} në gotë, për ta ngjyer.`;
       }
     } else if (isLayer(id)) {
@@ -685,9 +487,7 @@ export function BoxBuilder() {
       const it: Item = { uid: next(), kind: id, ...withSeed(list, id, target, s.plan) };
       if (list.some((x) => x.kind === id)) toast = `${p.name}, edhe një porcion!`;
       list = [...list, it];
-      const fried = s.fry && FRIED.has(id);
-      fly(keyOf(it), { fry: fried, net: true });
-      if (animate && fried) toast = `${p.name} në fritezë… ${toast}`;
+      fly(keyOf(it));
     }
 
     queue.current.push(...flights);
@@ -790,19 +590,6 @@ export function BoxBuilder() {
       return;
     }
     packOffer({ id: "burger", name, price: cents, pack: [{ burger: layers }] }, el);
-  }
-
-  /** The fryer on or off: off, everything goes straight into the box. */
-  function toggleFry() {
-    const s = live.current;
-    const fry = !s.fry;
-    commit({
-      ...s,
-      fry,
-      toast: withToast(
-        fry ? "Friteza e ndezur: peshku e patatet skuqen para syve." : "Pa fritezë: gjithçka shkon drejt në box.",
-      ),
-    });
   }
 
   function undo() {
@@ -1154,19 +941,6 @@ export function BoxBuilder() {
                 </div>
               </div>
             </div>
-            {/* HOOK's fryer: shows up while something fries */}
-            <div className="hk-fryer" ref={fryerRef} aria-hidden="true">
-              <FryerBack />
-              <div className="hk-fryer-dip">
-                <div className="hk-basket" ref={basketRef}>
-                  <BasketBack />
-                  <div className="hk-basket-food" ref={foodRef} />
-                  <div className="hk-basket-load" ref={loadRef} />
-                  <BasketFront />
-                </div>
-              </div>
-              <FryerFront />
-            </div>
             {phase === "intro" && (
               <button type="button" className="hk-box-open" onClick={openBox} aria-label="Hape box-in" />
             )}
@@ -1187,8 +961,8 @@ export function BoxBuilder() {
               <p className="hk-intro-kicker">HOOK Fish &amp; Chips · Prishtinë</p>
               <p className="hk-intro-title">Paketoje box-in tënd.</p>
               <p className="hk-intro-text">
-                Zgjidh një pjatë të HOOK-ut ose shto vetë peshk, patate e salcë. Peshku e patatet skuqen para syve,
-                pastaj hyjnë në box ndaras, si te HOOK. Prek box-in për ta hapur.
+                Zgjidh një pjatë të HOOK-ut ose shto vetë peshk, patate e salcë. Çdo gjë hyn në box ndaras, si te HOOK.
+                Prek box-in për ta hapur.
               </p>
               <button type="button" className="hk-btn-open" onClick={openBox}>
                 Hape box-in
@@ -1249,16 +1023,6 @@ export function BoxBuilder() {
               <div className="hk-order">
                 <div className="hk-order-head">
                   <p className="hk-order-title">Box-i yt{order.count > 0 && <span> · {order.count}</span>}</p>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={state.fry}
-                    className="hk-fry-switch"
-                    onClick={toggleFry}
-                    title={state.fry ? "Pa fritezë: drejt në box" : "Skuqe para syve"}
-                  >
-                    Friteza
-                  </button>
                   <button
                     type="button"
                     className="hk-undo"
@@ -1340,7 +1104,6 @@ export function BoxBuilder() {
       </div>
 
       {/* Flyers live outside the scene, so its size containment can't shift them. */}
-      <div className="hk-fly" ref={netsRef} aria-hidden="true" />
       <div className="hk-fly" ref={flyRef} aria-hidden="true" />
     </>
   );

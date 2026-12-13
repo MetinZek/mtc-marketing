@@ -30,7 +30,6 @@
 :root {
   --hk-header: 56px;
   --hk-panel: clamp(350px, 30vw, 420px);
-  --hk-raw: saturate(0.4) sepia(0.35) brightness(1.45) contrast(0.75);
   --hk-bg: #f6f2ea;
   /* one knot of a fishing net, tiled behind the box */
   --hk-net: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cg fill='%23fff' fill-opacity='.11'%3E%3Ccircle cx='20' cy='20' r='2'/%3E%3Ccircle r='2'/%3E%3Ccircle cx='40' r='2'/%3E%3Ccircle cy='40' r='2'/%3E%3Ccircle cx='40' cy='40' r='2'/%3E%3C/g%3E%3Cpath d='M0 0L40 40M40 0L0 40' stroke='%23fff' stroke-opacity='.07' stroke-width='1.3'/%3E%3C/svg%3E");
@@ -151,7 +150,6 @@
     justify-content: center;
     padding: 0 1rem;
     pointer-events: none;
-    transition: opacity 0.2s;
   }
   .hk-toast {
     display: inline-flex;
@@ -445,43 +443,10 @@
   }
   .hk-order-head {
     display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-  /* the fryer, on or off: a small switch */
-  .hk-fry-switch {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.82rem;
-    color: var(--hk-muted);
-  }
-  .hk-fry-switch::after {
-    content: "";
-    width: 1.9rem;
-    height: 1.1rem;
-    border-radius: 999px;
-    background:
-      radial-gradient(circle at 0.55rem 50%, #fff 0.38rem, transparent 0.4rem) no-repeat,
-      #cfc8bb;
-    transition:
-      background-color 0.2s,
-      background-position 0.2s;
-  }
-  .hk-fry-switch[aria-checked="true"] {
-    color: var(--color-navy);
-  }
-  .hk-fry-switch[aria-checked="true"]::after {
-    background-color: var(--color-amber);
-    background-position: 0.8rem 0;
-  }
-  .hk-fry-switch:focus-visible {
-    outline: 2px solid var(--color-navy);
-    outline-offset: 3px;
-    border-radius: 6px;
+    align-items: baseline;
+    justify-content: space-between;
   }
   .hk-order-title {
-    margin-right: auto;
     font-weight: 700;
     color: var(--color-navy);
   }
@@ -653,115 +618,6 @@
   }
   .hk-btn-open:hover {
     background: #ffbb2e;
-  }
-
-  /* ---- The fryer ------------------------------------------------------ */
-  /* It shows up in front of the open lid while something fries, then goes. */
-  .hk-fryer {
-    position: absolute;
-    left: 10em;
-    top: 2.5em;
-    width: 21em;
-    aspect-ratio: 300 / 186;
-    z-index: 6;
-    pointer-events: none;
-    opacity: 0;
-    scale: 0.92;
-    transform-origin: 50% 100%;
-    transition:
-      opacity 0.25s ease-out,
-      scale 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
-  }
-  .hk-fryer[data-on] {
-    opacity: 1;
-    scale: 1;
-  }
-  .hk-scene:not([data-phase="build"]) .hk-fryer {
-    opacity: 0;
-  }
-  .hk-fryer-layer {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-  }
-  /* the basket is cut off at the oil line, so going down sinks it */
-  .hk-fryer-dip {
-    position: absolute;
-    inset: 0;
-    clip-path: inset(-80% -20% 47.3% -20%);
-  }
-  .hk-basket,
-  .hk-basket-load {
-    position: absolute;
-    inset: 0;
-  }
-  .hk-basket-food {
-    position: absolute;
-    left: 28%;
-    top: 10.75%;
-    width: 44%;
-    height: 30.1%;
-  }
-  /* the fishing net the food comes down in */
-  .hk-net {
-    position: fixed;
-    pointer-events: none;
-    transform-origin: 50% 0;
-    will-change: transform;
-  }
-  .hk-net > svg {
-    position: absolute;
-    inset: 0;
-    overflow: visible;
-  }
-  .hk-net-front {
-    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
-  }
-  .hk-net-food {
-    position: absolute;
-  }
-  .hk-net-food > svg {
-    display: block;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-  }
-  .hk-basket-load > .hk-flyer {
-    position: absolute;
-  }
-  .hk-fryer-bubbles circle {
-    fill: #fff6dc;
-    fill-opacity: 0.55;
-    stroke: #fffbe9;
-    stroke-width: 0.8;
-    opacity: 0;
-  }
-  .hk-fryer[data-frying] .hk-fryer-bubbles circle {
-    animation: hk-bubble 0.62s ease-out infinite;
-  }
-  .hk-fryer-steam path {
-    opacity: 0;
-  }
-  .hk-fryer[data-steam] .hk-fryer-steam path {
-    animation: hk-steam 1.4s ease-out forwards;
-  }
-  .hk-fryer[data-steam] .hk-fryer-steam path:nth-child(2) {
-    animation-delay: 0.12s;
-  }
-  .hk-fryer[data-steam] .hk-fryer-steam path:nth-child(3) {
-    animation-delay: 0.24s;
-  }
-  /* what HOOK fries goes in cold and pale, and comes out golden */
-  .hk-flyer.hk-chill {
-    animation: hk-chill 0.4s ease-out forwards;
-  }
-  .hk-raw {
-    filter: var(--hk-raw);
-  }
-  .hk-cook {
-    animation: hk-cook 0.7s ease-in forwards;
   }
 
   /* ---- Before it's open, the box itself opens it ---------------------- */
@@ -1237,10 +1093,6 @@
     .hk-toast-slot {
       top: 0.6rem;
     }
-    /* the fryer sits where the message would: it says enough on its own */
-    .hk-stage-area:has(.hk-fryer[data-on]) .hk-toast-slot {
-      opacity: 0;
-    }
     .hk-panel {
       border-left: 0;
       border-radius: 18px 18px 0 0;
@@ -1418,45 +1270,6 @@
   }
 }
 
-@keyframes hk-bubble {
-  0% {
-    opacity: 0;
-    transform: scale(0.2);
-  }
-  30% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.35) translateY(-2px);
-  }
-}
-@keyframes hk-steam {
-  0% {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  30% {
-    opacity: 0.6;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-26px);
-  }
-}
-@keyframes hk-chill {
-  to {
-    filter: var(--hk-raw);
-  }
-}
-@keyframes hk-cook {
-  from {
-    filter: var(--hk-raw);
-  }
-  to {
-    filter: none;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
