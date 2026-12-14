@@ -70,6 +70,12 @@ export const viewport: Viewport = {
 export default function HookLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="sq" className={`${rubik.variable} ${anton.variable} ${titan.variable} ${courier.variable}`}>
+      <head>
+        {/* Sigmund Pro, the face of HOOK's logo: HOOK's Adobe Fonts web project */}
+        <link rel="preconnect" href="https://use.typekit.net" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://p.typekit.net" crossOrigin="anonymous" />
+        <link rel="stylesheet" href="https://use.typekit.net/bfb8wwv.css" />
+      </head>
       <body>{children}</body>
     </html>
   );

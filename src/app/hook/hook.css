@@ -23,6 +23,7 @@
 
   --font-sans: var(--font-rubik), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-news: var(--font-anton), "Arial Narrow", Impact, sans-serif;
+  --font-brand: "sigmund-pro", var(--font-titan), sans-serif;
   --font-fun: var(--font-titan), var(--font-rubik), ui-sans-serif, sans-serif;
   --font-mono: var(--font-courier), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
@@ -216,7 +217,10 @@
   }
   .hk-hello-title {
     display: grid;
-    font: clamp(2.6rem, 7.2vh, 3.9rem) / 0.98 var(--font-fun);
+    font: 900 clamp(2.5rem, 5.7vh, 3.3rem) / 1.04 var(--font-brand);
+    letter-spacing: 0.045em;
+    text-transform: uppercase;
+    font-synthesis: none;
     white-space: nowrap;
     color: #fff;
   }
@@ -244,6 +248,17 @@
     stroke-linecap: round;
     stroke-dasharray: 200 1000;
     animation: hk-flow 2.4s linear infinite;
+  }
+  /* a small, quiet "press" under the water */
+  .hk-hello-hint {
+    margin-top: -0.35rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.32em;
+    text-indent: 0.32em;
+    text-transform: uppercase;
+    color: rgb(255 255 255 / 0.42);
+    animation: hk-breathe 2.4s ease-in-out infinite;
   }
   .hk-hello-logo {
     position: absolute;
@@ -1632,6 +1647,11 @@
   to {
     translate: -60px 0;
     stroke-dashoffset: -200;
+  }
+}
+@keyframes hk-breathe {
+  50% {
+    color: rgb(255 255 255 / 0.7);
   }
 }
 @keyframes hk-sway {

@@ -1101,6 +1101,7 @@ export function BoxBuilder() {
                   />
                 </svg>
               </span>
+              <span className="hk-hello-hint">Shtyp</span>
             </span>
             <Logo className="hk-hello-logo" top="#fff" bottom="var(--color-amber)" />
           </button>
