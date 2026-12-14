@@ -477,7 +477,7 @@ export function BoxBuilder() {
           }
           const layer: Layer = { uid: next(), kind: id };
           list = addLayer(list, burger.uid, layer);
-          fly(layerKey(layer), { delay: flights.length ? 300 : 0 });
+          fly(layerKey(layer), { delay: flights.length ? 160 : 0 });
         }
       }
     } else if (isTray(id)) {
@@ -520,11 +520,13 @@ export function BoxBuilder() {
   function packOffer(o: Offer, source: HTMLElement) {
     const s = live.current;
     if (s.phase !== "build" || packing.current || s.flying.length > 0) return;
+    // The burger builds itself on its own line, quickly; the rest flies in beside it, not after it.
+    const burgerSteps: { id: PickId; asDip?: boolean }[] = [];
     const steps: { id: PickId; asDip?: boolean }[] = [];
     for (const part of o.pack) {
       if (typeof part === "object") {
-        part.burger.forEach((id) => steps.push({ id }));
-        steps.push({ id: "bun" });
+        part.burger.forEach((id) => burgerSteps.push({ id }));
+        burgerSteps.push({ id: "bun" });
       } else steps.push({ id: part, asDip: isSauce(part) });
     }
     if (o.pack.some((part) => typeof part === "object") && openBurger(s.items)) {
@@ -540,19 +542,28 @@ export function BoxBuilder() {
       return;
     }
     packing.current = true;
-    // One after the other; a portion that flies in piece by piece gets a little longer.
     const quick = reducedMotion();
-    let at = 0;
-    steps.forEach((step, i) => {
-      const when = at;
-      at += quick ? 0 : 320 + ((PIECE_COUNT[step.id as keyof typeof PIECE_COUNT] ?? 1) - 1) * 70;
+    let left = burgerSteps.length + steps.length;
+    const go = (step: { id: PickId; asDip?: boolean }, when: number) =>
       window.setTimeout(() => {
         const art = visibleArt(sceneRef.current, step.id);
         const from = (art ?? source).getBoundingClientRect();
         put(step.id, { from, pour: art ?? undefined, asDip: step.asDip });
-        if (i === steps.length - 1) packing.current = false;
+        if (--left === 0) packing.current = false;
       }, when);
-    });
+    // The burger, layer by layer; a sauce gets time to pour before the next layer.
+    let at = 0;
+    for (const step of burgerSteps) {
+      go(step, at);
+      at += quick ? 0 : isSauce(step.id) ? 560 : 220;
+    }
+    // Everything else, one after the other (a portion of pieces a little longer), starting
+    // just after the burger's first layer so the burger has its place in the box.
+    at = burgerSteps.length && !quick ? 140 : 0;
+    for (const step of steps) {
+      go(step, at);
+      at += quick ? 0 : 320 + ((PIECE_COUNT[step.id as keyof typeof PIECE_COUNT] ?? 1) - 1) * 70;
+    }
   }
 
   /* ---- Taking things out --------------------------------------------- */
