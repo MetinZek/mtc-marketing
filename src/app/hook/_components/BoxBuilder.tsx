@@ -1084,15 +1084,19 @@ export function BoxBuilder() {
         {/* The start: the hook on its rope. Tap it. */}
         {intro && (
           <button type="button" className="hk-hello" ref={helloRef} onClick={openBox} aria-label="Hidhe grepin dhe nis">
-            {/* The hook, and on it a dot that pulses: tap here. */}
             <span className="hk-hello-hook">
               {/* eslint-disable-next-line @next/next/no-img-element -- HOOK's own hook, drawn as a vector */}
               <img src="/hook/brand/hook-rope.svg" alt="" draggable={false} />
-              <i className="hk-hello-dot" />
             </span>
             <span className="hk-hello-text">
               <span className="hk-hello-title">
                 Hidhe <em>grepin</em>
+              </span>
+              {/* one line of water, rolling sideways */}
+              <span className="hk-hello-wave" aria-hidden="true">
+                <svg viewBox="0 0 300 16" width="300" height="16">
+                  <path d="M0 8c10-8 20-8 30 0s20 8 30 0 20-8 30 0 20 8 30 0 20-8 30 0 20 8 30 0 20-8 30 0 20 8 30 0 20-8 30 0 20 8 30 0" />
+                </svg>
               </span>
             </span>
             <Logo className="hk-hello-logo" top="#fff" bottom="var(--color-amber)" />

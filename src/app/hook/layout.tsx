@@ -32,10 +32,11 @@ const titan = localFont({
   display: "swap",
 });
 
-const bricolage = localFont({
-  src: "./_fonts/bricolage-grotesque-latin-800-normal.woff2",
-  weight: "800",
-  variable: "--font-bricolage",
+// Stand-in for Sigmund Pro (HOOK's brand face, from Adobe Fonts below) while it loads.
+const rammetto = localFont({
+  src: "./_fonts/rammetto-one-latin-400-normal.woff2",
+  weight: "400",
+  variable: "--font-rammetto",
   display: "swap",
 });
 
@@ -78,8 +79,14 @@ export default function HookLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="sq"
-      className={`${rubik.variable} ${anton.variable} ${titan.variable} ${bricolage.variable} ${courier.variable}`}
+      className={`${rubik.variable} ${anton.variable} ${titan.variable} ${rammetto.variable} ${courier.variable}`}
     >
+      <head>
+        {/* Sigmund Pro, the face of HOOK's logo: HOOK's Adobe Fonts web project */}
+        <link rel="preconnect" href="https://use.typekit.net" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://p.typekit.net" crossOrigin="anonymous" />
+        <link rel="stylesheet" href="https://use.typekit.net/bfb8wwv.css" />
+      </head>
       <body>{children}</body>
     </html>
   );

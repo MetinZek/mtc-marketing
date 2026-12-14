@@ -23,6 +23,7 @@
 
   --font-sans: var(--font-rubik), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-news: var(--font-anton), "Arial Narrow", Impact, sans-serif;
+  --font-brand: "sigmund-pro", var(--font-rammetto), var(--font-titan), sans-serif;
   --font-fun: var(--font-titan), var(--font-rubik), ui-sans-serif, sans-serif;
   --font-mono: var(--font-courier), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
@@ -204,25 +205,6 @@
     height: auto;
     max-width: none;
   }
-  /* a white dot in the bend that pulses: tap here */
-  .hk-hello-dot {
-    position: absolute;
-    left: calc(var(--w) * 0.5108 - 7px);
-    top: calc(var(--w) * 17.712 - 7px);
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 0 0 7px rgb(255 255 255 / 0.16);
-  }
-  .hk-hello-dot::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    border: 2px solid #fff;
-    animation: hk-tap 1.8s ease-out infinite;
-  }
   .hk-hello-text {
     position: absolute;
     left: 0;
@@ -234,16 +216,34 @@
     text-align: center;
   }
   .hk-hello-title {
-    font:
-      800 clamp(2.2rem, 5vh, 3rem) / 1 var(--font-bricolage),
-      var(--font-sans);
-    letter-spacing: -0.02em;
+    display: grid;
+    font: 900 clamp(2.3rem, 5.2vh, 3rem) / 1.06 var(--font-brand);
+    text-transform: uppercase;
+    font-synthesis: none;
     white-space: nowrap;
     color: #fff;
   }
   .hk-hello-title em {
     font-style: normal;
     color: var(--color-amber);
+  }
+  .hk-hello-wave {
+    position: relative;
+    width: 8.2rem;
+    height: 1.1rem;
+    overflow: hidden;
+    mask: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+  }
+  .hk-hello-wave svg {
+    position: absolute;
+    left: 0;
+    top: 0.05rem;
+    max-width: none;
+    fill: none;
+    stroke: var(--color-amber);
+    stroke-width: 3;
+    stroke-linecap: round;
+    animation: hk-flow 2.4s linear infinite;
   }
   .hk-hello-logo {
     position: absolute;
@@ -1624,14 +1624,9 @@
     opacity: 0;
   }
 }
-@keyframes hk-tap {
-  from {
-    scale: 1;
-    opacity: 0.8;
-  }
+@keyframes hk-flow {
   to {
-    scale: 3.2;
-    opacity: 0;
+    translate: -60px 0;
   }
 }
 @keyframes hk-sway {
