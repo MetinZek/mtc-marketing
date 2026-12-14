@@ -19,8 +19,8 @@ import {
   type Shelf,
 } from "../_data/menu";
 import { euro, venue } from "../_data/venue";
-import { BED, DROP_ZONE, BACK_CATCH, LID_OPEN, VIEW, inside, project, scaleAt, unproject } from "../_lib/box-geometry";
-import { createFx, type Fx, type HotSpot } from "../_lib/fx3d";
+import { BED, DROP_ZONE, BACK_CATCH, LID_OPEN, VIEW, inside, unproject } from "../_lib/box-geometry";
+import { createFx, type Fx } from "../_lib/fx3d";
 import { arc, hopOut, jolt, land, makeFlyer, popIn, pour, reducedMotion, slideHome } from "../_lib/fly";
 import { burgerLine, orderText, receipt } from "../_lib/order";
 import {
@@ -133,24 +133,6 @@ const withToast = (text: string) => ({ key: ++toastKey, text });
 /** Ids of the drawings that make up the box's content (a burger is its layers). */
 const keyOf = (it: Item) => `i${it.uid}`;
 const layerKey = (l: Layer) => `l${l.uid}`;
-
-/** Where steam comes off a thing, in world units: the top of its picture, about as wide. */
-function spotOf(it: Item): HotSpot {
-  const r = sprite(it).rect;
-  const id = keyOf(it);
-  const cx = r.left + r.width / 2;
-  const top = r.top + r.height * 0.3;
-  if (it.side !== undefined) {
-    const y = 60;
-    const p = unproject(cx, top, y);
-    return { id, x: p.x, y, z: p.z, r: (r.width / scaleAt(p.z, y)) * 0.28 };
-  }
-  const y0 = BED + it.lift;
-  const base = project(it.x, y0, it.z)[1];
-  const perUnit = base - project(it.x, y0 + 1, it.z)[1];
-  const y = y0 + Math.max(0, (base - top) / perUnit);
-  return { id, x: it.x, y, z: it.z, r: (r.width / scaleAt(it.z, y0)) * 0.28 };
-}
 
 /** How many of a thing from the menu are in the box (dip cups by their sauce). */
 function countOf(items: Item[], id: PickId) {
@@ -356,7 +338,7 @@ export function BoxBuilder() {
     const to = target.getBoundingClientRect();
     const pieces = target.querySelectorAll("[data-piece]");
     if (pieces.length > 1) {
-      const gap = f.dropped ? 80 : 120;
+      const gap = f.dropped ? 50 : 70;
       const flyers = Array.from(pieces, (_, i) => {
         const fl = makeFlyer(layer, target, to);
         fl.querySelectorAll("[data-piece]").forEach((el, j) => j !== i && el.remove());
@@ -368,34 +350,24 @@ export function BoxBuilder() {
         new Promise<void>((done) => {
           window.setTimeout(() => {
             fl.style.visibility = "";
-            void arc(fl, from, to, f.dropped ? { duration: 520, spin: 2 } : undefined).then(() => {
-              fxLand(f.key);
-              done();
-            });
+            void arc(fl, from, to, f.dropped ? { duration: 380, spin: 2 } : undefined).then(() => done());
           }, i * gap);
         });
       void Promise.all(flyers.map(one)).then(() => {
         arrived(f.key, target);
         flyers.forEach((fl) => fl.remove());
-        if (boxRef.current) jolt(boxRef.current, 0.3);
+        if (boxRef.current) jolt(boxRef.current, 0.1);
       });
       return;
     }
 
     const flyer = makeFlyer(layer, target, to);
-    void arc(flyer, from, to, f.dropped ? { duration: 520, spin: 2 } : undefined).then(() => {
+    void arc(flyer, from, to, f.dropped ? { duration: 380, spin: 2 } : undefined).then(() => {
       flyer.remove();
       arrived(f.key, target);
-      land(target);
-      fxLand(f.key);
-      if (boxRef.current) jolt(boxRef.current, 0.3);
+      land(target, 0.2);
+      if (boxRef.current) jolt(boxRef.current, 0.1);
     });
-  }
-
-  /** Crumbs and a puff where a thing just landed, and steam if it's hot. */
-  function fxLand(key: string) {
-    const it = live.current.items.find((x) => keyOf(x) === key || x.layers?.some((l) => layerKey(l) === key));
-    if (it && fx.current) fx.current.land(spotOf(it), it.kind !== "dip" && it.kind !== "lemon");
   }
 
   useLayoutEffect(() => {

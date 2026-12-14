@@ -2,8 +2,8 @@
  * The 3D layer over the box, drawn with three.js through the very camera
  * that took HOOK's photo of the box (box-geometry's CAMERA), so a point in
  * the world lands on the same spot of the photo. It adds what a photo
- * can't: a few crumbs when something lands, and confetti at the end. (No
- * steam or smoke: HOOK asked for a calm box.)
+ * can't: confetti at the end. (No steam, smoke or crumbs: HOOK asked for a
+ * calm box.)
  *
  * It draws nothing you can tap and owns no state of the game: the game
  * tells it when things happen. three.js is loaded
@@ -14,12 +14,7 @@
 import type * as Three from "three";
 import { BED, BOX, CAMERA, VIEW } from "./box-geometry";
 
-/** Where something landed, in world units: (x, y, z), spread over r. */
-export type HotSpot = { id: string; x: number; y: number; z: number; r: number };
-
 export type Fx = {
-  /** Something landed: a few crumbs. */
-  land(at: HotSpot, crumbs?: boolean): void;
   /** Confetti, for the end. */
   confetti(): void;
   /** The lid's angle, degrees from shut. */
@@ -31,109 +26,10 @@ export type Fx = {
 export type Frame = () => { box: DOMRect; view: DOMRect } | null;
 
 const { w: BW, d: BD, h: BH, t: BT } = BOX;
-const MAX = 700;
 const CONFETTI = 150;
-
-/** Particle kinds, as the shader knows them. */
-const PUFF = 0;
-const DOT = 1;
-const WISP = 3;
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const pickOf = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
-
-const VERT = /* glsl */ `
-attribute float size;
-attribute vec4 tint;
-attribute float spin;
-attribute float kind;
-uniform float uScale;
-varying vec4 vTint;
-varying float vSpin;
-varying float vKind;
-void main() {
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_Position = projectionMatrix * mv;
-  gl_PointSize = size * uScale / max(1.0, -mv.z);
-  vTint = tint;
-  vSpin = spin;
-  vKind = kind;
-}
-`;
-
-const FRAG = /* glsl */ `
-uniform sampler2D uPuff;
-uniform sampler2D uWisp;
-varying vec4 vTint;
-varying float vSpin;
-varying float vKind;
-void main() {
-  vec2 p = gl_PointCoord - 0.5;
-  float a;
-  if (vKind < 0.5) {
-    float c = cos(vSpin), s = sin(vSpin);
-    a = texture2D(uPuff, mat2(c, -s, s, c) * p + 0.5).a;
-  } else if (vKind < 1.5) {
-    a = smoothstep(0.5, 0.32, length(p));
-  } else {
-    float c = cos(vSpin), s = sin(vSpin);
-    a = texture2D(uWisp, mat2(c, -s, s, c) * p + 0.5).a;
-  }
-  a *= vTint.a;
-  if (a < 0.003) discard;
-  gl_FragColor = vec4(vTint.rgb, a);
-}
-`;
-
-/** A soft, lumpy puff: a few blurred blobs, so steam doesn't look like a row of dots. */
-function puffTexture(THREE: typeof Three) {
-  const n = 128;
-  const c = document.createElement("canvas");
-  c.width = c.height = n;
-  const g = c.getContext("2d")!;
-  for (let i = 0; i < 9; i++) {
-    const a = rand(0, Math.PI * 2);
-    const d = i === 0 ? 0 : rand(8, 26);
-    const x = n / 2 + Math.cos(a) * d;
-    const y = n / 2 + Math.sin(a) * d;
-    const r = i === 0 ? 46 : rand(18, 34);
-    const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, "rgba(255,255,255,0.55)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = grad;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.NoColorSpace;
-  return tex;
-}
-
-/** A curl of steam: soft blobs up a lazy S, thinning towards the top. */
-function wispTexture(THREE: typeof Three) {
-  const n = 128;
-  const c = document.createElement("canvas");
-  c.width = c.height = n;
-  const g = c.getContext("2d")!;
-  const bend = rand(0.6, 1.2) * (Math.random() < 0.5 ? -1 : 1);
-  for (let i = 0; i < 14; i++) {
-    const t = i / 13;
-    const x = n / 2 + Math.sin(t * Math.PI * 1.6) * 14 * bend;
-    const y = n * (0.86 - t * 0.72);
-    const r = 20 - t * 9;
-    const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, `rgba(255,255,255,${0.32 - t * 0.12})`);
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = grad;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.NoColorSpace;
-  return tex;
-}
 
 export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise<Fx | null> {
   const THREE = await import("three");
@@ -146,9 +42,6 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
-
-  /** Pixels per world unit at depth 1, for sizing the points. */
-  const uScale = { value: 1 };
 
   /* ---- The photo's camera ---------------------------------------- */
   const near = 200;
@@ -187,7 +80,6 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
       0, 0, -1, 0,
     ); // prettier-ignore
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    uScale.value = fpx * dpr();
     return true;
   }
 
@@ -218,34 +110,6 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
   occluders.traverse((o) => (o.renderOrder = -1));
   scene.add(occluders);
 
-  // Everything soft (steam, puffs, crumbs, light) is one cloud of points.
-  const pos = new Float32Array(MAX * 3);
-  const size = new Float32Array(MAX);
-  const tint = new Float32Array(MAX * 4);
-  const spin = new Float32Array(MAX);
-  const kind = new Float32Array(MAX);
-  const geometry = new THREE.BufferGeometry();
-  const attr = (a: Float32Array, n: number) => new THREE.BufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage);
-  geometry.setAttribute("position", attr(pos, 3));
-  geometry.setAttribute("size", attr(size, 1));
-  geometry.setAttribute("tint", attr(tint, 4));
-  geometry.setAttribute("spin", attr(spin, 1));
-  geometry.setAttribute("kind", attr(kind, 1));
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-  const puffTex = puffTexture(THREE);
-  const wispTex = wispTexture(THREE);
-  const material = new THREE.ShaderMaterial({
-    vertexShader: VERT,
-    fragmentShader: FRAG,
-    uniforms: { uScale, uPuff: { value: puffTex }, uWisp: { value: wispTex } },
-    transparent: true,
-    depthWrite: false,
-    depthTest: true,
-  });
-  const cloud = new THREE.Points(geometry, material);
-  cloud.frustumCulled = false;
-  scene.add(cloud);
-
   // Confetti: little cards that tumble, lit so they flash as they turn.
   const confettiMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   const confetti = new THREE.InstancedMesh(new THREE.PlaneGeometry(13, 21), confettiMat, CONFETTI);
@@ -257,56 +121,6 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
   const sun = new THREE.DirectionalLight(0xffffff, 2.2);
   sun.position.set(-300, 1200, 900);
   scene.add(sun);
-
-  /* ---- Particles ------------------------------------------------------ */
-  type P = {
-    kind: number;
-    x: number;
-    y: number;
-    z: number;
-    vx: number;
-    vy: number;
-    vz: number;
-    age: number;
-    life: number;
-    s0: number;
-    s1: number;
-    a: number;
-    r: number;
-    g: number;
-    b: number;
-    spin: number;
-    vs: number;
-    floor: number;
-    drag: number;
-    rise: number;
-    wob: number;
-  };
-  const live: P[] = [];
-  const add = (p: Partial<P> & Pick<P, "kind" | "x" | "y" | "z" | "life">) => {
-    if (live.length >= MAX) return;
-    live.push({
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      age: 0,
-      s0: 10,
-      s1: 10,
-      a: 1,
-      r: 1,
-      g: 1,
-      b: 1,
-      spin: rand(0, 6.28),
-      vs: 0,
-      floor: -1e9,
-      drag: 0,
-      rise: 0,
-      wob: rand(0, 6.28),
-      ...p,
-    });
-  };
-  const hex = (c: number) => ({ r: ((c >> 16) & 255) / 255, g: ((c >> 8) & 255) / 255, b: (c & 255) / 255 });
-  const CRUMBS = [0xe2a53c, 0xc9832a, 0xf0c060, 0xb86d1f].map(hex);
 
   /* ---- State from the game --------------------------------------------- */
   let lidTheta = 0;
@@ -340,66 +154,6 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
     if (!fit()) {
       schedule();
       return;
-    }
-
-    // Move what's alive, and write it out.
-    let n = 0;
-    for (let i = live.length - 1; i >= 0; i--) {
-      const p = live[i]!;
-      p.age += dt;
-      if (p.age >= p.life) {
-        live.splice(i, 1);
-        continue;
-      }
-      const t = p.age / p.life;
-      if (p.kind === PUFF || p.kind === WISP) {
-        p.vy += p.rise * dt;
-        p.vx += Math.sin(time * 1.7 + p.wob) * 22 * dt;
-        p.vz += Math.cos(time * 1.3 + p.wob) * 12 * dt;
-      } else {
-        p.vy -= 1500 * dt;
-      }
-      if (p.drag) {
-        const f = Math.max(0, 1 - p.drag * dt);
-        p.vx *= f;
-        p.vz *= f;
-        if (p.kind !== DOT) p.vy *= f;
-      }
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.z += p.vz * dt;
-      if (p.y < p.floor) {
-        p.y = p.floor;
-        p.vy = Math.abs(p.vy) > 160 ? -p.vy * 0.3 : 0;
-        p.vx *= 0.5;
-        p.vz *= 0.5;
-      }
-      p.spin += p.vs * dt;
-      const fade =
-        p.kind === WISP
-          ? Math.min(1, t / 0.3) * Math.pow(1 - t, 1.3)
-          : p.kind === PUFF
-            ? Math.min(1, t / 0.12) * Math.pow(1 - t, 1.2)
-            : Math.min(1, (1 - t) / 0.3);
-      pos[n * 3] = p.x;
-      pos[n * 3 + 1] = p.y;
-      pos[n * 3 + 2] = p.z;
-      size[n] = p.s0 + (p.s1 - p.s0) * Math.sqrt(t);
-      tint[n * 4] = p.r;
-      tint[n * 4 + 1] = p.g;
-      tint[n * 4 + 2] = p.b;
-      tint[n * 4 + 3] = p.a * fade;
-      spin[n] = p.spin;
-      kind[n] = p.kind;
-      n++;
-    }
-
-    geometry.setDrawRange(0, n);
-    for (const name of ["position", "size", "tint", "spin", "kind"]) {
-      const a = geometry.getAttribute(name) as Three.BufferAttribute;
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, n * a.itemSize);
-      a.needsUpdate = true;
     }
 
     // Confetti.
@@ -442,30 +196,6 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
 
   /* ---- What the game calls ---------------------------------------------- */
   return {
-    land(s, crumbs = true) {
-      const floor = BED + 4;
-      for (let i = 0; i < (crumbs ? 16 : 0); i++) {
-        const a = rand(0, Math.PI * 2);
-        const sp = rand(60, 220);
-        add({
-          kind: DOT,
-          x: s.x + rand(-0.4, 0.4) * s.r,
-          y: s.y + rand(0, 14),
-          z: s.z + rand(-0.3, 0.3) * s.r,
-          vx: Math.cos(a) * sp,
-          vy: rand(160, 420),
-          vz: Math.sin(a) * sp * 0.7,
-          floor,
-          drag: 1.5,
-          life: rand(0.8, 1.4),
-          s0: rand(7, 12),
-          s1: rand(5, 9),
-          a: 1,
-          ...pickOf(CRUMBS),
-        });
-      }
-      schedule();
-    },
     confetti() {
       if (!fit()) return;
       const f = CAMERA.focal * k;
@@ -503,10 +233,6 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
     dispose() {
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVisible);
-      geometry.dispose();
-      material.dispose();
-      puffTex.dispose();
-      wispTex.dispose();
       confetti.geometry.dispose();
       confettiMat.dispose();
       occluders.traverse((o) => (o as Three.Mesh).geometry?.dispose());

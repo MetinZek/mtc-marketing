@@ -42,7 +42,7 @@ export function makeFlyer(layer: HTMLElement, art: Element, at: DOMRect) {
  * place along one smooth curve: no bounce, a gentle turn, the speed easing
  * in and out. Resolves when it has landed.
  */
-export function arc(el: HTMLElement, from: DOMRect, to: DOMRect, { duration = 760, spin = 4 } = {}) {
+export function arc(el: HTMLElement, from: DOMRect, to: DOMRect, { duration = 540, spin = 3 } = {}) {
   const a = center(from);
   const b = center(to);
   const dx = a.x - b.x;
