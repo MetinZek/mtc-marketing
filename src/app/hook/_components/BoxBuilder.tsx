@@ -1595,7 +1595,7 @@ function Finale({ total, boxes, mode, onAgain }: { total: number; boxes: number;
       <div className="hk-finale-actions">
         {mode === "delivery" ? (
           <a className="hk-btn-primary" href={venue.wolt} target="_blank" rel="noopener noreferrer">
-            Porosit në Wolt <span aria-hidden="true">↗</span>
+            Porosit <span aria-hidden="true">↗</span>
           </a>
         ) : (
           <a className="hk-btn-primary" href={venue.phoneHref}>
