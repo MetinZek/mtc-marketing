@@ -42,7 +42,7 @@ import { Logo } from "./Logo";
 import { RollingPrice } from "./RollingPrice";
 
 /**
- * The game. A fish hook hangs on HOOK's navy over "Të kapi uria?" and the
+ * The game. A fish hook hangs on HOOK's navy over "Hidhe grepin" and the
  * logo; tap it and the words fade, the hook glides down, comes back up with
  * a white card hanging on it and lets go: on the card, HOOK's open
  * kraft box with the menu beside it (under it on phones). The menu shows
@@ -1083,14 +1083,17 @@ export function BoxBuilder() {
       <main className="hk-main" data-phase={phase}>
         {/* The start: the hook on its rope. Tap it. */}
         {intro && (
-          <button type="button" className="hk-hello" ref={helloRef} onClick={openBox} aria-label="Prek grepin dhe nis">
-            {/* eslint-disable-next-line @next/next/no-img-element -- HOOK's own hook, drawn as a vector */}
-            <img className="hk-hello-hook" src="/hook/brand/hook-rope.svg" alt="" draggable={false} />
+          <button type="button" className="hk-hello" ref={helloRef} onClick={openBox} aria-label="Hidhe grepin dhe nis">
+            {/* The hook, and on it a dot that pulses: tap here. */}
+            <span className="hk-hello-hook">
+              {/* eslint-disable-next-line @next/next/no-img-element -- HOOK's own hook, drawn as a vector */}
+              <img src="/hook/brand/hook-rope.svg" alt="" draggable={false} />
+              <i className="hk-hello-dot" />
+            </span>
             <span className="hk-hello-text">
               <span className="hk-hello-title">
-                Të kapi <em>uria?</em>
+                Hidhe <em>grepin</em>
               </span>
-              <span className="hk-hello-sub">Prek grepin</span>
             </span>
             <Logo className="hk-hello-logo" top="#fff" bottom="var(--color-amber)" />
           </button>

@@ -198,29 +198,52 @@
     filter: drop-shadow(0 10px 12px rgb(0 0 0 / 0.3));
     pointer-events: none;
   }
+  .hk-hello-hook img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: none;
+  }
+  /* a white dot in the bend that pulses: tap here */
+  .hk-hello-dot {
+    position: absolute;
+    left: calc(var(--w) * 0.5108 - 7px);
+    top: calc(var(--w) * 17.712 - 7px);
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 7px rgb(255 255 255 / 0.16);
+  }
+  .hk-hello-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    animation: hk-tap 1.8s ease-out infinite;
+  }
   .hk-hello-text {
     position: absolute;
     left: 0;
     right: 0;
-    top: calc(40% + var(--w) * 0.62);
+    top: calc(40% + var(--w) * 0.62 + 0.9rem);
     display: grid;
     gap: clamp(0.9rem, 3vh, 1.6rem);
     justify-items: center;
     text-align: center;
   }
   .hk-hello-title {
-    max-width: 6.5em;
-    font: clamp(2.6rem, 7.2vh, 3.9rem) / 0.98 var(--font-fun);
+    font:
+      800 clamp(2.2rem, 5vh, 3rem) / 1 var(--font-bricolage),
+      var(--font-sans);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
     color: #fff;
   }
   .hk-hello-title em {
     font-style: normal;
     color: var(--color-amber);
-  }
-  .hk-hello-sub {
-    font-size: 0.98rem;
-    font-weight: 500;
-    color: rgb(255 255 255 / 0.62);
   }
   .hk-hello-logo {
     position: absolute;
@@ -1598,6 +1621,16 @@
 }
 @keyframes hk-fade-in {
   from {
+    opacity: 0;
+  }
+}
+@keyframes hk-tap {
+  from {
+    scale: 1;
+    opacity: 0.8;
+  }
+  to {
+    scale: 3.2;
     opacity: 0;
   }
 }
