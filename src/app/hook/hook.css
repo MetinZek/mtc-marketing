@@ -23,7 +23,7 @@
 
   --font-sans: var(--font-rubik), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-news: var(--font-anton), "Arial Narrow", Impact, sans-serif;
-  --font-brand: "sigmund-pro", var(--font-rammetto), var(--font-titan), sans-serif;
+  --font-display: var(--font-unbounded), var(--font-rubik), sans-serif;
   --font-fun: var(--font-titan), var(--font-rubik), ui-sans-serif, sans-serif;
   --font-mono: var(--font-courier), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
@@ -217,9 +217,9 @@
   }
   .hk-hello-title {
     display: grid;
-    font: 900 clamp(2.3rem, 5.2vh, 3rem) / 1.06 var(--font-brand);
+    font: 900 clamp(2.1rem, 4.8vh, 2.8rem) / 1.08 var(--font-display);
+    letter-spacing: -0.01em;
     text-transform: uppercase;
-    font-synthesis: none;
     white-space: nowrap;
     color: #fff;
   }
@@ -227,22 +227,25 @@
     font-style: normal;
     color: var(--color-amber);
   }
+  /* One stretch of a long wave with round ends. The wave slides left by one
+     length per loop while the stretch moves the same length along it, so the
+     stretch stays in place and the water runs through it. */
   .hk-hello-wave {
     position: relative;
-    width: 8.2rem;
-    height: 1.1rem;
-    overflow: hidden;
-    mask: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+    width: 120px;
+    height: 16px;
   }
   .hk-hello-wave svg {
     position: absolute;
-    left: 0;
-    top: 0.05rem;
+    left: -60px;
+    top: 0;
     max-width: none;
+    overflow: visible;
     fill: none;
     stroke: var(--color-amber);
-    stroke-width: 3;
+    stroke-width: 3.5;
     stroke-linecap: round;
+    stroke-dasharray: 200 1000;
     animation: hk-flow 2.4s linear infinite;
   }
   .hk-hello-logo {
@@ -1625,8 +1628,13 @@
   }
 }
 @keyframes hk-flow {
+  from {
+    translate: 0 0;
+    stroke-dashoffset: -100;
+  }
   to {
     translate: -60px 0;
+    stroke-dashoffset: -200;
   }
 }
 @keyframes hk-sway {

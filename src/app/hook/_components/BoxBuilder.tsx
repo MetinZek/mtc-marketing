@@ -1092,10 +1092,13 @@ export function BoxBuilder() {
               <span className="hk-hello-title">
                 Hidhe <em>grepin</em>
               </span>
-              {/* one line of water, rolling sideways */}
+              {/* one line of water, rolling */}
               <span className="hk-hello-wave" aria-hidden="true">
                 <svg viewBox="0 0 300 16" width="300" height="16">
-                  <path d="M0 8c10-8 20-8 30 0s20 8 30 0 20-8 30 0 20 8 30 0 20-8 30 0 20 8 30 0 20-8 30 0 20 8 30 0 20-8 30 0 20 8 30 0" />
+                  <path
+                    pathLength="500"
+                    d="M0 8c10-8 20-8 30 0s20 8 30 0 20-8 30 0 20 8 30 0 20-8 30 0 20 8 30 0 20-8 30 0 20 8 30 0 20-8 30 0 20 8 30 0"
+                  />
                 </svg>
               </span>
             </span>
