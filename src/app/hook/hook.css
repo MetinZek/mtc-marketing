@@ -23,7 +23,6 @@
 
   --font-sans: var(--font-rubik), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-news: var(--font-anton), "Arial Narrow", Impact, sans-serif;
-  --font-display: var(--font-unbounded), var(--font-rubik), sans-serif;
   --font-fun: var(--font-titan), var(--font-rubik), ui-sans-serif, sans-serif;
   --font-mono: var(--font-courier), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
@@ -217,9 +216,7 @@
   }
   .hk-hello-title {
     display: grid;
-    font: 900 clamp(2.1rem, 4.8vh, 2.8rem) / 1.08 var(--font-display);
-    letter-spacing: -0.01em;
-    text-transform: uppercase;
+    font: clamp(2.6rem, 7.2vh, 3.9rem) / 0.98 var(--font-fun);
     white-space: nowrap;
     color: #fff;
   }

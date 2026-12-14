@@ -32,13 +32,6 @@ const titan = localFont({
   display: "swap",
 });
 
-const unbounded = localFont({
-  src: "./_fonts/unbounded-latin-900-normal.woff2",
-  weight: "900",
-  variable: "--font-unbounded",
-  display: "swap",
-});
-
 const courier = localFont({
   src: [
     { path: "./_fonts/courier-prime-latin-400-normal.woff2", weight: "400" },
@@ -76,10 +69,7 @@ export const viewport: Viewport = {
 
 export default function HookLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="sq"
-      className={`${rubik.variable} ${anton.variable} ${titan.variable} ${unbounded.variable} ${courier.variable}`}
-    >
+    <html lang="sq" className={`${rubik.variable} ${anton.variable} ${titan.variable} ${courier.variable}`}>
       <body>{children}</body>
     </html>
   );
