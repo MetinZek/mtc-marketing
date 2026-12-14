@@ -38,39 +38,35 @@ export function makeFlyer(layer: HTMLElement, art: Element, at: DOMRect) {
 }
 
 /**
- * Fly a flyer sitting on `to` so that it starts over `from`, arcs up and
- * drops into place. Resolves when it has landed.
+ * Fly a flyer sitting on `to` so that it starts over `from` and glides into
+ * place along one smooth curve: no bounce, a gentle turn, the speed easing
+ * in and out. Resolves when it has landed.
  */
-export function arc(el: HTMLElement, from: DOMRect, to: DOMRect, { duration = 620, spin = 8 } = {}) {
+export function arc(el: HTMLElement, from: DOMRect, to: DOMRect, { duration = 760, spin = 4 } = {}) {
   const a = center(from);
   const b = center(to);
   const dx = a.x - b.x;
   const dy = a.y - b.y;
   const s0 = Math.max(0.2, Math.min(1.6, from.width / to.width));
-  const lift = Math.max(90, Math.min(220, Math.hypot(dx, dy) * 0.32));
-  const apexY = Math.min(dy, 0) - lift;
-  const anim = el.animate(
-    [
-      {
-        transform: `translate(${dx}px, ${dy}px) scale(${s0}) rotate(${-spin}deg)`,
-        offset: 0,
-        easing: "cubic-bezier(.25,.75,.45,1)",
-      },
-      {
-        transform: `translate(${dx * 0.28}px, ${apexY}px) scale(1.05) rotate(${spin * 0.4}deg)`,
-        offset: 0.56,
-        easing: "cubic-bezier(.6,0,.9,.55)",
-      },
-      { transform: "translate(0px, -6px) scale(1) rotate(0deg)", offset: 0.93 },
-      { transform: "translate(0px, 0px) scale(1) rotate(0deg)", offset: 1 },
-    ],
-    { duration, fill: "forwards" },
-  );
+  const lift = Math.max(60, Math.min(160, Math.hypot(dx, dy) * 0.22));
+  // A quadratic curve from the card to the box, its control point above the middle.
+  const cx = dx * 0.5;
+  const cy = Math.min(dy, 0) - lift;
+  const N = 16;
+  const frames = Array.from({ length: N + 1 }, (_, i) => {
+    const t = i / N;
+    const u = 1 - t;
+    const x = u * u * dx + 2 * u * t * cx;
+    const y = u * u * dy + 2 * u * t * cy;
+    const s = s0 + (1 - s0) * t * t * (3 - 2 * t);
+    return { transform: `translate(${x}px, ${y}px) scale(${s}) rotate(${-spin * u}deg)` };
+  });
+  const anim = el.animate(frames, { duration, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" });
   return anim.finished.then(() => undefined);
 }
 
 /** Squash on landing, then settle. Origin is set in CSS (the base of the thing). */
-export function land(el: Element, strength = 1) {
+export function land(el: Element, strength = 0.4) {
   const sx = 1 + 0.09 * strength;
   const sy = 1 - 0.17 * strength;
   el.animate(
@@ -83,7 +79,7 @@ export function land(el: Element, strength = 1) {
   );
 }
 
-/** The whole box gives a little jolt when something lands in it (less for one piece of a portion). */
+/** The whole box gives a little jolt when something lands in it (called soft). */
 export function jolt(el: Element, k = 1) {
   el.animate(
     [

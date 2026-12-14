@@ -19,7 +19,7 @@ import {
   type Shelf,
 } from "../_data/menu";
 import { euro, venue } from "../_data/venue";
-import { BED, DROP_ZONE, LID_CENTRE, LID_OPEN, VIEW, inside, project, scaleAt, unproject } from "../_lib/box-geometry";
+import { BED, DROP_ZONE, BACK_CATCH, LID_OPEN, VIEW, inside, project, scaleAt, unproject } from "../_lib/box-geometry";
 import { createFx, type Fx, type HotSpot } from "../_lib/fx3d";
 import { arc, hopOut, jolt, land, makeFlyer, popIn, pour, reducedMotion, slideHome } from "../_lib/fly";
 import { burgerLine, orderText, receipt } from "../_lib/order";
@@ -68,6 +68,8 @@ type State = {
   phase: Phase;
   /** What's in the box, in the order it went in. */
   items: Item[];
+  /** Boxes already packed and shut for this order (the one being filled isn't here). */
+  boxes: Item[][];
   /** What the box held before each change, newest last, for "Kthe". */
   history: Item[][];
   /** Things still in the air: drawn in place, hidden until they land. */
@@ -83,6 +85,7 @@ type State = {
 const initial: State = {
   phase: "intro",
   items: [],
+  boxes: [],
   history: [],
   flying: [],
   toast: null,
@@ -108,6 +111,12 @@ const MAX_BURGERS = 2;
 /** A line of the order list that stands for one burger: no "+" for it. */
 const isBurgerLine = (key: string) => /^b\d+$/.test(key);
 
+/** What's in a packed box, in a few words: "2× Fillet peshku, 1× Patate". */
+const boxSummary = (items: Item[]) =>
+  receipt(items)
+    .groups.flatMap((g) => g.lines.map((l) => `${l.qty}× ${l.label}`))
+    .join(", ");
+
 /** What one of HOOK's plates holds, in words. */
 const packText = (o: Offer) =>
   o.pack.map((part) => (typeof part === "object" ? "Fish Burger" : pickById[part].name)).join(" · ");
@@ -124,10 +133,6 @@ const withToast = (text: string) => ({ key: ++toastKey, text });
 /** Ids of the drawings that make up the box's content (a burger is its layers). */
 const keyOf = (it: Item) => `i${it.uid}`;
 const layerKey = (l: Layer) => `l${l.uid}`;
-
-/** What steams in the box: anything fried, and the loaded fries beside it. */
-const HOT = new Set<ItemKind>(["fries", "fillet", "fingers", "nuggets", "crispy", "grilled", "rings", "burger"]);
-const isHot = (it: Item) => HOT.has(it.kind) || isTray(it.kind);
 
 /** Where steam comes off a thing, in world units: the top of its picture, about as wide. */
 function spotOf(it: Item): HotSpot {
@@ -351,7 +356,7 @@ export function BoxBuilder() {
     const to = target.getBoundingClientRect();
     const pieces = target.querySelectorAll("[data-piece]");
     if (pieces.length > 1) {
-      const gap = f.dropped ? 70 : 105;
+      const gap = f.dropped ? 80 : 120;
       const flyers = Array.from(pieces, (_, i) => {
         const fl = makeFlyer(layer, target, to);
         fl.querySelectorAll("[data-piece]").forEach((el, j) => j !== i && el.remove());
@@ -363,8 +368,7 @@ export function BoxBuilder() {
         new Promise<void>((done) => {
           window.setTimeout(() => {
             fl.style.visibility = "";
-            void arc(fl, from, to, f.dropped ? { duration: 420, spin: 4 } : { duration: 560, spin: 12 }).then(() => {
-              if (boxRef.current) jolt(boxRef.current, 0.35);
+            void arc(fl, from, to, f.dropped ? { duration: 520, spin: 2 } : undefined).then(() => {
               fxLand(f.key);
               done();
             });
@@ -373,18 +377,18 @@ export function BoxBuilder() {
       void Promise.all(flyers.map(one)).then(() => {
         arrived(f.key, target);
         flyers.forEach((fl) => fl.remove());
-        if (boxRef.current) jolt(boxRef.current);
+        if (boxRef.current) jolt(boxRef.current, 0.3);
       });
       return;
     }
 
     const flyer = makeFlyer(layer, target, to);
-    void arc(flyer, from, to, f.dropped ? { duration: 440, spin: 4 } : undefined).then(() => {
+    void arc(flyer, from, to, f.dropped ? { duration: 520, spin: 2 } : undefined).then(() => {
       flyer.remove();
       arrived(f.key, target);
       land(target);
       fxLand(f.key);
-      if (boxRef.current) jolt(boxRef.current);
+      if (boxRef.current) jolt(boxRef.current, 0.3);
     });
   }
 
@@ -621,13 +625,22 @@ export function BoxBuilder() {
 
   function undo() {
     const s = live.current;
-    const prev = s.history[s.history.length - 1];
-    if (!prev || s.phase !== "build" || s.flying.length > 0 || packing.current) return;
+    if (s.history.length === 0 || s.phase !== "build" || s.flying.length > 0 || packing.current) return;
+    // A burger goes back out whole, not a layer at a time: step back to before it was started.
+    let at = s.history.length - 1;
+    const before = s.history[at]!;
+    const burger = s.items.find((it) => {
+      if (it.kind !== "burger") return false;
+      const was = before.find((x) => x.uid === it.uid);
+      return !was || was.layers?.length !== it.layers?.length;
+    });
+    if (burger) while (at > 0 && s.history[at]!.some((x) => x.uid === burger.uid)) at--;
+    const prev = s.history[at]!;
     const now = new Set(keysOf(s.items));
     const then = new Set(keysOf(prev));
     now.forEach((k) => !then.has(k) && hop(k));
     if (!reducedMotion()) pops.current.push(...[...then].filter((k) => !now.has(k)));
-    commit({ ...s, items: prev, history: s.history.slice(0, -1), toast: null });
+    commit({ ...s, items: prev, history: s.history.slice(0, at), toast: null });
   }
 
   /* ---- Dragging things over the box --------------------------------- */
@@ -750,7 +763,7 @@ export function BoxBuilder() {
       });
     const sheet = sheetRef.current;
     const hello = helloRef.current;
-    const hook = hello?.querySelector(".hk-hello-hook");
+    const hook = hello?.querySelector<HTMLElement>(".hk-hello-hook");
     const pull = pullRef.current;
     if (!sheet || !hello || !hook || !pull || reducedMotion()) {
       setRevealed(true);
@@ -769,6 +782,8 @@ export function BoxBuilder() {
     });
     void drop.finished
       .then(() => {
+        // Out of sight: gone, so its rope doesn't hang beside the one holding the card.
+        hook.style.visibility = "hidden";
         pull.style.visibility = "visible";
         return sheet.animate([{ translate: "0 calc(100% + 8rem)" }, { translate: "0 0" }], {
           duration: 1650,
@@ -800,8 +815,6 @@ export function BoxBuilder() {
     commit({ ...live.current, phase: "closing" });
     void swingLid(LID_OPEN, 0, 620, easeIn).then(() => {
       lidBusy.current = false;
-      fx.current?.shut();
-      if (boxRef.current && !reducedMotion()) jolt(boxRef.current);
       commit({ ...live.current, phase: "receipt" });
     });
   }
@@ -844,17 +857,11 @@ export function BoxBuilder() {
   }
 
   /* ---- Sending ------------------------------------------------------ */
-  function send() {
-    const s = live.current;
-    if (s.phase !== "receipt") return;
-    navigator.clipboard?.writeText(orderText(s.items, s.mode)).catch(() => undefined);
-    commit({ ...s, phase: "sending", toast: null });
+  /** The hook comes down behind the shut box and lifts it away. */
+  function liftAway() {
     const box = boxRef.current;
     const hook = hookRef.current;
-    if (!box || !hook || reducedMotion()) {
-      commit({ ...live.current, phase: "sent" });
-      return;
-    }
+    if (!box || !hook || reducedMotion()) return Promise.resolve();
     const down = hook.animate(
       [
         { transform: "translateY(-120vh)" },
@@ -863,27 +870,52 @@ export function BoxBuilder() {
       ],
       { duration: 700, delay: 250, easing: "cubic-bezier(.3,.8,.4,1)", fill: "forwards" },
     );
-    void down.finished.then(() => {
-      const up = box.animate(
-        [
-          { transform: "translateY(0) rotate(0deg)" },
-          { transform: "translateY(14px) rotate(0deg)", offset: 0.12 },
-          { transform: "translateY(-40px) rotate(-2deg)", offset: 0.35 },
-          { transform: "translateY(-140vh) rotate(3deg)" },
-        ],
-        { duration: 1200, easing: "cubic-bezier(.55,0,.75,.4)", fill: "forwards" },
-      );
-      void up.finished.then(() => commit({ ...live.current, phase: "sent" }));
-    });
+    return down.finished.then(
+      () =>
+        box.animate(
+          [
+            { transform: "translateY(0) rotate(0deg)" },
+            { transform: "translateY(10px) rotate(0deg)", offset: 0.12 },
+            { transform: "translateY(-40px) rotate(-1.5deg)", offset: 0.35 },
+            { transform: "translateY(-140vh) rotate(2deg)" },
+          ],
+          { duration: 1200, easing: "cubic-bezier(.55,0,.75,.4)", fill: "forwards" },
+        ).finished,
+    );
   }
 
-  function again() {
+  /** "Porosit": the whole order (every box) is copied, and the hook takes the box away. */
+  function send() {
+    const s = live.current;
+    if (s.phase !== "receipt") return;
+    navigator.clipboard?.writeText(orderText([...s.boxes, s.items], s.mode)).catch(() => undefined);
+    commit({ ...s, phase: "sending", toast: null });
+    void liftAway().then(() => commit({ ...live.current, phase: "sent" }));
+  }
+
+  /** "Shto një box tjetër": this box goes into the order and the hook brings an empty one. */
+  function another() {
+    const s = live.current;
+    if (s.phase !== "receipt") return;
+    commit({ ...s, phase: "sending", boxes: [...s.boxes, s.items], toast: null });
+    void liftAway().then(() => emptyBox(live.current.boxes));
+  }
+
+  /** Take a packed box back out of the order. */
+  function dropBox(i: number) {
+    const s = live.current;
+    commit({ ...s, boxes: s.boxes.filter((_, j) => j !== i) });
+  }
+
+  /** A new, empty box drops in; `boxes` are the ones already in the order. */
+  function emptyBox(boxes: Item[][]) {
     const box = boxRef.current;
     box?.getAnimations().forEach((a) => a.cancel());
     hookRef.current?.getAnimations().forEach((a) => a.cancel());
     commit({
       ...initial,
       phase: "build",
+      boxes,
       mode: live.current.mode,
       tab: live.current.tab,
       plan: fresh(),
@@ -892,23 +924,22 @@ export function BoxBuilder() {
       box.animate(
         [
           { transform: "translateY(-110vh)" },
-          { transform: "translateY(12px)", offset: 0.78 },
-          { transform: "translateY(-4px)", offset: 0.9 },
+          { transform: "translateY(6px)", offset: 0.8 },
           { transform: "translateY(0)" },
         ],
-        { duration: 900, easing: "cubic-bezier(.5,0,.6,1)" },
+        { duration: 950, easing: "cubic-bezier(.45,0,.3,1)" },
       );
     }
   }
 
+  /** After the order went out: start over. */
+  const again = () => emptyBox([]);
+
   /* ---- The 3D layer -------------------------------------------------- */
   const theta = phase === "build" || phase === "closing" ? LID_OPEN : 0;
-  /** Tell it where the lid is and what's steaming. */
-  const syncFx = useEffectEvent(() => {
-    fx.current?.setLid(theta);
-    fx.current?.setSources(phase === "build" ? items.filter(isHot).map(spotOf) : []);
-  });
-  useEffect(() => syncFx(), [phase, items]);
+  /** Tell it where the lid is. */
+  const syncFx = useEffectEvent(() => fx.current?.setLid(theta));
+  useEffect(() => syncFx(), [phase]);
   useEffect(() => {
     if (phase === "sent") fx.current?.confetti();
   }, [phase]);
@@ -944,6 +975,11 @@ export function BoxBuilder() {
   const intro = phase === "intro" || phase === "opening";
   const order = receipt(items);
   const lines = order.groups.flatMap((g) => g.lines);
+  // While a packed box is being carried off, it's already in the order and still on screen: count it once.
+  const saved = phase === "sending" && state.boxes.at(-1) === items ? state.boxes.slice(0, -1) : state.boxes;
+  /** Boxes in the order: the packed ones, and this one once there's something in it. */
+  const boxCount = saved.length + (items.length > 0 ? 1 : 0);
+  const grand = saved.reduce((sum, b) => sum + receipt(b).total, total);
 
   /** A thing on the menu: tap it (or drag it onto the box); once it's in, − and + beside its price. */
   const card = (p: Pick) => {
@@ -1032,7 +1068,7 @@ export function BoxBuilder() {
           disabled={!building}
           aria-expanded={cartOpen}
           aria-controls="hk-order"
-          aria-label={`Box-i yt, ${order.count} gjëra`}
+          aria-label={`Porosia, ${boxCount} ${boxCount === 1 ? "box" : "box-e"}`}
           title="Box-i yt"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1040,7 +1076,7 @@ export function BoxBuilder() {
             <circle cx="9.5" cy="19.5" r="1.2" />
             <circle cx="17" cy="19.5" r="1.2" />
           </svg>
-          <b key={order.count}>{order.count}</b>
+          <b key={boxCount}>{boxCount}</b>
         </button>
       </header>
 
@@ -1070,6 +1106,16 @@ export function BoxBuilder() {
               <div className="hk-stage">
                 <div className="hk-box-slot" ref={slotRef}>
                   <div className="hk-box" ref={boxRef}>
+                    {/* The hook that takes the shut box away: behind the box, caught on its back wall */}
+                    <div
+                      className="hk-hookline"
+                      ref={hookRef}
+                      style={{ left: em(BACK_CATCH[0]), top: em(BACK_CATCH[1]) }}
+                      aria-hidden="true"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- the hook that takes the box away, behind it */}
+                      <img src="/hook/brand/hook-rope.svg" alt="" />
+                    </div>
                     <BoxBack theta={theta} showNote={items.length === 0} />
                     <div className="hk-items">
                       {sprites.map((sp, i) => {
@@ -1129,15 +1175,6 @@ export function BoxBuilder() {
                           height: em(sp.rect.height),
                         }),
                       )}
-                    </div>
-                    <div
-                      className="hk-hookline"
-                      ref={hookRef}
-                      style={{ left: em(LID_CENTRE[0]), top: em(LID_CENTRE[1]) }}
-                      aria-hidden="true"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- the hook that takes the box away */}
-                      <img src="/hook/brand/hook-rope.svg" alt="" />
                     </div>
                   </div>
                 </div>
@@ -1210,8 +1247,36 @@ export function BoxBuilder() {
                 aria-hidden={!(cartOpen && building)}
                 inert={!(cartOpen && building)}
               >
+                {saved.length > 0 && (
+                  <div className="hk-order-boxes">
+                    <p className="hk-order-label">Në porosi</p>
+                    <ul>
+                      {saved.map((b, i) => (
+                        <li key={i}>
+                          <span className="hk-order-name">
+                            <b>Box {i + 1}</b>
+                            <small>{boxSummary(b)}</small>
+                          </span>
+                          <span className="hk-order-price">{euro(receipt(b).total)}</span>
+                          <button
+                            type="button"
+                            className="hk-order-drop"
+                            onClick={() => dropBox(i)}
+                            disabled={!building}
+                            aria-label={`Hiq box ${i + 1} nga porosia`}
+                          >
+                            Hiq
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <div className="hk-order-head">
-                  <p className="hk-order-title">Box-i yt{order.count > 0 && <span> · {order.count}</span>}</p>
+                  <p className="hk-order-title">
+                    {saved.length > 0 ? `Box ${saved.length + 1}` : "Box-i yt"}
+                    {order.count > 0 && <span> · {order.count}</span>}
+                  </p>
                   <span
                     className="hk-fill"
                     role="meter"
@@ -1273,6 +1338,12 @@ export function BoxBuilder() {
                     <span>−{euro(d.saved)}</span>
                   </p>
                 ))}
+                {saved.length > 0 && (
+                  <p className="hk-order-total">
+                    <span>Totali i porosisë</span>
+                    <span>{euro(grand)}</span>
+                  </p>
+                )}
               </div>
 
               <div className="hk-dock">
@@ -1286,6 +1357,7 @@ export function BoxBuilder() {
                   <span className="hk-seal-sum">
                     <RollingPrice cents={total} className="hk-seal-price" />
                     <small>
+                      {saved.length > 0 && `Box ${saved.length + 1} · `}
                       {order.count === 0
                         ? "Box-i është bosh"
                         : `${order.count} ${order.count === 1 ? "artikull" : "artikuj"} në box`}
@@ -1303,14 +1375,15 @@ export function BoxBuilder() {
 
             <Receipt
               open={phase === "receipt"}
-              items={items}
+              boxes={[...saved, items]}
               mode={state.mode}
               onMode={(mode) => commit({ ...live.current, mode })}
               onSend={send}
+              onAnother={another}
               onBack={reopen}
             />
 
-            {phase === "sent" && <Finale total={total} mode={state.mode} onAgain={again} />}
+            {phase === "sent" && <Finale total={grand} boxes={boxCount} mode={state.mode} onAgain={again} />}
           </div>
         </div>
       </main>
@@ -1409,20 +1482,25 @@ function BurgerCard({
 
 function Receipt({
   open,
-  items,
+  boxes,
   mode,
   onMode,
   onSend,
+  onAnother,
   onBack,
 }: {
   open: boolean;
-  items: Item[];
+  /** Every box in the order, the one just shut last. */
+  boxes: Item[][];
   mode: Mode;
   onMode: (m: Mode) => void;
   onSend: () => void;
+  onAnother: () => void;
   onBack: () => void;
 }) {
-  const r = receipt(items);
+  const all = boxes.map(receipt);
+  const total = all.reduce((sum, r) => sum + r.total, 0);
+  const many = all.length > 1;
   const sendRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (open) sendRef.current?.focus({ preventScroll: true });
@@ -1435,36 +1513,46 @@ function Receipt({
         <p className="hk-receipt-sub">Fish &amp; Chips · Prishtinë</p>
         <hr />
         <div className="hk-receipt-lines">
-          {r.groups.map((g) => (
-            <div key={g.id}>
-              <p className="hk-receipt-head">{g.label}</p>
-              <ul>
-                {g.lines.map((l) => (
-                  <li key={l.key}>
-                    <span>
-                      {l.qty}× {l.label}
-                      {l.detail && <small>{l.detail}</small>}
-                    </span>
-                    <span>{l.cents ? euro(l.cents) : "falas"}</span>
-                  </li>
-                ))}
-              </ul>
+          {all.map((r, i) => (
+            <div key={i} className="hk-receipt-box">
+              {many && (
+                <p className="hk-receipt-boxhead">
+                  <span>Box {i + 1}</span>
+                  <span>{euro(r.total)}</span>
+                </p>
+              )}
+              {r.groups.map((g) => (
+                <div key={g.id}>
+                  <p className="hk-receipt-head">{g.label}</p>
+                  <ul>
+                    {g.lines.map((l) => (
+                      <li key={l.key}>
+                        <span>
+                          {l.qty}× {l.label}
+                          {l.detail && <small>{l.detail}</small>}
+                        </span>
+                        <span>{l.cents ? euro(l.cents) : "falas"}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {r.deals.map((d) => (
+                <p key={d.name} className="hk-receipt-saved">
+                  <span>
+                    Oferta {d.name}
+                    {d.times > 1 ? ` ×${d.times}` : ""}
+                  </span>
+                  <span>−{euro(d.saved)}</span>
+                </p>
+              ))}
             </div>
           ))}
         </div>
         <hr />
-        {r.deals.map((d) => (
-          <p key={d.name} className="hk-receipt-saved">
-            <span>
-              Oferta {d.name}
-              {d.times > 1 ? ` ×${d.times}` : ""}
-            </span>
-            <span>−{euro(d.saved)}</span>
-          </p>
-        ))}
         <p className="hk-receipt-total">
-          <span>Totali</span>
-          <span>{euro(r.total)}</span>
+          <span>{many ? `Totali · ${all.length} box-e` : "Totali"}</span>
+          <span>{euro(total)}</span>
         </p>
         <fieldset className="hk-receipt-mode">
           <legend className="sr-only">Si e merr</legend>
@@ -1492,6 +1580,9 @@ function Receipt({
         <button type="button" className="hk-receipt-send" onClick={onSend} ref={sendRef} tabIndex={tab}>
           Porosit <span aria-hidden="true">↗</span>
         </button>
+        <button type="button" className="hk-receipt-more" onClick={onAnother} tabIndex={tab}>
+          + Shto një box tjetër
+        </button>
         <button type="button" className="hk-receipt-back" onClick={onBack} tabIndex={tab}>
           ← Kthehu te box-i
         </button>
@@ -1500,7 +1591,7 @@ function Receipt({
   );
 }
 
-function Finale({ total, mode, onAgain }: { total: number; mode: Mode; onAgain: () => void }) {
+function Finale({ total, boxes, mode, onAgain }: { total: number; boxes: number; mode: Mode; onAgain: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>("a, button")?.focus({ preventScroll: true });
@@ -1513,7 +1604,7 @@ function Finale({ total, mode, onAgain }: { total: number; mode: Mode; onAgain: 
         U kap në grep!
       </h2>
       <p className="hk-finale-text">
-        Box-i yt ({euro(total)}) u kopjua.{" "}
+        {boxes > 1 ? `Porosia jote (${boxes} box-e, ${euro(total)})` : `Box-i yt (${euro(total)})`} u kopjua.{" "}
         {mode === "delivery"
           ? "Hape HOOK në Wolt dhe ngjite te shënimi për restorantin."
           : "Na thirr dhe ta kemi gati kur të vish."}

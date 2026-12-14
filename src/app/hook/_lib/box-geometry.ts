@@ -217,8 +217,8 @@ export const FLOOR = { x0: -XI, x1: XI, z0: -ZI, z1: ZI } as const;
 /** The open top of the box, in art coordinates. */
 export const OPENING = [project(-XO, h, -ZO), project(XO, h, -ZO), project(XO, h, ZO), project(-XO, h, ZO)] as const;
 
-/** Middle of the shut lid: where the fishing hook catches the box at the end. */
-export const LID_CENTRE = project(0, h, 0);
+/** Just under the top of the back wall, in the middle: where the hook catches the shut box, from behind. */
+export const BACK_CATCH = project(0, h - 10, -ZO);
 
 /**
  * Where a dragged thing counts as dropped in: the box as the camera sees

@@ -675,9 +675,10 @@
     position: absolute;
     left: 0.6rem;
     right: 0.6rem;
-    bottom: var(--hk-dock, 5.2rem);
+    bottom: var(--hk-dock, 5.8rem);
     z-index: 4;
-    max-height: calc(100% - var(--hk-dock, 5.2rem) - 0.6rem);
+    /* on phones the panel is short: the order may rise over the box */
+    max-height: max(calc(100% - var(--hk-dock, 5.8rem) - 0.6rem), min(70svh, calc(100svh - var(--hk-header) - 8rem)));
     display: flex;
     flex-direction: column;
     padding: 1rem 1rem 0.9rem;
@@ -757,8 +758,9 @@
     color: #6f7a8a;
   }
   .hk-order-lines {
+    flex: 0 1 auto;
     margin-top: 0.6rem;
-    min-height: 0;
+    min-height: 2.6rem;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
@@ -807,6 +809,62 @@
   .hk-step button:disabled {
     opacity: 0.5;
     cursor: default;
+  }
+  /* the boxes already packed for this order */
+  .hk-order-boxes {
+    flex: none;
+    margin-bottom: 0.8rem;
+    padding-bottom: 0.7rem;
+    border-bottom: 1px dashed #dfe3ea;
+  }
+  .hk-order-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8a93a3;
+  }
+  .hk-order-boxes ul {
+    margin-top: 0.35rem;
+    display: grid;
+    gap: 0.35rem;
+    max-height: 8.5rem;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .hk-order-boxes li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.9rem;
+  }
+  .hk-order-boxes small {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hk-order-drop {
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    background: #f3f4f7;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #6f7a8a;
+  }
+  .hk-order-drop:not(:disabled):hover {
+    background: #fde3df;
+    color: #b3261a;
+  }
+  .hk-order-total {
+    flex: none;
+    margin-top: 0.6rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid #eef0f4;
+    display: flex;
+    justify-content: space-between;
+    font-weight: 800;
+    color: var(--color-navy);
   }
   .hk-order-deal {
     margin-top: 0.4rem;
@@ -1036,7 +1094,7 @@
     position: absolute;
     width: 0;
     height: 0;
-    z-index: 3;
+    z-index: 0;
     transform: translateY(-140vh);
     pointer-events: none;
     visibility: hidden;
@@ -1044,7 +1102,7 @@
   .hk-scene:is([data-phase="sending"], [data-phase="sent"]) .hk-hookline {
     visibility: visible;
   }
-  /* the hook, with its bend right at the middle of the lid */
+  /* the hook, its bend just under the top of the back wall, behind the box */
   .hk-hookline img {
     position: absolute;
     left: -3.065em;
@@ -1181,8 +1239,22 @@
     letter-spacing: 0.12em;
     text-transform: uppercase;
   }
-  .hk-receipt-lines > div:first-child .hk-receipt-head {
+  .hk-receipt-box > div:first-child .hk-receipt-head,
+  .hk-receipt-boxhead + div .hk-receipt-head {
     margin-top: 0;
+  }
+  /* several boxes: each one under its own line, with its total */
+  .hk-receipt-box + .hk-receipt-box {
+    margin-top: 0.8em;
+    padding-top: 0.7em;
+    border-top: 1px dashed #c9c1b0;
+  }
+  .hk-receipt-boxhead {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.35em;
+    font-weight: 700;
+    font-size: 1.02em;
   }
   .hk-receipt ul {
     margin-top: 0.3em;
@@ -1257,6 +1329,20 @@
   }
   .hk-receipt-send:hover {
     background: var(--color-navy-soft);
+  }
+  .hk-receipt-more {
+    margin-top: 0.6em;
+    width: 100%;
+    padding: 0.7em 1em;
+    border-radius: 999px;
+    border: 2px solid var(--color-navy);
+    color: var(--color-navy);
+    font: 700 1em/1 var(--font-sans);
+    letter-spacing: 0.02em;
+  }
+  .hk-receipt-more:hover {
+    background: var(--color-amber);
+    border-color: var(--color-amber);
   }
   .hk-receipt-back {
     margin: 0.7em auto 0.4em;

@@ -81,17 +81,21 @@ export function receipt(items: Item[]) {
   return { groups, deals: applied, subtotal, saved, total: subtotal - saved, count: items.length };
 }
 
-/** The order as plain text, for pasting into the note on Wolt or reading out on the phone. */
-export function orderText(items: Item[], mode: "pickup" | "delivery") {
-  const r = receipt(items);
-  const rows = r.groups.flatMap((g) =>
-    g.lines.map((l) => `${l.qty}× ${l.label}${l.detail ? ` (${l.detail})` : ""}: ${euro(l.cents)}`),
-  );
-  return [
-    "HOOK Fish & Chips: box-i im (çdo gjë ndaras)",
-    ...rows,
+/** The order as plain text (every box), for pasting into the note on Wolt or reading out on the phone. */
+export function orderText(boxes: Item[][], mode: "pickup" | "delivery") {
+  const many = boxes.length > 1;
+  const all = boxes.map(receipt);
+  const rows = all.flatMap((r, i) => [
+    ...(many ? [`Box ${i + 1}:`] : []),
+    ...r.groups.flatMap((g) =>
+      g.lines.map((l) => `${l.qty}× ${l.label}${l.detail ? ` (${l.detail})` : ""}: ${euro(l.cents)}`),
+    ),
     ...r.deals.map((d) => `Oferta ${d.name}${d.times > 1 ? ` ×${d.times}` : ""}: −${euro(d.saved)}`),
-    `Totali: ${euro(r.total)}`,
+  ]);
+  return [
+    many ? `HOOK Fish & Chips: ${boxes.length} box-e (çdo gjë ndaras)` : "HOOK Fish & Chips: box-i im (çdo gjë ndaras)",
+    ...rows,
+    `Totali: ${euro(all.reduce((sum, r) => sum + r.total, 0))}`,
     mode === "delivery" ? "Me dërgesë" : "E marr vetë",
   ].join("\n");
 }

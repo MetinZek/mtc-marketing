@@ -2,12 +2,11 @@
  * The 3D layer over the box, drawn with three.js through the very camera
  * that took HOOK's photo of the box (box-geometry's CAMERA), so a point in
  * the world lands on the same spot of the photo. It adds what a photo
- * can't: steam curling up off hot food, crumbs and a puff of flour when
- * something lands, a breath of air when the lid shuts, and confetti at the
- * end.
+ * can't: a few crumbs when something lands, and confetti at the end. (No
+ * steam or smoke: HOOK asked for a calm box.)
  *
  * It draws nothing you can tap and owns no state of the game: the game
- * tells it where hot food is and when things happen. three.js is loaded
+ * tells it when things happen. three.js is loaded
  * only once the page is up, and if WebGL isn't there the game is the same
  * without it.
  */
@@ -15,16 +14,12 @@
 import type * as Three from "three";
 import { BED, BOX, CAMERA, VIEW } from "./box-geometry";
 
-/** Something hot in the box, in world units: steam rises from (x, y, z), spread over r. */
+/** Where something landed, in world units: (x, y, z), spread over r. */
 export type HotSpot = { id: string; x: number; y: number; z: number; r: number };
 
 export type Fx = {
-  /** What's steaming now. */
-  setSources(spots: HotSpot[]): void;
-  /** Something landed: crumbs, a puff of flour, and if it's hot a burst of steam. */
+  /** Something landed: a few crumbs. */
   land(at: HotSpot, crumbs?: boolean): void;
-  /** The lid came down: air pushes out round the rim. */
-  shut(): void;
   /** Confetti, for the end. */
   confetti(): void;
   /** The lid's angle, degrees from shut. */
@@ -311,37 +306,9 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
     });
   };
   const hex = (c: number) => ({ r: ((c >> 16) & 255) / 255, g: ((c >> 8) & 255) / 255, b: (c & 255) / 255 });
-  // cool grey, so it reads on the white card
-  const STEAM = hex(0xaab6c4);
   const CRUMBS = [0xe2a53c, 0xc9832a, 0xf0c060, 0xb86d1f].map(hex);
-  const FLOUR = hex(0xe6dccb);
-
-  function steam(s: HotSpot, strong: boolean) {
-    const a = rand(0, Math.PI * 2);
-    const d = Math.sqrt(Math.random()) * s.r;
-    add({
-      kind: WISP,
-      x: s.x + Math.cos(a) * d,
-      y: s.y + rand(14, 30),
-      z: s.z + Math.sin(a) * d * 0.6,
-      vx: rand(-6, 6),
-      vy: rand(34, 52),
-      vz: rand(-5, 5),
-      rise: rand(16, 26),
-      life: rand(2.4, 3.6),
-      s0: rand(50, 70),
-      s1: rand(150, 220),
-      a: strong ? rand(0.38, 0.46) : rand(0.24, 0.32),
-      ...STEAM,
-      spin: rand(-0.25, 0.25),
-      vs: rand(-0.12, 0.12),
-    });
-  }
 
   /* ---- State from the game --------------------------------------------- */
-  let sources = new Map<string, HotSpot>();
-  const boost = new Map<string, number>();
-  const owed = new Map<string, number>();
   let lidTheta = 0;
   let confettiOn = false;
   type C = { x: number; y: number; z: number; vy: number; sway: number; ph: number } & {
@@ -373,18 +340,6 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
     if (!fit()) {
       schedule();
       return;
-    }
-
-    // Steam: a little all the time while there's hot food, a lot just after it lands.
-    {
-      for (const s of sources.values()) {
-        const hot = (boost.get(s.id) ?? 0) > time;
-        const rate = hot ? 10 : 2.6;
-        const due = (owed.get(s.id) ?? Math.random()) + rate * dt;
-        const n = Math.floor(due);
-        owed.set(s.id, due - n);
-        for (let i = 0; i < n; i++) steam(s, hot);
-      }
     }
 
     // Move what's alive, and write it out.
@@ -487,16 +442,7 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
 
   /* ---- What the game calls ---------------------------------------------- */
   return {
-    setSources(spots) {
-      const next = new Map(spots.map((s) => [s.id, s]));
-      for (const id of owed.keys()) if (!next.has(id)) owed.delete(id);
-      // Nothing steaming any more (the lid is coming down): what's rising thins out at once.
-      if (next.size === 0) for (const p of live) if (p.kind === WISP) p.life = Math.min(p.life, p.age + 0.45);
-      sources = next;
-      schedule();
-    },
     land(s, crumbs = true) {
-      if (sources.has(s.id)) boost.set(s.id, time + 2.6);
       const floor = BED + 4;
       for (let i = 0; i < (crumbs ? 16 : 0); i++) {
         const a = rand(0, Math.PI * 2);
@@ -516,48 +462,6 @@ export async function createFx(canvas: HTMLCanvasElement, frame: Frame): Promise
           s1: rand(5, 9),
           a: 1,
           ...pickOf(CRUMBS),
-        });
-      }
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2 + rand(-0.3, 0.3);
-        add({
-          kind: PUFF,
-          x: s.x + Math.cos(a) * s.r * 0.6,
-          y: Math.max(floor, s.y - 10),
-          z: s.z + Math.sin(a) * s.r * 0.4,
-          vx: Math.cos(a) * rand(120, 200),
-          vy: rand(10, 40),
-          vz: Math.sin(a) * rand(80, 140),
-          drag: 3.5,
-          life: rand(0.7, 1.1),
-          s0: 30,
-          s1: rand(90, 130),
-          a: 0.5,
-          ...FLOUR,
-        });
-      }
-      schedule();
-    },
-    shut() {
-      // Air pushed out along the front and the sides as the lid closes.
-      for (let i = 0; i < 18; i++) {
-        const side = i % 3;
-        const x = side === 0 ? rand(-BW / 2, BW / 2) : side === 1 ? -BW / 2 : BW / 2;
-        const z = side === 0 ? BD / 2 : rand(-BD / 2, BD / 2);
-        add({
-          kind: PUFF,
-          x,
-          y: BH + rand(-6, 6),
-          z,
-          vx: side === 1 ? -rand(150, 260) : side === 2 ? rand(150, 260) : rand(-40, 40),
-          vy: rand(-30, 30),
-          vz: side === 0 ? rand(150, 260) : rand(-30, 30),
-          drag: 3,
-          life: rand(0.7, 1.2),
-          s0: 30,
-          s1: rand(60, 95),
-          a: 0.3,
-          ...FLOUR,
         });
       }
       schedule();
