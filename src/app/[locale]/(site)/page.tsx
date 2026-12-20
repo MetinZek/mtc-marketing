@@ -3,6 +3,7 @@ import { ClientWords, type ClientWord } from "@/components/sections/ClientWords"
 import { Disciplines, type Discipline } from "@/components/sections/Disciplines";
 import { Hero } from "@/components/sections/Hero";
 import { JournalTeaser } from "@/components/sections/JournalTeaser";
+import { NightGround } from "@/components/sections/NightGround";
 import { Showroom } from "@/components/sections/Showroom";
 import { StudioStatement } from "@/components/sections/StudioStatement";
 import { TrustedBy } from "@/components/sections/TrustedBy";
@@ -102,7 +103,7 @@ export default async function HomePage() {
       <Showroom projects={featured} totalProjects={projects.length} dict={dict} locale={locale} />
 
       <div className="relative isolate text-snow">
-        <div aria-hidden="true" data-reveal="sheet" className="absolute inset-0 -z-10 rounded-[28px] bg-night sm:rounded-[48px]" />
+        <NightGround />
         <StudioStatement label={home.howWeWork.label} statement={dict.home.statement} stages={home.process} />
         <Disciplines
           content={home.services}

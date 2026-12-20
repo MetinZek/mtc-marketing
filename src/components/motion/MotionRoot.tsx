@@ -16,6 +16,67 @@ function settle(el: Element, targets: gsap.TweenTarget = el) {
 }
 
 /**
+ * The night chapter's ground (NightGround): a card as wide as the project
+ * tiles that opens out to the full page as its top edge climbs the screen,
+ * and folds back into the card as its bottom edge leaves. Two scrubbed
+ * numbers become transforms only, each on a layer of its own (globals.css,
+ * "Night ground"): the fill widens with scaleX, and each corner moves with
+ * the fill's edge and shrinks with the card. The card's inset is where the
+ * CSS puts the corners; it and the width are measured on every refresh.
+ * Returns the cleanup for the inline styles.
+ */
+function sheet(el: HTMLElement) {
+  const fill = el.querySelector<HTMLElement>("[data-sheet-fill]");
+  const corners = Array.from(el.querySelectorAll<HTMLElement>("[data-sheet-corner]"));
+  if (!fill || corners.length === 0) return;
+
+  const state = { open: 0, close: 0 };
+  let width = 1;
+  let edge = 0;
+  const measure = () => {
+    width = el.clientWidth || 1;
+    edge = corners.find((c) => c.dataset.sheetCorner === "tl")?.offsetLeft ?? 0;
+  };
+  const apply = () => {
+    // 1 is the card, 0 the full page with square corners.
+    const card = Math.max(1 - state.open, state.close);
+    const shift = (1 - card) * edge;
+    fill.style.transform = `scaleX(${1 - (2 * card * edge) / width})`;
+    for (const corner of corners) {
+      const out = corner.dataset.sheetCorner?.endsWith("l") ? -shift : shift;
+      corner.style.transform = `translateX(${out}px) scale(${card})`;
+    }
+  };
+
+  // The corners round the card from here on.
+  fill.style.borderRadius = "0px";
+  measure();
+  apply();
+  const onRefresh = () => {
+    measure();
+    apply();
+  };
+  gsap.to(state, {
+    open: 1,
+    ease: "power1.out",
+    onUpdate: apply,
+    scrollTrigger: { trigger: el, start: "top bottom", end: "top 15%", scrub: 0.6, onRefresh },
+  });
+  gsap.to(state, {
+    close: 1,
+    ease: "power1.in",
+    onUpdate: apply,
+    scrollTrigger: { trigger: el, start: "bottom 85%", end: "bottom top", scrub: 0.6 },
+  });
+
+  return () => {
+    fill.style.removeProperty("transform");
+    fill.style.removeProperty("border-radius");
+    corners.forEach((corner) => corner.style.removeProperty("transform"));
+  };
+}
+
+/**
  * The page's scroll choreography, mounted around each page's content (it
  * remounts on navigation with PageTransition, and reverts every tween and
  * ScrollTrigger it made when it unmounts). Markup opts in with attributes,
@@ -31,8 +92,9 @@ function settle(el: Element, targets: gsap.TweenTarget = el) {
  *   touch smaller to its full size as it scrolls in, and a `[data-zoom]`
  *   child settles from a gentle zoom. Reverses on the way up. With a mouse
  *   or trackpad only; on touch screens the frames simply hold still.
- * - `data-reveal="sheet"`: a background layer widens to its full size as
- *   it rises (the night chapter). Scrubbed.
+ * - `data-reveal="sheet"` (NightGround): the night chapter's ground opens
+ *   from a card to the full page as it rises, and folds back into the card
+ *   as it leaves. Scrubbed, transforms only (see `sheet` above).
  * - `data-reveal="ink"` (see InkText): the paragraph's words light up one
  *   after another as it scrolls through, and dim again on the way back.
  *
@@ -59,7 +121,7 @@ export function MotionRoot({ children }: { children: ReactNode }) {
     const seen = new WeakSet<Element>();
     const fine = window.matchMedia(FINE_POINTER).matches;
 
-    const reveal = (el: HTMLElement) => {
+    const reveal = (el: HTMLElement): (() => void) | void => {
       const delay = Number(el.dataset.delay ?? 0) || 0;
       const trigger = { trigger: el, start: START, once: true };
 
@@ -138,12 +200,7 @@ export function MotionRoot({ children }: { children: ReactNode }) {
           break;
         }
         case "sheet":
-          gsap.fromTo(
-            el,
-            { scaleX: 0.95 },
-            { scaleX: 1, ease: "none", scrollTrigger: { trigger: el, start: "top bottom", end: "top 25%", scrub: 0.6 } },
-          );
-          break;
+          return sheet(el);
         case "ink":
           gsap.fromTo(
             el.querySelectorAll(".ink-word"),

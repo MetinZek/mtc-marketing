@@ -73,9 +73,11 @@ navigation: `data-split` headings (split into words on the server by
 `SplitWords`, with the full text kept for assistive technology) rise in word by
 word; `data-reveal="up" | "fade" | "stagger"` reveal once; `"media"` grows a
 frame to full size under scroll (transforms only, and only with a mouse or
-trackpad: on touch screens the frames hold still); `"sheet"` widens the
-night chapter; `"ink"` (`InkText`)
-lights a paragraph up word by word as it scrolls through. An inline script
+trackpad: on touch screens the frames hold still); `"sheet"`
+(`NightGround`) opens the night chapter's black ground from a card as wide as
+the project tiles to the full page, its corners straightening, as it rises,
+and folds it back into the card as it leaves (transforms only); `"ink"`
+(`InkText`) lights a paragraph up word by word as it scrolls through. An inline script
 marks `<html class="motion">` before first paint, and only then do these
 elements start hidden; with reduced motion, without JavaScript, or if the
 scripts fail to arrive, everything renders in its final state and Lenis never
@@ -93,7 +95,8 @@ Homepage (`src/app/[locale]/(site)/page.tsx`):
    on a slow loop (`TrustedBy`).
 2. **Showroom**: featured projects as large night and mist tiles, each with
    "View case study" and "View live site" (`ProjectTile`).
-3. **Night chapter**: "How we work" lit word by word on the black ground
+3. **Night chapter**: the black ground arrives as a card and opens out to
+   the full page (`NightGround`); "How we work" lit word by word on it
    (`StudioStatement`), then the four services with where each was used
    (`Disciplines`).
 4. **Client words** (`ClientWords`): one quote at a time with a filling line,
