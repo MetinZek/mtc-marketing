@@ -29,8 +29,8 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * Homepage (see docs/redesign/keynote-direction.md): the opener (fitted
  * headline, stickers, client logos) > the showroom of featured projects >
- * the night chapter (how we work, lit word by word over glass squares,
- * then the four disciplines) > client words > the journal. The sign-off
+ * the night chapter (how we work, lit word by word, then the four
+ * disciplines) > client words > the journal. The sign-off
  * closes every page from the footer. Every section reads from the CMS
  * layer through the locale-aware wrapper in @/lib/cms/localized.
  */

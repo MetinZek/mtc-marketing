@@ -166,6 +166,16 @@ type WeightOptions = {
 };
 
 /**
+ * The weights a letter passes through, in steps of this much. Every new
+ * weight is a new instance of the font for the browser to build and shape,
+ * and an unrounded weight is new on almost every frame: that cost more
+ * main-thread time than the rest of the effect together.
+ * Steps of 25 (29 weights from 200 to 900) are cached after the first pass
+ * and still read as a smooth change at display size.
+ */
+const STEP = 25;
+
+/**
  * Letters (`.fit-char` inside `text`) thin out near the pointer while it
  * is over `area` and fill back in as it moves on, on Inter's weight axis;
  * they settle back when it leaves.
@@ -177,8 +187,8 @@ type WeightOptions = {
  *
  * The letters keep their widths (useFitLetters), so where each one sits in
  * the text is measured once and again only when the fit changes; a frame
- * reads the text's box alone, writes only the weights that changed, and
- * the loop stops whenever nothing is moving.
+ * reads the text's box alone, writes only the weights that changed (in
+ * steps of STEP), and the loop stops whenever nothing is moving.
  */
 export function useLetterWeights(
   area: RefObject<HTMLElement | null>,
@@ -232,7 +242,8 @@ export function useLetterWeights(
         if (Math.abs(target - weight) < 0.6) weight = target;
         else busy = true;
         weights[i] = weight;
-        const value = weight === rest ? "" : String(Math.round(weight));
+        const stepped = Math.round(weight / STEP) * STEP;
+        const value = stepped === rest ? "" : String(stepped);
         if (char.style.fontWeight !== value) char.style.fontWeight = value;
       });
       if (busy) frame = requestAnimationFrame(step);

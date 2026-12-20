@@ -105,7 +105,6 @@ function MediaFrame({
     <div
       className="media-rim relative aspect-(--ratio) overflow-hidden rounded-[22px] bg-mist sm:rounded-[28px] md:aspect-auto md:h-full"
       style={{ "--ratio": `${ratio[0]} / ${ratio[1]}` } as React.CSSProperties}
-      data-lens
       {...(video ? VIDEO_BOX : {})}
     >
       {children}

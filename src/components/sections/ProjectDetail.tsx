@@ -148,7 +148,7 @@ export function ProjectDetail({ project, moreProjects, dict, locale }: ProjectDe
             className="media-rim relative overflow-hidden rounded-[22px] bg-mist sm:rounded-[36px]"
             style={{ aspectRatio: `${w} / ${h}` }}
           >
-            <div data-zoom data-lens className="absolute inset-0" {...(video ? VIDEO_BOX : {})}>
+            <div data-zoom className="absolute inset-0" {...(video ? VIDEO_BOX : {})}>
               {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven media */}
               <img
                 src={cover.src}
@@ -262,7 +262,7 @@ function NextProject({ project, dict, locale }: { project: RelatedProject; dict:
           className="media-rim-dark relative order-1 overflow-hidden rounded-[20px] bg-night-soft sm:rounded-[26px] lg:order-2 lg:col-span-7"
           style={{ aspectRatio: ratioOf(project.heroImage, "16 / 10") }}
         >
-          <div data-zoom data-lens className="absolute inset-0">
+          <div data-zoom className="absolute inset-0">
             {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven media */}
             <img src={project.heroImage.src} alt={project.heroImage.alt} loading="lazy" className="h-full w-full object-cover" />
           </div>
@@ -279,7 +279,7 @@ function RelatedProjectCard({ project, dict, locale }: { project: RelatedProject
       aria-label={interpolate(dict.work.viewCaseStudyAriaLabel, { title: project.title })}
       className="group/rel block rounded-[22px] focus-visible:outline-offset-4"
     >
-      <div data-lens className="media-rim relative aspect-[4/3] overflow-hidden rounded-[18px] bg-mist sm:rounded-[22px]">
+      <div className="media-rim relative aspect-[4/3] overflow-hidden rounded-[18px] bg-mist sm:rounded-[22px]">
         {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven media */}
         <img src={project.heroImage.src} alt={project.heroImage.alt} loading="lazy" className="h-full w-full object-cover" />
       </div>
