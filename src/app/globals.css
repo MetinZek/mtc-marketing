@@ -320,15 +320,111 @@
   transform: scale(0.4) rotate(-16deg);
 }
 
-/* The night chapter's ground widens to the full page as it rises, and
-   its paragraph lights up word by word (MotionRoot: "sheet", "ink"). */
-.motion [data-reveal="sheet"]:not(.is-in) {
-  transform: scaleX(0.95);
-}
-/* 0.4 keeps the unlit words at 3.4:1 on the night ground, enough for
-   text this large to be read before it lights up. */
+/* The night chapter's paragraph lights up word by word (MotionRoot:
+   "ink"; its ground is under "Night ground" below). 0.4 keeps the unlit
+   words at 3.4:1 on the night ground, enough for text this large to be
+   read before it lights up. */
 .motion [data-reveal="ink"]:not(.is-in) .ink-word {
   opacity: 0.4;
+}
+
+/* ============================================================
+   Night ground (NightGround.tsx): the black behind "How we work"
+   and the disciplines. Without motion it is the full width with
+   large corners. With motion, MotionRoot ("sheet") makes it a card
+   as wide as the project tiles above (half a gutter in below
+   1024px, where the tiles sit close to the text) that opens out to
+   the full page as it rises and folds back as it leaves. Only
+   transforms change, each piece on a layer of its own, so a frame
+   repaints nothing: the fill widens with scaleX, and the corners
+   (quarter-circle cut-outs in the page's white) follow its edges
+   and shrink away. The white is the ground the chapter sits on
+   (canvas): if that ground ever changes, change it here too.
+   ============================================================ */
+.night-ground {
+  --sheet-radius: 28px;
+  --sheet-edge: calc(var(--gutter) / 2);
+  position: absolute;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+}
+@media (min-width: 40rem) {
+  .night-ground {
+    --sheet-radius: 48px;
+  }
+}
+@media (min-width: 64rem) {
+  .night-ground {
+    --sheet-edge: calc(max(0px, (100% - var(--container-max)) / 2) + var(--gutter));
+  }
+}
+.night-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--sheet-radius);
+  background-color: var(--color-night);
+}
+.night-corner {
+  display: none;
+  position: absolute;
+  width: var(--sheet-radius);
+  height: var(--sheet-radius);
+}
+.motion .night-ground:not(.is-in) .night-fill {
+  will-change: transform;
+}
+.motion .night-ground:not(.is-in) .night-corner {
+  display: block;
+  transform: scale(0);
+  will-change: transform;
+}
+/* The white reaches 4px past the card's outer edges, over the fill's
+   soft edge pixels, so no grey seam shows along the curve. */
+.night-corner::before {
+  content: "";
+  position: absolute;
+  background: radial-gradient(
+    circle at var(--at),
+    transparent calc(var(--sheet-radius) - 0.5px),
+    var(--color-canvas) calc(var(--sheet-radius) + 0.5px)
+  );
+}
+.night-corner[data-sheet-corner="tl"] {
+  top: 0;
+  left: var(--sheet-edge);
+  transform-origin: 0 0;
+}
+.night-corner[data-sheet-corner="tl"]::before {
+  --at: 100% 100%;
+  inset: -4px 0 0 -4px;
+}
+.night-corner[data-sheet-corner="tr"] {
+  top: 0;
+  right: var(--sheet-edge);
+  transform-origin: 100% 0;
+}
+.night-corner[data-sheet-corner="tr"]::before {
+  --at: 0 100%;
+  inset: -4px -4px 0 0;
+}
+.night-corner[data-sheet-corner="bl"] {
+  bottom: 0;
+  left: var(--sheet-edge);
+  transform-origin: 0 100%;
+}
+.night-corner[data-sheet-corner="bl"]::before {
+  --at: 100% 0;
+  inset: 0 0 -4px -4px;
+}
+.night-corner[data-sheet-corner="br"] {
+  bottom: 0;
+  right: var(--sheet-edge);
+  transform-origin: 100% 100%;
+}
+.night-corner[data-sheet-corner="br"]::before {
+  --at: 0 0;
+  inset: 0 -4px -4px 0;
 }
 
 /* ============================================================

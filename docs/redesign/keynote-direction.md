@@ -112,6 +112,18 @@ hero (which restyled every letter on every mouse move), and the client
 logos are kept 320px wide (they show at 128px at most; the full-size files
 were a quarter of a megabyte, fetched first thing).
 
+**Iteration 11** (2026-12-20, owner's choice from three ideas for the black
+part): the night chapter's ground arrives as a card, as wide as the project
+tiles above it and with large corners (48px; 28px on phones, where it sits
+half a gutter in), opens out to the full page with square corners as its top
+edge climbs the screen, and folds back into the card as it leaves. Only
+transforms move: the fill widens, and four corners in the page's white
+follow its edges and shrink away. A clip-path version was tried first: it
+repainted the ground on every frame and dropped a few more frames, while
+this one costs the same as the old widening sheet (headless Chrome, 1920 ×
+1080, a mouse: about 1.75 s of main-thread time over a whole homepage
+scroll, before and after, with no main-thread task over 50 ms).
+
 ## What was taken from the references
 
 - **dovvstudio.com**, high-level traits only: a centred, heavy, all-caps
@@ -192,9 +204,11 @@ through all four. Errors use `#d70015`.
    full size as it arrives.
    Under each picture: the name, discipline and year, "View case study" and,
    when there is one, "View live site".
-3. **Night chapter**: "How we work" as one large paragraph whose words light
-   up as it scrolls through, the four stages set small beneath it, on the
-   plain black ground. Then the four disciplines as ruled rows.
+3. **Night chapter**: the black ground arrives as a card as wide as the
+   tiles and opens out to the full page as it rises (it folds back as it
+   leaves). "How we work" as one large paragraph whose words light up as it
+   scrolls through, the four stages set small beneath it. Then the four
+   disciplines as ruled rows.
 4. **Client words**: one quote at a time, set large, its words going from grey
    to ink; beside it a line that fills over eight seconds, arrows and the
    count. Only shows real, published quotes (see Content below).
