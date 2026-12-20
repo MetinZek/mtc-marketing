@@ -86,8 +86,10 @@ starts.
 Homepage (`src/app/[locale]/(site)/page.tsx`):
 
 1. **Opener** (`Hero`): the headline, "Oh look, you found us", in heavy
-   capitals fitted to the column (three lines at most on phones), its
-   letters thinning out near the pointer, each in a box of fixed width so
+   capitals fitted to the column (three lines at most on phones) before the
+   first paint, by an inline script (`FitNow`), so the opener doesn't jump
+   when the scripts start or the font arrives; its letters thinning out
+   near the pointer, each in a box of fixed width so
    nothing shifts, in weight steps of 25 so the browser can reuse the font
    instances (still on touch screens; `FitLetters`); four colourful
    stickers, two of them 3D emojis, that pop in
@@ -171,6 +173,11 @@ src/i18n/dictionaries/  UI strings (en is the source of truth, de/sv typed again
   server only, marked "Draft".
 - Portfolio media (images, cover videos, client logos, journal covers) was
   copied from the live site into `public/media/`.
+- Images uploaded in /admin are served by `/api/media/<name>`; with
+  `?w=320|640|960|1280|1920` the route sends a copy at most that wide, as
+  WebP (`src/lib/media-sizes.ts`). Client logos and portraits load 320px
+  copies, project tiles pick theirs from a `srcset`; the full upload is
+  only fetched where it is shown that large.
 
 ## SEO
 

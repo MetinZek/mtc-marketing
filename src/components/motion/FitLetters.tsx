@@ -37,47 +37,68 @@ export function Letters({ lines }: { lines: string[] }) {
 }
 
 /**
- * Fits `Letters` to the width of `box`: the widest line spans it from 768px
- * up; below that, where words wrap, the longest word does. With
- * `narrowLines`, the words below 768px instead take the largest size at
- * which they wrap into that many lines or fewer, so a short headline of
- * short words doesn't stack one word per line. Measured at rest weight and
- * a 100px size, then scaled; re-fitted when the box's width changes, the
- * breakpoint is crossed or the fonts arrive. The CSS size is the first
- * frame without scripts. Returns the fitted size in px.
+ * Fits `Letters` (the `.fit-char` boxes inside `el`) to the width of `box`
+ * and returns the fitted size in px, or 0 when there is nothing to fit.
+ * `wide` (from 768px up, WIDE_QUERY): the widest line spans the box, up to
+ * `max`. Below that, where words wrap, the longest word does; with
+ * `narrowLines` the words instead take the largest size at which they wrap
+ * into that many lines or fewer, so a short headline of short words doesn't
+ * stack one word per line. Measured at rest weight and a 100px size, then
+ * scaled.
  *
  * Each letter also keeps its rest width (in em, so it scales with the
  * fit): a thinner Inter letter is a narrower one, so without this every
  * change of weight (useLetterWeights) would nudge its neighbours and slide
  * the centred lines from side to side.
+ *
+ * Self-contained on purpose: no imports, no names from outside, no syntax a
+ * build could turn into a helper call. FitNow also runs it from its source
+ * text, as an inline script, before the page's first paint.
  */
-export function useFitLetters(
-  box: RefObject<HTMLElement | null>,
-  visual: RefObject<HTMLElement | null>,
-  { maxWide, maxNarrow, narrowLines }: { maxWide: number; maxNarrow: number; narrowLines?: number },
-) {
-  const size = useRef(0);
+export function fitLetters(box: HTMLElement, el: HTMLElement, wide: boolean, max: number, narrowLines = 0): number {
+  const available = box.clientWidth;
+  if (!available) return 0;
+  const chars = el.querySelectorAll<HTMLElement>(".fit-char");
+  for (let i = 0; i < chars.length; i++) {
+    chars[i]!.style.removeProperty("font-weight");
+    chars[i]!.style.removeProperty("width");
+  }
+  el.style.fontSize = "100px";
+  const rest: number[] = [];
+  for (let i = 0; i < chars.length; i++) rest.push(chars[i]!.getBoundingClientRect().width);
+  for (let i = 0; i < chars.length; i++) chars[i]!.style.width = (rest[i]! / 100).toFixed(4) + "em";
 
-  useEffect(() => {
-    const boxEl = box.current;
-    const el = visual.current;
-    if (!boxEl || !el) return;
-    const wide = window.matchMedia(WIDE_QUERY);
-    const lines = Array.from(el.querySelectorAll<HTMLElement>(".fit-line"));
-    const words = Array.from(el.querySelectorAll<HTMLElement>(".fit-word"));
-    const chars = Array.from(el.querySelectorAll<HTMLElement>(".fit-char"));
-
-    /**
-     * The largest size up to `upper` at which the words wrap into `count`
-     * lines or fewer, worked out from their widths at 100px and the space
-     * between them, so the search itself costs no layout.
-     */
-    const withinLines = (upper: number, count: number, available: number, widths: number[], space: number) => {
+  let fitted = 0;
+  if (wide) {
+    const lines = el.querySelectorAll<HTMLElement>(".fit-line");
+    let widest = 0;
+    for (let i = 0; i < lines.length; i++) widest = Math.max(widest, lines[i]!.getBoundingClientRect().width);
+    if (widest > 0) fitted = Math.min((100 * available) / widest, max);
+  } else {
+    // All the words on one line for a moment: their widths, and the space
+    // between two of them, in a single read.
+    const words = el.querySelectorAll<HTMLElement>(".fit-word");
+    el.style.whiteSpace = "nowrap";
+    const boxes: DOMRect[] = [];
+    for (let i = 0; i < words.length; i++) boxes.push(words[i]!.getBoundingClientRect());
+    el.style.removeProperty("white-space");
+    const widths: number[] = [];
+    let widest = 0;
+    for (let i = 0; i < boxes.length; i++) {
+      widths.push(boxes[i]!.width);
+      widest = Math.max(widest, boxes[i]!.width);
+    }
+    if (widest > 0) {
+      fitted = Math.min((100 * available) / widest, max);
+      const space = boxes.length > 1 ? Math.max(0, boxes[1]!.left - boxes[0]!.right) : 0;
+      // How many lines the words wrap into at `px`, from their widths at
+      // 100px, so the search below costs no layout.
       const linesAt = (px: number) => {
         const k = px / 100;
         let rows = 1;
         let x = 0;
-        for (const w of widths) {
+        for (let i = 0; i < widths.length; i++) {
+          const w = widths[i]!;
           if (x > 0 && x + (space + w) * k > available) {
             rows++;
             x = w * k;
@@ -87,51 +108,50 @@ export function useFitLetters(
         }
         return rows;
       };
-      if (linesAt(upper) <= count) return upper;
-      let low = 0;
-      let high = upper;
-      for (let i = 0; i < 20; i++) {
-        const mid = (low + high) / 2;
-        if (linesAt(mid) <= count) low = mid;
-        else high = mid;
-      }
-      return low;
-    };
-
-    const fit = () => {
-      const available = boxEl.clientWidth;
-      if (!available) return;
-      chars.forEach((c) => {
-        c.style.removeProperty("font-weight");
-        c.style.removeProperty("width");
-      });
-      el.style.fontSize = "100px";
-      const restWidths = chars.map((c) => c.getBoundingClientRect().width);
-      chars.forEach((c, i) => {
-        c.style.width = `${(restWidths[i]! / 100).toFixed(4)}em`;
-      });
-      let fitted: number;
-      if (wide.matches) {
-        const widest = Math.max(...lines.map((l) => l.getBoundingClientRect().width));
-        if (!(widest > 0)) return el.style.removeProperty("font-size");
-        fitted = Math.min((100 * available) / widest, maxWide);
-      } else {
-        // All the words on one line for a moment: their widths, and the
-        // space between two of them, in a single read.
-        el.style.whiteSpace = "nowrap";
-        const boxes = words.map((w) => w.getBoundingClientRect());
-        el.style.removeProperty("white-space");
-        const widths = boxes.map((b) => b.width);
-        const widest = Math.max(...widths);
-        if (!(widest > 0)) return el.style.removeProperty("font-size");
-        fitted = Math.min((100 * available) / widest, maxNarrow);
-        if (narrowLines) {
-          const space = boxes.length > 1 ? Math.max(0, boxes[1]!.left - boxes[0]!.right) : 0;
-          fitted = withinLines(fitted, narrowLines, available, widths, space);
+      if (narrowLines > 0 && linesAt(fitted) > narrowLines) {
+        let low = 0;
+        let high = fitted;
+        for (let i = 0; i < 20; i++) {
+          const mid = (low + high) / 2;
+          if (linesAt(mid) <= narrowLines) low = mid;
+          else high = mid;
         }
+        fitted = low;
       }
-      size.current = fitted * 0.995;
-      el.style.fontSize = `${size.current.toFixed(2)}px`;
+    }
+  }
+  if (!(fitted > 0)) {
+    el.style.removeProperty("font-size");
+    return 0;
+  }
+  const size = fitted * 0.995;
+  el.style.fontSize = size.toFixed(2) + "px";
+  return size;
+}
+
+type FitOptions = { maxWide: number; maxNarrow: number; narrowLines?: number };
+
+/**
+ * Keeps `Letters` in `visual` fitted to `box` (fitLetters): re-fitted when
+ * the box's width changes, the breakpoint is crossed or the fonts arrive.
+ * The CSS size is the first frame without scripts; FitNow fits earlier
+ * still, before the first paint. Returns the fitted size in px.
+ */
+export function useFitLetters(
+  box: RefObject<HTMLElement | null>,
+  visual: RefObject<HTMLElement | null>,
+  { maxWide, maxNarrow, narrowLines = 0 }: FitOptions,
+) {
+  const size = useRef(0);
+
+  useEffect(() => {
+    const boxEl = box.current;
+    const el = visual.current;
+    if (!boxEl || !el) return;
+    const wide = window.matchMedia(WIDE_QUERY);
+    const fit = () => {
+      const fitted = fitLetters(boxEl, el, wide.matches, wide.matches ? maxWide : maxNarrow, narrowLines);
+      if (fitted) size.current = fitted;
     };
 
     let lastWidth = -1;
@@ -150,11 +170,47 @@ export function useFitLetters(
       ro.disconnect();
       wide.removeEventListener("change", fit);
       el.style.removeProperty("font-size");
-      chars.forEach((c) => c.style.removeProperty("width"));
+      el.querySelectorAll<HTMLElement>(".fit-char").forEach((c) => c.style.removeProperty("width"));
     };
   }, [box, visual, maxWide, maxNarrow, narrowLines]);
 
   return size;
+}
+
+/**
+ * Fits the headline `of` (an element id; its letters are the `[data-fit]`
+ * element inside it) while the page is still arriving: an inline script
+ * runs fitLetters as soon as it is parsed, before the first paint, and
+ * again the moment the fonts are in. Put it after the headline, at the end
+ * of the block whose layout the headline's size moves: the browser may
+ * paint while a script runs, and a block painted half-parsed moves when
+ * the rest arrives (itself a layout shift).
+ *
+ * Without it the first frames show the CSS size, which only matches the fit
+ * in Inter. Where Inter is still on its way (a first visit) the stand-in
+ * face can be much wider (phones and computers without Arial), the words
+ * wrap into more lines, and when the scripts fit the headline everything
+ * around it jumps: a layout shift of about 0.11 on PageSpeed's phone. Fitted
+ * here, the lines are right from the first frame; useFitLetters later
+ * measures the same and changes nothing, and the arrival of the real face
+ * only moves things by the small difference between the two faces' fits.
+ *
+ * The script runs once, from the server's HTML; React renders it as an
+ * inert text block in the browser, as MotionBoot does with its own.
+ */
+export function FitNow({ of, maxWide, maxNarrow, narrowLines = 0 }: FitOptions & { of: string }) {
+  const code =
+    `(function(f){var b=document.getElementById(${JSON.stringify(of)}),v=b&&b.querySelector("[data-fit]");` +
+    `if(!v)return;var go=function(){var w=matchMedia(${JSON.stringify(WIDE_QUERY)}).matches;` +
+    `f(b,v,w,w?${maxWide}:${maxNarrow},${narrowLines})};go();` +
+    `if(document.fonts)document.fonts.ready.then(go)})(${fitLetters.toString()})`;
+  return (
+    <script
+      type={typeof window === "undefined" ? "text/javascript" : "text/plain"}
+      suppressHydrationWarning
+      dangerouslySetInnerHTML={{ __html: code }}
+    />
+  );
 }
 
 type WeightOptions = {

@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { Letters, useFitLetters, useLetterWeights } from "@/components/motion/FitLetters";
+import { FitNow, Letters, useFitLetters, useLetterWeights } from "@/components/motion/FitLetters";
 import { Button } from "@/components/ui/Button";
 import { Sticker, StickerEmoji, StickerPill, useStickers } from "@/components/ui/Sticker";
 import { gsap, motionDisabled } from "@/lib/gsap";
+
+/** The headline's fit (see useFitLetters), shared with FitNow. */
+const FIT = { maxWide: 168, maxNarrow: 96, narrowLines: 3 };
 
 type HeroProps = {
   label: string;
@@ -24,9 +27,9 @@ type HeroProps = {
  * actions and the client logos.
  *
  * - The headline is fitted to the column (whole lines from 768px up; below
- *   that the words wrap, in three lines at most). Its letters thin out near
- *   the pointer and fill back in as it moves on; on touch screens they
- *   hold still.
+ *   that the words wrap, in three lines at most), from the first paint on
+ *   (FitNow). Its letters thin out near the pointer and fill back in as it
+ *   moves on; on touch screens they hold still.
  * - Four stickers sit on its corners: two short, upbeat pills in MTC's
  *   colours with a shine, and two 3D emojis (eyes, for "Oh look", tilted
  *   to look down at that word, and a rocket, for launches). They pop in
@@ -43,7 +46,7 @@ export function Hero({ label, headline, supporting, primary, secondary, stickers
   const titleRef = useRef<HTMLHeadingElement>(null);
   const visualRef = useRef<HTMLSpanElement>(null);
 
-  const size = useFitLetters(titleRef, visualRef, { maxWide: 168, maxNarrow: 96, narrowLines: 3 });
+  const size = useFitLetters(titleRef, visualRef, FIT);
   useLetterWeights(rootRef, visualRef, size);
   useStickers(rootRef);
 
@@ -100,7 +103,7 @@ export function Hero({ label, headline, supporting, primary, secondary, stickers
         <div className="relative mt-12 w-full sm:mt-16 [@media(max-height:780px)]:mt-10">
           <h1 ref={titleRef} id="hero-title" data-hero-title className="hero-title text-ink">
             <span className="sr-only">{headline.join(" ")}</span>
-            <span ref={visualRef} aria-hidden="true" className="block">
+            <span ref={visualRef} data-fit aria-hidden="true" className="block">
               <Letters lines={headline} />
             </span>
           </h1>
@@ -140,6 +143,10 @@ export function Hero({ label, headline, supporting, primary, secondary, stickers
           {children}
         </div>
       )}
+
+      {/* Last in the opener: by the time it runs the whole opener is in, so
+          a paint the browser makes while it runs shows it complete. */}
+      <FitNow of="hero-title" {...FIT} />
     </section>
   );
 }

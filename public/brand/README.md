@@ -7,6 +7,8 @@ The files here are **placeholders**. Drop the official artwork in with the
 | --- | --- | --- |
 | `mtc-logo.svg` | Navigation, primary brand touchpoints | Official **blue** logo, as delivered |
 | `mtc-logo-mono.svg` | Footer, low-contrast contexts | Single colour; should use `fill="currentColor"` so it inherits text colour |
+| `mtc-logo.png` | The official logo artwork, as delivered (1903 x 545) | The source of `mtc-logo-small.png`; not loaded by the pages |
+| `mtc-logo-small.png` | The logo the pages show (`src/components/ui/Logo.tsx`) | The artwork scaled down to 60 px high (about 9 KB). After replacing `mtc-logo.png`, run `node scripts/build-logo.mjs` |
 | `mtc-icon.png` | Source of the site icons (browser tab, bookmarks, phone home screens) | The white M on blue, 1024 px square. After replacing it, run `node scripts/build-favicons.mjs` to rebuild `src/app/favicon.ico`, `icon.png` and `apple-icon.png` |
 
 ## Logo rules (from the brief)
