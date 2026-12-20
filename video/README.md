@@ -38,6 +38,8 @@ npm run render:vertical   # out/mtc-launch-9x16.mp4
 node scripts/stills.mjs   # key-frame stills with the safe-zone overlay, in out/stills
 ```
 
-Rendering uses real camera motion blur (`@remotion/motion-blur`, 6 samples per frame);
-stills turn it off. `remotion.config.ts` points Remotion at this machine's Chromium. On
+The render scripts render clean 60 fps frames, then ffmpeg adds a 180° motion blur by
+blending each frame with the next one (`tmix`), so a format takes ~20 minutes on 4 cores
+and needs ffmpeg installed. `npm run render:true-blur` uses Remotion's
+`@remotion/motion-blur` instead (6 samples per frame, about 7× slower). Stills have no blur. `remotion.config.ts` points Remotion at this machine's Chromium. On
 another machine, delete the `setBrowserExecutable` line and Remotion downloads its own browser.
