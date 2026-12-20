@@ -37,7 +37,8 @@ export const Cursor: React.FC<{
   keys: CursorKey[];
   clicks?: number[];
   opacity?: number;
-}> = ({ frame, keys, clicks = [], opacity = 1 }) => {
+  light?: boolean;
+}> = ({ frame, keys, clicks = [], opacity = 1, light = false }) => {
   const { x, y } = cursorAt(frame, keys);
   const s = clicks.reduce((acc, c) => acc * interpolate(press(frame, c), [0.96, 1], [0.82, 1]), 1);
   return (
@@ -57,8 +58,8 @@ export const Cursor: React.FC<{
       <svg width={44} height={60} viewBox="-2 -2 26 36" style={{ position: "absolute", left: -3, top: -3 }}>
         <path
           d="M0 0 L0 27 L6.6 20.6 L11.2 31.4 L16 29.4 L11.5 18.8 L20.6 18.8 Z"
-          fill="#111"
-          stroke="#fff"
+          fill={light ? "#fff" : "#111"}
+          stroke={light ? "#111" : "#fff"}
           strokeWidth={2}
           strokeLinejoin="round"
         />

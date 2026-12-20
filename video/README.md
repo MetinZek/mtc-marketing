@@ -36,3 +36,27 @@ node scripts/stills.mjs   # key-frame stills with the safe-zone overlay, in out/
 
 `remotion.config.ts` points Remotion at this machine's Chromium. On another machine,
 delete the `setBrowserExecutable` line and Remotion downloads its own browser.
+
+---
+
+# Unpile SaaS launch video (`src/agents`)
+
+A 20-second launch video for an AI-agents product, built with the `launch-motion`
+skill from its filled example brief and storyboard. "Unpile" is a placeholder name:
+change `PRODUCT` in `src/agents/config.ts`. Brief and storyboard: `src/agents/STORYBOARD.md`.
+
+| Composition | Size | Output |
+| --- | --- | --- |
+| `Agents-16x9` | 1920 × 1080 master | `out/unpile-launch-16x9.mp4` |
+| `Agents-1x1` | 1080 × 1080 cutdown | `out/unpile-launch-1x1.mp4` |
+| `Agents-9x16` | 1080 × 1920 cutdown | `out/unpile-launch-9x16.mp4` |
+
+All UI is vector (React/SVG), all audio is synthesized:
+
+```bash
+python3 scripts/agents-audio.py   # music bed + click/key/tick sounds → public/agents
+npx remotion render Agents-16x9 out/unpile-launch-16x9.mp4
+npx remotion render Agents-1x1 out/unpile-launch-1x1.mp4
+npx remotion render Agents-9x16 out/unpile-launch-9x16.mp4
+node scripts/stills.mjs 120,288,586,700,890,1150 --ids=Agents-16x9   # one still per scene
+```

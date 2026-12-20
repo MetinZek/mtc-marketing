@@ -8,8 +8,9 @@ const BROWSER = "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-s
 const frames = (process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "90,180,300,380,520,610,700,760,900,1150")
   .split(",").map(Number);
 const safe = !process.argv.includes("--clean");
+const ids = (process.argv.find((a) => a.startsWith("--ids=")) ?? "--ids=MTC-Landscape,MTC-Vertical").slice(6).split(",");
 const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts") });
-for (const id of ["MTC-Landscape", "MTC-Vertical"]) {
+for (const id of ids) {
   const composition = await selectComposition({ serveUrl, id, inputProps: { safe }, browserExecutable: BROWSER });
   for (const frame of frames) {
     const output = `out/stills/${id}-${String(frame).padStart(4, "0")}.jpg`;
