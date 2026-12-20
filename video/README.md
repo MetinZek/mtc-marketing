@@ -1,27 +1,31 @@
 # MTC launch video
 
-A 20-second promo video for MTC, animated in code with [Remotion](https://remotion.dev)
-following the `launch-motion` skill (`.claude/skills/launch-motion`).
+A 20-second launch film for MTC, animated in code with [Remotion](https://remotion.dev)
+using the `launch-motion` skill (`.claude/skills/launch-motion`). It follows the reference
+film beat by beat (one element at a time, soft brand glow, hand cursor, extreme close-ups,
+depth blur, real camera motion blur, logo burst on a full brand gradient), in MTC's own
+visual language: white, MTC blue, and the blue → violet → pink glow of MTC's posts.
 
-- `MTC-Landscape`: 1920 × 1080, 60 fps (website, YouTube, LinkedIn)
-- `MTC-Vertical`: 1080 × 1920, 60 fps (Instagram Reels / Stories, TikTok); key content stays
-  inside the Reels safe zone (14% top, 35% bottom and 6% at the sides are kept clear)
+- `MTC-Launch-16x9`: 1920 × 1080, 60 fps (website, YouTube, LinkedIn)
+- `MTC-Launch-9x16`: 1080 × 1920, 60 fps (Instagram Reels / Stories, TikTok). Key content
+  stays inside the Reels safe zone (14% top, 35% bottom, 6% sides clear)
 
 ## Storyboard (20.0 s · 1200 frames)
 
 | # | Scene | Frames | What happens |
 | --- | --- | --- | --- |
-| 1 | Hook | 0–225 | Six vendor messages pile up, the unread badge counts 0 → 47. "Six vendors. One messy brand." |
-| 2 | Problem | 225–435 | One brand, three vendors, three different looks (≠). Camera pans across. "Nothing matches." |
-| 3 | MTC fix | 435–795 | MTC brief window: cursor types the brief, zooms in on "Start project", click. Logo, website and social build in one system (=). "One team. Everything matches." |
-| 4 | Work | 795–990 | Carousel of real MTC projects. "Brands we've built." |
-| 5 | Logo + CTA | 990–1200 | App icon, MTC wordmark reveal, services, "Book a free call", mtcmarketing.co |
+| 1 | Hook | 0–150 | "Warning! Your business needs a well-designed website." (MTC's own post) with a pulsing red glow. The hand clicks "Fix it", the glow turns blue, the camera pushes through the button |
+| 2 | Brief + Publish | 150–510 | A glass input over a Lamahill photo: "Build my brand" is typed, the field opens into the brief, the four services tick on. Extreme close-up of **Publish** with depth blur: click, ripple, "Publishing…", "Live" |
+| 3 | MTC | 510–810 | The camera dives into the blue: the MTC "M" assembles and draws itself with a glow on MTC's gradient. Then the Balkan Bee app (real film) in a phone, and the Leo GmbH website (real film) in a browser |
+| 4 | Work | 810–1020 | "Your brand 🔗 MTC", then the work, one project at a time: Balkan Bee, Lamahill, Rrufeja, Mala, D12, and a client comment "Love it. Ship it." |
+| 5 | End | 1020–1200 | "Less noise. More brand." typed word by word, then MTC blue wipes up and the white MTC logo appears with mtcmarketing.co |
 
-"Brightside" is a fictional example client. The projects in scene 4 are real MTC work from `public/media/work`.
+All work shown comes from the MTC portfolio (`public/pf`). Summit Balkans and Pixel Print
+are left out on purpose.
 
 ## Edit
 
-All copy, colors and scene timings live in `src/config.ts`.
+All copy, colors and scene timings live in `src/launch/config.ts`.
 
 ## Run
 
@@ -34,29 +38,6 @@ npm run render:vertical   # out/mtc-launch-9x16.mp4
 node scripts/stills.mjs   # key-frame stills with the safe-zone overlay, in out/stills
 ```
 
-`remotion.config.ts` points Remotion at this machine's Chromium. On another machine,
-delete the `setBrowserExecutable` line and Remotion downloads its own browser.
-
----
-
-# Unpile SaaS launch video (`src/agents`)
-
-A 20-second launch video for an AI-agents product, built with the `launch-motion`
-skill from its filled example brief and storyboard. "Unpile" is a placeholder name:
-change `PRODUCT` in `src/agents/config.ts`. Brief and storyboard: `src/agents/STORYBOARD.md`.
-
-| Composition | Size | Output |
-| --- | --- | --- |
-| `Agents-16x9` | 1920 × 1080 master | `out/unpile-launch-16x9.mp4` |
-| `Agents-1x1` | 1080 × 1080 cutdown | `out/unpile-launch-1x1.mp4` |
-| `Agents-9x16` | 1080 × 1920 cutdown | `out/unpile-launch-9x16.mp4` |
-
-All UI is vector (React/SVG), all audio is synthesized:
-
-```bash
-python3 scripts/agents-audio.py   # music bed + click/key/tick sounds → public/agents
-npx remotion render Agents-16x9 out/unpile-launch-16x9.mp4
-npx remotion render Agents-1x1 out/unpile-launch-1x1.mp4
-npx remotion render Agents-9x16 out/unpile-launch-9x16.mp4
-node scripts/stills.mjs 120,288,586,700,890,1150 --ids=Agents-16x9   # one still per scene
-```
+Rendering uses real camera motion blur (`@remotion/motion-blur`, 6 samples per frame);
+stills turn it off. `remotion.config.ts` points Remotion at this machine's Chromium. On
+another machine, delete the `setBrowserExecutable` line and Remotion downloads its own browser.
