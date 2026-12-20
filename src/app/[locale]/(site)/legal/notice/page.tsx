@@ -110,7 +110,7 @@ export default function LegalNoticePage() {
             </span>,
             <span key="code">
               <strong className="font-medium text-ink">Code libraries</strong>: Next.js, React,
-              three.js, Lenis, Tailwind CSS, and Zod, under the MIT License, and GSAP, under the{" "}
+              Lenis, Tailwind CSS, and Zod, under the MIT License, and GSAP, under the{" "}
               <LegalLink href="https://gsap.com/standard-license">GSAP Standard License</LegalLink>.
             </span>,
           ]}

@@ -34,8 +34,8 @@ const SHAPES = {
  * One project, presented like a product: a large rounded tile whose
  * framed media (the cover film over its still, or the still) unveils as it
  * scrolls in, then the name, discipline and year and the way in: the case
- * study and, when there is one, the live site. The frame is a mouse shortcut to the case study (the glass
- * lens plays over it, see WorkLens); keyboards and screen readers use the
+ * study and, when there is one, the live site. The frame is a mouse
+ * shortcut to the case study; keyboards and screen readers use the
  * "View case study" link.
  */
 export function ProjectTile({ project, dict, locale, tone = "mist", shape = "card", as: Heading = "h3", className }: TileProps) {
@@ -69,7 +69,7 @@ export function ProjectTile({ project, dict, locale, tone = "mist", shape = "car
           )}
           style={{ "--ratio": `${w} / ${h}` } as React.CSSProperties}
         >
-          <div data-zoom data-lens className="absolute inset-0" {...(video ? VIDEO_BOX : {})}>
+          <div data-zoom className="absolute inset-0" {...(video ? VIDEO_BOX : {})}>
             {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven still */}
             <img
               src={cover.src}

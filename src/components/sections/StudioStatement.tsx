@@ -1,7 +1,6 @@
 import { InkText } from "@/components/motion/InkText";
 import { Reveal } from "@/components/motion/Reveal";
 import type { HomepageContent } from "@/content/types";
-import { GlassSquares } from "./GlassSquares";
 
 type StudioStatementProps = {
   label: string;
@@ -13,24 +12,13 @@ type StudioStatementProps = {
 /**
  * The night chapter's opening: how MTC works, told as one large paragraph
  * whose words light up as it scrolls through, with the four stages set
- * small underneath. Glass squares drift and turn behind it in a
- * screen-high layer that holds still while the section passes; a click or
- * tap breaks one (see GlassSquares).
+ * small underneath, on the plain night ground.
  */
 export function StudioStatement({ label, statement, stages }: StudioStatementProps) {
   return (
-    <section aria-labelledby="statement-title" className="relative">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-clip rounded-t-[28px] sm:rounded-t-[48px]"
-      >
-        <div className="sticky top-0 h-svh">
-          <GlassSquares poster="/media/glass/squares.webp" />
-        </div>
-      </div>
-
+    <section aria-labelledby="statement-title">
       {/* The disciplines that follow bring their own top space. */}
-      <div className="container-mtc relative pb-4 pt-24 sm:pb-8 sm:pt-36">
+      <div className="container-mtc pb-4 pt-24 sm:pb-8 sm:pt-36">
         <Reveal as="h2" id="statement-title" variant="fade" className="text-eyebrow text-snow-muted">
           {label}
         </Reveal>

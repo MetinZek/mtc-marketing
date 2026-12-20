@@ -102,6 +102,10 @@ export function StickerEmoji({ src }: { src: string }) {
  * springing upright when let go, and their shine follows the pointer
  * across `root` (`--shine`). On touch screens they stay put, so a drag
  * never fights scrolling, and the shine rests in the middle.
+ *
+ * `--shine` is set on the shining stickers themselves, not on `root`: a
+ * custom property changed on `root` restyles everything inside it (the
+ * whole hero, letter by letter) on every move of the mouse.
  */
 export function useStickers(root: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -127,21 +131,26 @@ export function useStickers(root: RefObject<HTMLElement | null>) {
       });
     });
 
+    const shines = Array.from(rootEl.querySelectorAll<HTMLElement>(".sticker-shine"));
     let frame = 0;
+    let shown = "";
     const onMove = (e: PointerEvent) => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const box = rootEl.getBoundingClientRect();
         const x = (e.clientX - box.left) / box.width - 0.5;
-        rootEl.style.setProperty("--shine", `${(x * 70).toFixed(1)}%`);
+        const shine = `${Math.round(x * 70)}%`;
+        if (shine === shown) return;
+        shown = shine;
+        shines.forEach((el) => el.style.setProperty("--shine", shine));
       });
     };
-    rootEl.addEventListener("pointermove", onMove, { passive: true });
+    if (shines.length > 0) rootEl.addEventListener("pointermove", onMove, { passive: true });
 
     return () => {
       cancelAnimationFrame(frame);
       rootEl.removeEventListener("pointermove", onMove);
-      rootEl.style.removeProperty("--shine");
+      shines.forEach((el) => el.style.removeProperty("--shine"));
       drags.forEach((drag) => drag.kill());
     };
   }, [root]);

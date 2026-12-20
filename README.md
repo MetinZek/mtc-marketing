@@ -40,7 +40,6 @@ npm run typecheck  # tsc --noEmit
 | Styling | Tailwind CSS v4 (`@theme` tokens in `src/app/globals.css`) |
 | Motion | GSAP + ScrollTrigger (`src/lib/gsap.ts`), driven from markup attributes by `MotionRoot`; Draggable for the hero stickers |
 | Smooth scrolling | Lenis, the only scroll engine, on GSAP's ticker and feeding ScrollTrigger |
-| 3D | three.js, for the night chapter's glass squares (tap one to break it) and the glass lens over project pictures; both load on first need |
 | Icons | Solar (480 Design, CC BY 4.0) via Iconify, extracted by `scripts/build-icons.mjs`; sticker emojis are Microsoft Fluent Emoji 3D (MIT, `public/media/emoji/LICENSE.txt`) |
 | Validation | Zod (CMS content schemas) |
 | Content | Provider abstraction: local seed in dev, Postgres (Supabase) in production |
@@ -87,26 +86,16 @@ Homepage (`src/app/[locale]/(site)/page.tsx`):
 1. **Opener** (`Hero`): the headline, "Oh look, you found us", in heavy
    capitals fitted to the column (three lines at most on phones), its
    letters thinning out near the pointer, each in a box of fixed width so
-   nothing shifts (still on touch screens; `FitLetters`); four colourful
+   nothing shifts, in weight steps of 25 so the browser can reuse the font
+   instances (still on touch screens; `FitLetters`); four colourful
    stickers, two of them 3D emojis, that pop in
    and can be dragged (`ui/Sticker`); the two actions; the real client logos
    on a slow loop (`TrustedBy`).
 2. **Showroom**: featured projects as large night and mist tiles, each with
-   "View case study" and "View live site" (`ProjectTile`). With a mouse, a
-   small square of glass replaces the pointer everywhere (24px, 32px over
-   anything that can be clicked; the text caret in fields). In Chrome and
-   Edge it zooms what is under it very slightly (`glass-refraction.ts`);
-   elsewhere it is clear glass. Over every
-   picture it becomes the glass lens that magnifies it (`WorkLens`,
-   `work-lens.ts`, on any `[data-lens]` box). WebGL can only read pictures
-   from this site or ones fetched with CORS, so the cover films from
-   Supabase Storage load with `crossorigin` (it allows any origin); over a
-   picture the lens can't read, the glass cursor simply carries on. Phones
-   and tablets have no glass at all: no cursor and no lens.
-3. **Night chapter**: "How we work" lit word by word over glass squares that
-   break when clicked or tapped and grow back (`StudioStatement`,
-   `GlassSquares`, `glass-scene.ts`), then the four services with where each
-   was used (`Disciplines`).
+   "View case study" and "View live site" (`ProjectTile`).
+3. **Night chapter**: "How we work" lit word by word on the black ground
+   (`StudioStatement`), then the four services with where each was used
+   (`Disciplines`).
 4. **Client words** (`ClientWords`): one quote at a time with a filling line,
    arrows and the count; only real, published quotes.
 5. **Journal**: the five newest notes as a ruled list.

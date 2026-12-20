@@ -5,7 +5,6 @@ import { Navbar } from "@/components/layout/Navbar";
 import { MotionRoot } from "@/components/motion/MotionRoot";
 import { PageTransition } from "@/components/motion/PageTransition";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
-import { WorkLens } from "@/components/sections/WorkLens";
 import { getDictionary } from "@/i18n/get-dictionary";
 
 /**
@@ -13,11 +12,10 @@ import { getDictionary } from "@/i18n/get-dictionary";
  * around every marketing route. Only the routed content inside <main>
  * fades in between routes (PageTransition) and gets a fresh scroll
  * choreography per page (MotionRoot, remounted with it); the navigation
- * and footer stay put, and so do the glass cursor and the lens over
- * project pictures (WorkLens), the cookie banner (early in the tab order, just after the
- * skip link) and the measurement tools it switches on (Trackers). `dict`
- * is fetched once here (Navbar is a Client Component and can't call
- * next/root-params itself) and passed down.
+ * and footer stay put, and so do the cookie banner (early in the tab
+ * order, just after the skip link) and the measurement tools it switches
+ * on (Trackers). `dict` is fetched once here (Navbar is a Client Component
+ * and can't call next/root-params itself) and passed down.
  */
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const dict = await getDictionary();
@@ -38,7 +36,6 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       </main>
       <Footer />
       <SmoothScroll />
-      <WorkLens />
       <Trackers />
     </>
   );

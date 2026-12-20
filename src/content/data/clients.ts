@@ -8,15 +8,17 @@ type Client = z.input<typeof clientSchema>;
  * The seven client logos shown in the live site's "Trusted by" strip
  * (downloaded into /public/media/clients). Names were read from the logo
  * artwork itself, since four of the live entries carry placeholder alt text.
+ * Kept 320px wide: they show at 128px at most, and the full-size artwork
+ * (four times the bytes) was fetched first thing on every visit.
  */
 const entries: [id: string, name: string, file: string, width: number, height: number, url?: string][] = [
-  ["balkan-bee", "Balkan Bee", "balkan-bee.webp", 1084, 486, "https://balkanbee.com/"],
-  ["as-med", "AS-MED", "as-med.webp", 1084, 632],
-  ["leo-gmbh", "Leo Malerbetrieb GmbH", "leo-gmbh.webp", 1084, 901, "https://leogmbh.net/"],
-  ["summit-balkans", "Summit Balkans", "summit-balkans.webp", 1084, 593, "https://www.summitbalkans.com/"],
-  ["pixel-print", "Pixel Print", "pixel-print.webp", 1084, 632],
-  ["d12", "D12 Construction & Engineering", "d12.webp", 1084, 459],
-  ["mtc-group", "MTC Group", "mtc-group.webp", 1020, 684],
+  ["balkan-bee", "Balkan Bee", "balkan-bee.webp", 320, 143, "https://balkanbee.com/"],
+  ["as-med", "AS-MED", "as-med.webp", 320, 187],
+  ["leo-gmbh", "Leo Malerbetrieb GmbH", "leo-gmbh.webp", 320, 266, "https://leogmbh.net/"],
+  ["summit-balkans", "Summit Balkans", "summit-balkans.webp", 320, 175, "https://www.summitbalkans.com/"],
+  ["pixel-print", "Pixel Print", "pixel-print.webp", 320, 187],
+  ["d12", "D12 Construction & Engineering", "d12.webp", 320, 135],
+  ["mtc-group", "MTC Group", "mtc-group.webp", 320, 215],
 ];
 
 export const clients: Client[] = entries.map(([id, name, file, width, height, url], i) => ({

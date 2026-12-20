@@ -94,6 +94,24 @@ event, the stylesheet is inlined into the HTML (`inlineCss`), the unlit
 words of the night chapter's paragraph rise from 16% to 40% (3.4:1, enough
 for text that size), and each "View live site" link names its project.
 
+**Iteration 10** (2026-12-20, owner's words: take the glass out, the site is
+heavy and freezes). All of the glass goes: the squares behind "How we work",
+the glass cursor and the lens over the pictures, and with them three.js and
+WebGL (a 560 KB script, two canvases and their shaders, loaded as the night
+chapter came near or the mouse first crossed a picture). The night chapter
+is the paragraph and its stages on the plain black ground, and the mouse is
+the usual pointer again. Measured in headless Chrome at 1920 × 1080 with a
+mouse, scrolling the whole homepage now takes about a quarter of the
+main-thread time it did, with no frame over 50 ms (there were 51). The
+hero's letters keep their effect but step through weights 25 apart: each
+new weight was a new instance of the font to build and shape, nearly every
+frame, and that took more time than the rest of the effect together; with
+the steps, the mouse over the headline costs well under half of what it
+did. The stickers' shine is set on the stickers rather than on the whole
+hero (which restyled every letter on every mouse move), and the client
+logos are kept 320px wide (they show at 128px at most; the full-size files
+were a quarter of a megabyte, fetched first thing).
+
 ## What was taken from the references
 
 - **dovvstudio.com**, high-level traits only: a centred, heavy, all-caps
@@ -106,17 +124,10 @@ for text that size), and each "View live site" link names its project.
   it. MTC's own words, facts and logos throughout; Inter instead of Dovv's
   condensed face; stickers in MTC's own colours; licensed 3D emojis instead
   of drawn illustrations; no rating, no counter (no verified figure exists).
-- **laboiteaslides.fr**: the idea of glass shapes drifting in 3D behind the
-  type. Here they are squares, much thinner, monochrome, on black.
-- **A clear-glass render the owner supplied**: the material only (clear glass
-  with light inside it and bright bevelled edges), with a much fainter tint.
 - **MTC's Scroll Craft redesign** (the owner's own earlier build): the
   journal's ruled list with the four-colour line on hover.
 - **Dovv's case-study overview**: the calm way a project is described (a
   plain paragraph a step above body size, then "View Live Site").
-- **A work grid with an ink hover** (a recording the owner shared): only the
-  idea that the work should answer the pointer. Here it is a glass lens, in
-  the same glass as the night chapter.
 
 ## Visual thesis
 
@@ -180,13 +191,10 @@ through all four. Errors use `#d70015`.
    a black full-width tile and pairs on mist; with a mouse, each grows to
    full size as it arrives.
    Under each picture: the name, discipline and year, "View case study" and,
-   when there is one, "View live site". The glass cursor turns into a small
-   lens over the pictures (phones have neither).
+   when there is one, "View live site".
 3. **Night chapter**: "How we work" as one large paragraph whose words light
-   up as it scrolls through, the four stages set small beneath it; thin glass
-   squares drift and turn behind it in a layer that holds still while the
-   section passes; click or tap one and it breaks into shards that fall away,
-   then a new one grows in its place. Then the four disciplines as ruled rows.
+   up as it scrolls through, the four stages set small beneath it, on the
+   plain black ground. Then the four disciplines as ruled rows.
 4. **Client words**: one quote at a time, set large, its words going from grey
    to ink; beside it a line that fills over eight seconds, arrows and the
    count. Only shows real, published quotes (see Content below).
@@ -206,63 +214,34 @@ mouse and you can pick the stickers up and move them.*
 GSAP is the only animation system: the hero's intro (pill, letters in turn,
 line and actions, stickers popping in with an overshoot), Draggable for the
 stickers (mouse and trackpad only, so touch scrolling is never caught),
-ScrollTrigger for the night chapter's ground, the lit paragraph and the glass
-squares' scroll progress, and server-split headings that rise in word by
-word with the unsplit text kept for assistive technology. The letter weights
-(`FitLetters.tsx`) follow the pointer in a small requestAnimationFrame loop
-that stops as soon as every letter has settled; on touch screens there is
-no loop at all. The
-glass lens and the breaking panes run on GSAP's ticker too, and only while
-they are in use or on screen. **Lenis** is the sole smooth-scroll engine
+ScrollTrigger for the night chapter's ground and the lit paragraph, and
+server-split headings that rise in word by word with the unsplit text kept
+for assistive technology. The letter weights (`FitLetters.tsx`) follow the
+pointer in a small requestAnimationFrame loop that stops as soon as every
+letter has settled, in steps of 25 so the browser reuses the same few
+instances of the font; on touch screens there is no loop at all. **Lenis** is the sole smooth-scroll engine
 (chosen over Locomotive Scroll: already in the stack, native scrolling for
 sticky and touch, and Locomotive v5 is itself built on Lenis), driven from
 GSAP's ticker and feeding ScrollTrigger. CSS handles hover, focus and tap
 states, the sticker springs and the quote words. Under
 `prefers-reduced-motion: reduce` there is no smooth scrolling, no scrubbing,
 no pointer weights, no autoplay and no hidden start state: every section is
-in its final state, and the glass squares are a still image.
+in its final state.
 
-## Three.js
+## No 3D
 
-Used for the glass squares (`src/components/sections/glass-scene.ts`):
-twelve squares with small rounded corners (seven on phones), thin bevelled
-slabs at different depths, one shared geometry and one small shader. It
-treats them as clear glass in a small studio: the faces show its light bent
-through them, split a little by colour, with a soft band of light that slides
-across as each pane turns; the bevels and edges catch it brightly; the cast is
-only faintly cool. Faces that pass behind the paragraph are held to a faint
-sheen so white text stays readable over them, and no two panes can ever pass
-through each other. Scroll lifts and turns them, a pointer tilts the group.
-A click or tap breaks a pane at that point: cracks run out to its edge and a
-ring crack splits each wedge, the shards fly apart, spin, fall and fade, and
-a new pane grows back after a pause. It earns its place by giving the night
-chapter depth without adding colour or competing with the work. three.js is fetched only as the section
-comes near; the scene draws on GSAP's ticker only while the section is on
-screen and the tab visible, caps the pixel ratio (1.5, 1.25 on phones), and
-disposes everything on navigation. With reduced motion, without JavaScript,
-without WebGL or after a lost context, a still of the same scene shows
-instead (`public/media/glass/squares.webp`, rendered from the scene itself).
-
-The glass lens (`src/components/sections/work-lens.ts`, `WorkLens.tsx`) is a
-second canvas the size of the lens (32px), moved to any picture marked
-`data-lens` across the site: it samples that picture's own playing film or
-still, magnifies it a little, bends it outward toward the rim and splits it
-by colour there, under a hairline of light and a soft shadow. It loads on
-first use, renders only while shown, and is absent on touch screens, with
-reduced motion or without WebGL. Everywhere else the same glass is the cursor, drawn in CSS
-(the lens's corners, rim, sheen and halo, without the magnifying), which
-fades out as the lens fades in over a picture. WebGL reads only pictures
-from the site itself or fetched with CORS: on the live site the cover
-films come from Supabase Storage, so they load with `crossorigin`
-(Supabase answers "*"); without it the lens drew a black square there.
-Over any picture it can't read the lens stays off and the cursor stays.
+There is no three.js or WebGL on the site any more (iteration 10). The glass
+squares behind the night chapter, the glass cursor and the lens over the
+pictures cost a 560 KB script, two WebGL canvases and their shaders, and
+were the heaviest work on the page. Any new effect is worth measuring on an
+ordinary laptop before it ships.
 
 ## Assets and provenance
 
 All imagery is MTC's own: project stills and cover films (copied from the live
 site into `public/media/` on the earlier redesign branch), the seven client
-logos from the live site's client strip, and the MTC logo from `public/brand/`.
-The glass still is a frame of the site's own WebGL scene. The three sticker
+logos from the live site's client strip (kept 320px wide), and the MTC logo
+from `public/brand/`. The three sticker
 emojis (eyes, rocket, waving hand) are Microsoft's Fluent Emoji 3D (MIT
 licence, `public/media/emoji/` with its LICENSE.txt), converted to small WebP
 files; the "hey!" bubble is Solar's round chat icon filled with MTC's amber. No generated or stock
