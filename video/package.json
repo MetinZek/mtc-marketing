@@ -1,0 +1,26 @@
+{
+  "name": "mtc-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio",
+    "render:landscape": "remotion render MTC-Landscape out/mtc-launch-16x9.mp4",
+    "render:vertical": "remotion render MTC-Vertical out/mtc-launch-9x16.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.550",
+    "@remotion/fonts": "^4.0.550",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.550"
+  },
+  "devDependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/pacifico": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "@remotion/bundler": "^4.0.550",
+    "@remotion/renderer": "^4.0.550",
+    "@types/react": "^19.3.4",
+    "typescript": "^7.1.2"
+  }
+}
