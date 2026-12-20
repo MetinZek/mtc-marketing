@@ -92,8 +92,21 @@ export function StickerBubble({ tone, children }: { tone: StickerTone; children:
  * Microsoft's Fluent Emoji (MIT licence, see public/media/emoji/LICENSE.txt).
  */
 export function StickerEmoji({ src }: { src: string }) {
-  // eslint-disable-next-line @next/next/no-img-element -- small decorative artwork
-  return <img src={src} alt="" width={192} height={192} draggable={false} decoding="async" className="sticker-emoji" />;
+  // Low priority: the stickers pop in after the headline, so they never
+  // take a place among the files React preloads first.
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- small decorative artwork
+    <img
+      src={src}
+      alt=""
+      width={192}
+      height={192}
+      draggable={false}
+      decoding="async"
+      fetchPriority="low"
+      className="sticker-emoji"
+    />
+  );
 }
 
 /**

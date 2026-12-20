@@ -1,6 +1,7 @@
 import { Marquee } from "@/components/ui/Marquee";
 import type { Client } from "@/content/types";
 import type { Dictionary } from "@/i18n/get-dictionary";
+import { mediaAt } from "@/lib/media-sizes";
 
 type TrustedByProps = {
   clients: Client[];
@@ -38,10 +39,16 @@ function LogoMark({ client }: { client: Client }) {
   const image = (
     // eslint-disable-next-line @next/next/no-img-element -- CMS-driven logo
     <img
-      src={client.logo.src}
+      // Shown 128px wide at most: a 320px copy is sharp on any screen.
+      src={mediaAt(client.logo.src, 320)}
       alt={client.logo.alt}
       width={client.logo.width}
       height={client.logo.height}
+      // They fade in last, under the actions: not among the first files the
+      // page asks for (React would otherwise preload them in the <head>,
+      // ahead of the scripts and alongside the headline's font).
+      fetchPriority="low"
+      decoding="async"
       className="h-9 w-24 object-contain opacity-40 [filter:brightness(0)] transition-opacity duration-[var(--duration-base)] group-hover/logo:opacity-80 sm:h-11 sm:w-32"
     />
   );
