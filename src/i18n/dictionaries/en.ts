@@ -175,6 +175,13 @@ export const en = {
     phoneLabel: "Phone",
     followLabel: "Follow",
   },
+  /** The menu a click on the studio email opens on computers (EmailLink). */
+  emailMenu: {
+    label: "Ways to email us",
+    mailApp: "Email app",
+    copy: "Copy address",
+    copied: "Copied",
+  },
   notFound: {
     errorLabel: "Error 404",
     title: "This page isn’t here.",

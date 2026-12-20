@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import {
   LegalDocument,
+  LegalEmail,
   LegalLink,
   LegalList,
   LegalSection,
@@ -60,7 +61,7 @@ export default function LegalNoticePage() {
           <div className="grid gap-1 py-3.5 sm:grid-cols-[13rem_1fr] sm:gap-6">
             <dt className="text-ink-muted">Email</dt>
             <dd>
-              <LegalLink href={`mailto:${contactDefaults.email}`}>{contactDefaults.email}</LegalLink>
+              <LegalEmail />
             </dd>
           </div>
           <div className="grid gap-1 py-3.5 sm:grid-cols-[13rem_1fr] sm:gap-6">

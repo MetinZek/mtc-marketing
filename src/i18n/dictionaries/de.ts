@@ -169,6 +169,12 @@ export const de: Dictionary = {
     phoneLabel: "Telefon",
     followLabel: "Folgen",
   },
+  emailMenu: {
+    label: "So erreichen Sie uns per E-Mail",
+    mailApp: "E-Mail-App",
+    copy: "Adresse kopieren",
+    copied: "Kopiert",
+  },
   notFound: {
     errorLabel: "Fehler 404",
     title: "Diese Seite gibt es hier nicht.",
