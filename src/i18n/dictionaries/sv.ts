@@ -168,6 +168,12 @@ export const sv: Dictionary = {
     phoneLabel: "Telefon",
     followLabel: "Följ oss",
   },
+  emailMenu: {
+    label: "Sätt att mejla oss",
+    mailApp: "E-postapp",
+    copy: "Kopiera adressen",
+    copied: "Kopierad",
+  },
   notFound: {
     errorLabel: "Fel 404",
     title: "Den här sidan finns inte här.",

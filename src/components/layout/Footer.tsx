@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CookieSettingsButton } from "@/components/consent/CookieSettingsButton";
+import { EmailLink } from "@/components/ui/EmailLink";
 import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
 import { businessDetails, footerNav, navCta, siteConfig } from "@/config/site";
@@ -68,6 +69,7 @@ export async function Footer() {
         phoneLabel={dict.contactPage.phoneLabel}
         copyLabel={dict.home.copyEmail}
         copiedLabel={dict.home.copied}
+        emailMenu={dict.emailMenu}
       />
 
       <div className="bg-mist">
@@ -102,9 +104,7 @@ export async function Footer() {
               <p className="text-meta font-semibold text-ink">{dict.footer.contactHeading}</p>
               <ul className="mt-4 space-y-2.5">
                 <li>
-                  <a href={`mailto:${settings.email}`} className={link}>
-                    {settings.email}
-                  </a>
+                  <EmailLink email={settings.email} labels={dict.emailMenu} className={link} />
                 </li>
                 <li>
                   <a href={`tel:${settings.phone.replace(/\s+/g, "")}`} className={link}>
