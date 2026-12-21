@@ -55,18 +55,12 @@ const Emoji: React.FC<{ x: number; y: number; rot?: number; size: number; name: 
 
 const HOOK_GLOW: Both<Blob[]> = {
   land: [
-    { x: 250, y: 170, r: 560, c: C.coral, o: 0.7 },
-    { x: 1730, y: 320, r: 600, c: C.sky, o: 0.8 },
-    { x: 560, y: 1090, r: 620, c: C.mint, o: 0.75 },
-    { x: 1440, y: 1040, r: 520, c: C.peach, o: 0.75 },
-    { x: 980, y: -160, r: 520, c: C.lavender, o: 0.5 },
+    { x: 300, y: 200, r: 820, c: C.peach, o: 0.42 },
+    { x: 1650, y: 900, r: 860, c: C.sky, o: 0.45 },
   ],
   vert: [
-    { x: 100, y: 300, r: 540, c: C.coral, o: 0.7 },
-    { x: 1020, y: 640, r: 560, c: C.sky, o: 0.8 },
-    { x: 160, y: 1420, r: 640, c: C.mint, o: 0.75 },
-    { x: 960, y: 1640, r: 620, c: C.peach, o: 0.75 },
-    { x: 540, y: -120, r: 520, c: C.lavender, o: 0.5 },
+    { x: 140, y: 380, r: 760, c: C.peach, o: 0.42 },
+    { x: 960, y: 1450, r: 860, c: C.sky, o: 0.45 },
   ],
 };
 
@@ -128,18 +122,12 @@ export const S1Hook: React.FC = () => {
 
 const PAIN_GLOW: Both<Blob[]> = {
   land: [
-    { x: 960, y: 860, r: 760, c: C.coral, o: 0.6 },
-    { x: 1760, y: 600, r: 520, c: C.pink, o: 0.75 },
-    { x: 180, y: 660, r: 560, c: C.peach, o: 0.85 },
-    { x: 1560, y: -80, r: 520, c: C.lavender, o: 0.45 },
-    { x: 300, y: -60, r: 420, c: C.pink, o: 0.4 },
+    { x: 960, y: 900, r: 900, c: C.coral, o: 0.38 },
+    { x: 200, y: 160, r: 700, c: C.peach, o: 0.42 },
   ],
   vert: [
-    { x: 540, y: 1100, r: 760, c: C.coral, o: 0.6 },
-    { x: 1040, y: 820, r: 520, c: C.pink, o: 0.75 },
-    { x: 40, y: 900, r: 520, c: C.peach, o: 0.85 },
-    { x: 900, y: 180, r: 460, c: C.lavender, o: 0.45 },
-    { x: 540, y: 1800, r: 640, c: C.peach, o: 0.6 },
+    { x: 540, y: 1150, r: 860, c: C.coral, o: 0.38 },
+    { x: 120, y: 300, r: 640, c: C.peach, o: 0.42 },
   ],
 };
 
@@ -172,18 +160,12 @@ export const S2Problem: React.FC = () => {
 
 const TURN_GLOW: Both<Blob[]> = {
   land: [
-    { x: 1400, y: 560, r: 760, c: C.blue, o: 0.85 },
-    { x: 1760, y: 160, r: 520, c: C.lavender, o: 0.75 },
-    { x: 1800, y: 1000, r: 440, c: C.pink, o: 0.55 },
-    { x: 150, y: 1000, r: 520, c: C.mint, o: 0.55 },
-    { x: 260, y: 90, r: 460, c: C.sky, o: 0.5 },
+    { x: 1400, y: 560, r: 860, c: C.blue, o: 0.48 },
+    { x: 240, y: 960, r: 720, c: C.lavender, o: 0.4 },
   ],
   vert: [
-    { x: 540, y: 920, r: 720, c: C.blue, o: 0.85 },
-    { x: 980, y: 380, r: 480, c: C.lavender, o: 0.7 },
-    { x: 100, y: 360, r: 440, c: C.sky, o: 0.5 },
-    { x: 120, y: 1500, r: 560, c: C.mint, o: 0.55 },
-    { x: 1000, y: 1600, r: 520, c: C.pink, o: 0.55 },
+    { x: 540, y: 900, r: 820, c: C.blue, o: 0.48 },
+    { x: 980, y: 300, r: 600, c: C.lavender, o: 0.4 },
   ],
 };
 
@@ -280,18 +262,12 @@ export const S4Discover: React.FC = () => {
       i={0}
       blobs={{
         land: [
-          { x: 1345, y: 610, r: 720, c: C.peach, o: 0.95 },
-          { x: 1760, y: 980, r: 460, c: C.coral, o: 0.55 },
-          { x: 170, y: 1010, r: 520, c: C.sky, o: 0.45 },
-          { x: 1700, y: 110, r: 420, c: C.pink, o: 0.4 },
-          { x: 200, y: 80, r: 380, c: C.mint, o: 0.35 },
+          { x: 1345, y: 610, r: 820, c: C.peach, o: 0.5 },
+          { x: 180, y: 980, r: 680, c: C.lavender, o: 0.38 },
         ],
         vert: [
-          { x: 540, y: 980, r: 700, c: C.peach, o: 0.95 },
-          { x: 1000, y: 1500, r: 480, c: C.coral, o: 0.55 },
-          { x: 80, y: 1600, r: 520, c: C.sky, o: 0.45 },
-          { x: 960, y: 260, r: 420, c: C.pink, o: 0.4 },
-          { x: 120, y: 300, r: 380, c: C.mint, o: 0.35 },
+          { x: 540, y: 980, r: 800, c: C.peach, o: 0.5 },
+          { x: 980, y: 260, r: 560, c: C.lavender, o: 0.38 },
         ],
       }}
       sparks={{
@@ -322,16 +298,12 @@ export const S5Define: React.FC = () => {
       i={1}
       blobs={{
         land: [
-          { x: 1345, y: 610, r: 720, c: C.mint, o: 0.95 },
-          { x: 1760, y: 120, r: 460, c: C.sky, o: 0.55 },
-          { x: 200, y: 1000, r: 520, c: C.peach, o: 0.5 },
-          { x: 1760, y: 1040, r: 420, c: C.lavender, o: 0.5 },
+          { x: 1345, y: 610, r: 820, c: C.mint, o: 0.5 },
+          { x: 180, y: 980, r: 680, c: C.lavender, o: 0.38 },
         ],
         vert: [
-          { x: 540, y: 980, r: 700, c: C.mint, o: 0.95 },
-          { x: 980, y: 280, r: 460, c: C.sky, o: 0.55 },
-          { x: 100, y: 1550, r: 520, c: C.peach, o: 0.5 },
-          { x: 1000, y: 1700, r: 460, c: C.lavender, o: 0.5 },
+          { x: 540, y: 980, r: 800, c: C.mint, o: 0.5 },
+          { x: 980, y: 260, r: 560, c: C.lavender, o: 0.38 },
         ],
       }}
       sparks={{
@@ -364,16 +336,12 @@ export const S6Create: React.FC = () => {
       i={2}
       blobs={{
         land: [
-          { x: 1345, y: 600, r: 720, c: C.pink, o: 0.85 },
-          { x: 1050, y: 930, r: 480, c: C.coral, o: 0.55 },
-          { x: 1720, y: 220, r: 520, c: C.lavender, o: 0.7 },
-          { x: 180, y: 1000, r: 480, c: C.peach, o: 0.5 },
+          { x: 1345, y: 610, r: 820, c: C.pink, o: 0.46 },
+          { x: 180, y: 980, r: 680, c: C.lavender, o: 0.38 },
         ],
         vert: [
-          { x: 540, y: 960, r: 700, c: C.pink, o: 0.85 },
-          { x: 200, y: 1250, r: 480, c: C.coral, o: 0.5 },
-          { x: 1000, y: 500, r: 480, c: C.lavender, o: 0.7 },
-          { x: 900, y: 1700, r: 520, c: C.peach, o: 0.5 },
+          { x: 540, y: 980, r: 800, c: C.pink, o: 0.46 },
+          { x: 980, y: 260, r: 560, c: C.lavender, o: 0.38 },
         ],
       }}
       sparks={{
@@ -414,16 +382,12 @@ export const S7Launch: React.FC = () => {
       i={3}
       blobs={{
         land: [
-          { x: 1345, y: 600, r: 740, c: C.sky, o: 0.95 },
-          { x: 1740, y: 170, r: 520, c: C.lavender, o: 0.75 },
-          { x: 980, y: 1020, r: 520, c: C.blue, o: 0.55 },
-          { x: 150, y: 1060, r: 460, c: C.pink, o: 0.5 },
+          { x: 1345, y: 610, r: 820, c: C.sky, o: 0.5 },
+          { x: 180, y: 980, r: 680, c: C.lavender, o: 0.38 },
         ],
         vert: [
-          { x: 540, y: 980, r: 720, c: C.sky, o: 0.95 },
-          { x: 980, y: 520, r: 480, c: C.lavender, o: 0.75 },
-          { x: 100, y: 1450, r: 520, c: C.blue, o: 0.55 },
-          { x: 980, y: 1750, r: 480, c: C.pink, o: 0.5 },
+          { x: 540, y: 980, r: 800, c: C.sky, o: 0.5 },
+          { x: 980, y: 260, r: 560, c: C.lavender, o: 0.38 },
         ],
       }}
       sparks={
@@ -472,18 +436,12 @@ export const S7Launch: React.FC = () => {
 
 const RESULT_GLOW: Both<Blob[]> = {
   land: [
-    { x: 280, y: 860, r: 520, c: C.coral, o: 0.65 },
-    { x: 760, y: 1080, r: 500, c: C.peach, o: 0.7 },
-    { x: 1180, y: 1080, r: 500, c: C.mint, o: 0.7 },
-    { x: 1660, y: 860, r: 520, c: C.sky, o: 0.75 },
-    { x: 960, y: 160, r: 560, c: C.lavender, o: 0.4 },
+    { x: 960, y: 900, r: 960, c: C.peach, o: 0.42 },
+    { x: 960, y: 60, r: 760, c: C.lavender, o: 0.38 },
   ],
   vert: [
-    { x: 80, y: 1000, r: 520, c: C.coral, o: 0.6 },
-    { x: 1000, y: 900, r: 520, c: C.sky, o: 0.7 },
-    { x: 200, y: 1600, r: 560, c: C.peach, o: 0.7 },
-    { x: 900, y: 1650, r: 560, c: C.mint, o: 0.7 },
-    { x: 540, y: 250, r: 520, c: C.lavender, o: 0.45 },
+    { x: 540, y: 1100, r: 860, c: C.peach, o: 0.42 },
+    { x: 540, y: 220, r: 640, c: C.lavender, o: 0.38 },
   ],
 };
 
@@ -515,17 +473,12 @@ export const S8Result: React.FC = () => {
 
 const END_GLOW: Both<Blob[]> = {
   land: [
-    { x: 960, y: 1180, r: 860, c: C.blue, o: 0.8 },
-    { x: 1720, y: 290, r: 540, c: C.lavender, o: 0.65 },
-    { x: 220, y: 260, r: 500, c: C.pink, o: 0.6 },
-    { x: 260, y: 980, r: 420, c: C.sky, o: 0.45 },
-    { x: 1700, y: 980, r: 420, c: C.peach, o: 0.45 },
+    { x: 960, y: 1180, r: 980, c: C.blue, o: 0.46 },
+    { x: 1700, y: 160, r: 680, c: C.lavender, o: 0.4 },
   ],
   vert: [
-    { x: 540, y: 1500, r: 860, c: C.blue, o: 0.8 },
-    { x: 1000, y: 420, r: 500, c: C.lavender, o: 0.65 },
-    { x: 60, y: 300, r: 460, c: C.pink, o: 0.6 },
-    { x: 120, y: 1100, r: 420, c: C.sky, o: 0.45 },
+    { x: 540, y: 1500, r: 960, c: C.blue, o: 0.46 },
+    { x: 960, y: 260, r: 600, c: C.lavender, o: 0.4 },
   ],
 };
 
