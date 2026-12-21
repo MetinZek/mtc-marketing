@@ -21,7 +21,7 @@ export const Place: React.FC<{ x: number; y: number; rot?: number; s?: number; c
   style,
 }) => (
   <div style={{ position: "absolute", left: x, top: y, width: 0, height: 0 }}>
-    <div style={{ position: "absolute", left: 0, top: 0, transform: `translate(-50%, -50%) rotate(${rot}deg) scale(${s})`, ...style }}>{children}</div>
+    <div style={{ position: "absolute", left: 0, top: 0, width: "max-content", transform: `translate(-50%, -50%) rotate(${rot}deg) scale(${s})`, ...style }}>{children}</div>
   </div>
 );
 
@@ -52,10 +52,25 @@ export const Sticker: React.FC<{ tone: Tone; size?: number; shine?: number; chil
   </div>
 );
 
+export type EmojiName =
+  | "eyes"
+  | "rocket"
+  | "waving-hand"
+  | "party-popper"
+  | "sparkles"
+  | "hourglass-not-done"
+  | "face-with-spiral-eyes"
+  | "artist-palette"
+  | "light-bulb"
+  | "bullseye"
+  | "clapper-board"
+  | "star-struck"
+  | "calendar";
+
 /** A 3D emoji cut out like a sticker, with a white edge (Fluent Emoji, MIT). */
-export const EmojiSticker: React.FC<{ name: "eyes" | "rocket" | "waving-hand"; size: number; edge?: number }> = ({ name, size, edge = 5 }) => (
+export const EmojiSticker: React.FC<{ name: EmojiName; size: number; edge?: number }> = ({ name, size, edge = 5 }) => (
   <Img
-    src={staticFile(`hire/${name}.webp`)}
+    src={staticFile(`emoji/${name}.webp`)}
     style={{
       display: "block",
       width: size,

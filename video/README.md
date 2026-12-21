@@ -4,6 +4,20 @@ Launch films for MTC, animated in code with [Remotion](https://remotion.dev) usi
 `launch-motion` skill (`.claude/skills/launch-motion`). Every frame is a pure function of
 the frame number.
 
+## Storyboard (`src/design/story`)
+
+The next hiring film, designed before it is animated: nine beats in MTC's own look (white
+ground, pastel glows from the four discipline colours, Inter type, stickers, 3D emojis and
+product UI), each laid out for 16:9 and for 9:16 inside Instagram's safe zone.
+`Story-16x9` and `Story-9x16` show beat n + 1 on frame n.
+
+```bash
+node scripts/stills.mjs 0,1,2,3,4,5,6,7,8 --clean --ids=Story-16x9,Story-9x16 --scale=1
+python3 scripts/board.py   # out/design: storyboard-16x9.jpg, storyboard-9x16.jpg, MTC-storyboard.pdf
+```
+
+The emojis in `public/emoji` are Microsoft's Fluent Emoji (MIT, licence in that folder).
+
 ## "Hire less. Grow more." (`src/hire`)
 
 A 20-second film for an American audience, told in the visual language of the client's
