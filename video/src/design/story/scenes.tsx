@@ -418,9 +418,9 @@ const LaunchPhoto: React.FC<{ photo: NonNullable<ReturnType<typeof usePhoto>> }>
   const { v, cx } = useLay();
   const rocket = v ? { x: 900, y: 560, s: 150 } : { x: 1560, y: 236, s: 190 };
   const nozzle = { x: rocket.x - rocket.s * 0.33, y: rocket.y + rocket.s * 0.33 };
-  const run = v ? 260 : 330;
+  const run = v ? 120 : 160;
   return (
-    <PhotoGround photo={photo} zoom={v ? 1.15 : 1} focus={[0.5, 0.75]} base={800} screen={<SitePage art={2.3} />}>
+    <PhotoGround photo={photo} zoom={v ? 1.15 : 1} focus={[0.5, 0.75]} base={800} screen={<SitePage />}>
       <Place x={cx} y={v ? 322 : 96}>
         <Tracker active={3} compact={v} />
       </Place>
@@ -476,7 +476,7 @@ export const S7Launch: React.FC = () => {
       <Trail x0={nozzle.x - run} y0={nozzle.y + run} x1={nozzle.x} y1={nozzle.y} w={v ? 34 : 44} />
       <Place x={pick(v, VIS).x} y={v ? 1000 : 640}>
         <Browser w={v ? 600 : 700} h={v ? 410 : 460}>
-          <SitePage art={v ? 1.55 : 2} />
+          <SitePage />
         </Browser>
       </Place>
       <Place x={v ? 362 : 1152} y={v ? 742 : 336}>
@@ -499,7 +499,7 @@ export const S8InHand: React.FC = () => {
   if (!photo) return <S9Result />;
   return (
     <PhotoGround photo={photo} zoom={v ? 1.12 : 1} focus={[0.5, 1]} base={390} screen={<PhonePost />}>
-      <Place x={v ? 206 : 372} y={v ? 1050 : 300} rot={-5}>
+      <Place x={v ? 194 : 372} y={v ? 1040 : 300} rot={-5} s={v ? 0.84 : 1}>
         <Sticker tone="green" size={v ? 38 : 46} shine={10}>
           Social media
         </Sticker>

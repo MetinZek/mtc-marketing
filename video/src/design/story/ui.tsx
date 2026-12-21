@@ -15,7 +15,7 @@ import {
   User,
   VideoCamera,
 } from "@phosphor-icons/react";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, Img, staticFile } from "remotion";
 import { INTER, PLAYFAIR } from "../../theme";
 import { Blob, GlowField, Sparkle } from "../glow";
 import { AppIcon } from "../parts";
@@ -481,7 +481,7 @@ export const PlanCard: React.FC = () => (
     </div>
     <div style={{ marginTop: 18, fontSize: 15, fontWeight: 700, color: K.faint, textTransform: "uppercase", letterSpacing: "0.06em" }}>Brand direction</div>
     <div style={{ display: "flex", gap: 12, marginTop: 10 }}>
-      {["#1d1d1f", "#ff7a59", "#ffc66e", "#8fe3c3"].map((c) => (
+      {BRAND.map((c) => (
         <div key={c} style={{ flex: 1, height: 92, borderRadius: 20, background: c, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.05)" }} />
       ))}
       <div
@@ -528,13 +528,22 @@ export const Scaled: React.FC<{ s: number; w: number; h: number; children: React
   </div>
 );
 
+/** The client in the film: one photo, one palette, everywhere their work shows. */
+const BRAND = ["#141210", "#ff6a13", "#ffb27a", "#efe7df"];
+const NIGHT = "#0f0c0b";
+
+/** The brand photo, `w` wide, with its left / top corner at (x, y). */
+const Poppy: React.FC<{ w: number; x: number; y: number; style?: React.CSSProperties }> = ({ w, x, y, style }) => (
+  <Img src={staticFile("story/poppy.jpg")} style={{ position: "absolute", left: x, top: y, width: w, height: (w * 941) / 1672, maxWidth: "none", display: "block", ...style }} />
+);
+
 export const BrandMark: React.FC<{ size: number }> = ({ size }) => (
   <div
     style={{
       width: size,
       height: size,
       borderRadius: size * 0.3,
-      background: "linear-gradient(135deg, #ff7a59 0%, #ff5c8a 100%)",
+      background: "linear-gradient(140deg, #ff9a3d 0%, #ff5a00 100%)",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
@@ -553,13 +562,13 @@ const MW = 300;
 const MH = 180;
 
 export const MiniBrand: React.FC = () => (
-  <div style={{ width: MW, height: MH, borderRadius: 18, background: "linear-gradient(140deg, #ffe7de 0%, #ffe0ee 100%)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 }}>
+  <div style={{ width: MW, height: MH, borderRadius: 18, background: "linear-gradient(140deg, #fff3ea 0%, #ffdcc4 100%)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 }}>
     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
       <BrandMark size={58} />
       <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.04em" }}>Your Brand</div>
     </div>
     <div style={{ display: "flex", gap: 8 }}>
-      {["#1d1d1f", "#ff7a59", "#ffc66e", "#8fe3c3"].map((c) => (
+      {BRAND.map((c) => (
         <div key={c} style={{ width: 22, height: 22, borderRadius: 11, background: c, border: "2px solid #fff" }} />
       ))}
     </div>
@@ -576,44 +585,22 @@ const Dots: React.FC = () => (
 
 const Bar: React.FC<{ w: number | string; h?: number; c?: string }> = ({ w, h = 7, c = K.mistDeep }) => <div style={{ width: w, height: h, borderRadius: h / 2, background: c }} />;
 
-/** Abstract hero art: shapes, no photos. */
-const Art: React.FC<{ s: number }> = ({ s }) => (
-  <div style={{ position: "relative", width: 120 * s, height: 120 * s, flexShrink: 0 }}>
-    <div style={{ position: "absolute", left: 18 * s, top: 6 * s, width: 96 * s, height: 96 * s, borderRadius: "50%", background: "linear-gradient(140deg, #ffc66e 0%, #ff7a59 60%, #ff5c8a 100%)" }} />
-    <div style={{ position: "absolute", left: 0, top: 58 * s, width: 64 * s, height: 58 * s, borderRadius: 18 * s, background: "linear-gradient(140deg, #c9b8ff 0%, #9ab6ff 100%)", opacity: 0.95 }} />
-    <div style={{ position: "absolute", left: 84 * s, top: 82 * s, width: 30 * s, height: 30 * s, borderRadius: "50%", background: "#8fe3c3" }} />
-  </div>
-);
-
 export const MiniSite: React.FC = () => (
-  <div style={{ width: MW, height: MH, borderRadius: 18, background: "#ffffff", boxShadow: `inset 0 0 0 1.5px ${K.line}`, overflow: "hidden" }}>
-    <div style={{ height: 28, background: K.mist, display: "flex", alignItems: "center", gap: 10, padding: "0 12px" }}>
+  <div style={{ width: MW, height: MH, borderRadius: 18, background: NIGHT, boxShadow: `0 0 0 1.5px ${K.line}`, overflow: "hidden" }}>
+    <div style={{ height: 24, background: K.mist, display: "flex", alignItems: "center", gap: 10, padding: "0 12px" }}>
       <Dots />
-      <div style={{ flex: 1, height: 14, borderRadius: 7, background: "#ffffff" }} />
+      <div style={{ flex: 1, height: 12, borderRadius: 6, background: "#ffffff" }} />
     </div>
-    <div style={{ display: "flex", alignItems: "center", padding: "14px 16px 0 18px", gap: 8 }}>
-      <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.045em", lineHeight: 1.02 }}>
-          Your brand,
-          <br />
-          online.
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
-          <Bar w={110} />
-          <Bar w={80} />
-        </div>
-        <div style={{ width: 72, height: 22, borderRadius: 11, background: K.ink, marginTop: 12 }} />
-      </div>
-      <Art s={0.95} />
-    </div>
+    <Scaled s={MW / 800} w={800} h={416}>
+      <SitePage />
+    </Scaled>
   </div>
 );
 
 export const MiniPost: React.FC = () => (
   <div style={{ width: MW, height: MH, borderRadius: 18, background: "#ffffff", boxShadow: `inset 0 0 0 1.5px ${K.line}`, display: "flex", gap: 14, padding: 12, boxSizing: "border-box" }}>
-    <div style={{ width: 156, height: 156, borderRadius: 14, background: "linear-gradient(160deg, #ffe3b3 0%, #ffc2d8 55%, #cdbcff 100%)", position: "relative", overflow: "hidden", flexShrink: 0 }}>
-      <div style={{ position: "absolute", left: 50, top: 30, width: 56, height: 56, borderRadius: 28, background: "rgba(255,255,255,0.85)" }} />
-      <div style={{ position: "absolute", left: -20, top: 104, width: 200, height: 90, borderRadius: "50%", background: "rgba(255,255,255,0.45)" }} />
+    <div style={{ width: 156, height: 156, borderRadius: 14, background: NIGHT, position: "relative", overflow: "hidden", flexShrink: 0 }}>
+      <Poppy w={290} x={-127} y={-7} />
     </div>
     <div style={{ flex: 1, display: "flex", flexDirection: "column", paddingTop: 4 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -636,9 +623,9 @@ export const MiniPost: React.FC = () => (
 );
 
 export const MiniVideo: React.FC<{ progress?: number }> = ({ progress = 0.62 }) => (
-  <div style={{ width: MW, height: MH, borderRadius: 18, background: "linear-gradient(150deg, #a6d0ff 0%, #cdbcff 55%, #ffc2d8 100%)", position: "relative", overflow: "hidden" }}>
-    <div style={{ position: "absolute", left: 22, top: 26, width: 70, height: 70, borderRadius: 35, background: "rgba(255,255,255,0.55)" }} />
-    <div style={{ position: "absolute", left: 150, top: 60, width: 170, height: 120, borderRadius: 30, background: "rgba(255,255,255,0.32)", transform: "rotate(-12deg)" }} />
+  <div style={{ width: MW, height: MH, borderRadius: 18, background: NIGHT, position: "relative", overflow: "hidden" }}>
+    <Poppy w={640} x={-290} y={-34} />
+    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(15,12,11,0) 55%, rgba(15,12,11,0.7) 100%)" }} />
     <div
       style={{
         position: "absolute",
@@ -727,35 +714,46 @@ export const Browser: React.FC<{ w: number; h: number; children: React.ReactNode
   </div>
 );
 
-export const SitePage: React.FC<{ art?: number }> = ({ art = 2 }) => (
-  <div style={{ padding: "22px 34px", height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column" }}>
-    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-      <BrandMark size={34} />
-      <div style={{ fontSize: 19, fontWeight: 800, letterSpacing: "-0.035em" }}>Your Brand</div>
-      <div style={{ flex: 1 }} />
-      <Bar w={46} />
-      <Bar w={52} />
-      <Bar w={40} />
-      <div style={{ width: 74, height: 32, borderRadius: 16, background: K.ink, marginLeft: 8 }} />
-    </div>
-    <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 20 }}>
-      <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 50, fontWeight: 800, letterSpacing: "-0.05em", lineHeight: 0.98 }}>
-          Your brand,
+/** The client's website, drawn at 800 wide: a dark hero, one photo, real copy. */
+export const SitePage: React.FC = () => {
+  const link: React.CSSProperties = { fontSize: 13.5, fontWeight: 500, letterSpacing: "-0.01em", color: "rgba(255,255,255,0.78)" };
+  const btn: React.CSSProperties = { height: 44, padding: "0 21px", borderRadius: 22, fontSize: 14.5, fontWeight: 600, letterSpacing: "-0.015em", display: "flex", alignItems: "center", whiteSpace: "nowrap" };
+  return (
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: NIGHT, color: "#ffffff" }}>
+      <Img src={staticFile("story/poppy.jpg")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "62% 50%" }} />
+      <div style={{ position: "absolute", left: 40, right: 34, top: 22, height: 36, display: "flex", alignItems: "center", gap: 26 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 17, fontWeight: 700, letterSpacing: "-0.03em" }}>
+          <BrandMark size={28} />
+          Your Brand
+        </div>
+        <div style={{ flex: 1 }} />
+        <span style={link}>Work</span>
+        <span style={link}>Studio</span>
+        <span style={link}>Journal</span>
+        <div style={{ ...btn, height: 36, padding: "0 17px", fontSize: 13.5, background: "rgba(255,255,255,0.14)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.22)" }}>Contact us</div>
+      </div>
+      <div style={{ position: "absolute", left: 40, top: 58, bottom: 0, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+        <div style={{ fontSize: 66, fontWeight: 600, letterSpacing: "-0.055em", lineHeight: 0.96 }}>
+          Made to
           <br />
-          online.
+          stand out.
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 9, marginTop: 18 }}>
-          <Bar w={230} h={9} />
-          <Bar w={170} h={9} />
+        <div style={{ marginTop: 18, width: 300, fontSize: 16, fontWeight: 400, letterSpacing: "-0.012em", lineHeight: 1.45, color: "rgba(255,255,255,0.74)" }}>
+          Bold ideas grow in the hardest places. We help yours bloom.
         </div>
-        <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
-          <div style={{ height: 42, padding: "0 20px", borderRadius: 21, background: K.ink, color: "#fff", fontSize: 16, fontWeight: 600, display: "flex", alignItems: "center" }}>Get started</div>
-          <div style={{ height: 42, padding: "0 20px", borderRadius: 21, background: K.mist, fontSize: 16, fontWeight: 600, display: "flex", alignItems: "center" }}>Learn more</div>
+        <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
+          <div style={{ ...btn, background: "#ff6a13", color: "#1a0d04" }}>Get started</div>
+          <div style={{ ...btn, boxShadow: "inset 0 0 0 1.5px rgba(255,255,255,0.4)" }}>See our work</div>
         </div>
       </div>
-      <Art s={art} />
     </div>
+  );
+};
+
+/** A notification-style toast. */
+export const Toast: React.FC<{ w: number; children: React.ReactNode }> = ({ w, children }) => (
+  <div style={{ width: w, borderRadius: 26, padding: "16px 22px 16px 16px", display: "flex", alignItems: "center", gap: 14, boxSizing: "border-box", ...glass, background: "rgba(255,255,255,0.9)" }}>
+    {children}
   </div>
 );
 
@@ -775,15 +773,10 @@ export const PhonePost: React.FC = () => (
       <div style={{ flex: 1 }} />
       <div style={{ height: 34, padding: "0 16px", borderRadius: 17, background: K.ink, color: "#ffffff", fontSize: 14, fontWeight: 600, display: "flex", alignItems: "center" }}>Follow</div>
     </div>
-    <div style={{ height: 548, position: "relative", overflow: "hidden", background: "linear-gradient(165deg, #ffe3b3 0%, #ffc2d8 55%, #cdbcff 100%)" }}>
-      <div style={{ position: "absolute", left: 26, top: 30, fontSize: 58, fontWeight: 900, letterSpacing: "-0.055em", lineHeight: 0.92 }}>
-        Say hello
-        <br />
-        to new.
-      </div>
-      <div style={{ position: "absolute", left: 90, top: 236 }}>
-        <Art s={2.3} />
-      </div>
+    <div style={{ height: 548, position: "relative", overflow: "hidden", background: "#1c1310", color: "#ffffff" }}>
+      <Poppy w={840} x={-402} y={76} style={{ maskImage: "linear-gradient(180deg, transparent 0%, #000 22%)" }} />
+      <div style={{ position: "absolute", left: 22, top: 26, fontSize: 70, fontWeight: 600, letterSpacing: "-0.06em", lineHeight: 0.94 }}>Stand out.</div>
+      <div style={{ position: "absolute", left: 24, top: 104, fontSize: 17, fontWeight: 500, letterSpacing: "-0.015em", color: "rgba(255,255,255,0.78)" }}>The new look is here.</div>
     </div>
     <div style={{ display: "flex", alignItems: "center", gap: 18, padding: "16px 18px 0" }}>
       <Heart size={32} weight="fill" color="#ff4f6d" />
@@ -794,13 +787,6 @@ export const PhonePost: React.FC = () => (
       <b style={{ fontWeight: 700 }}>yourbrand</b> A new look, a new site, and a lot more to come.
     </div>
     <div style={{ padding: "12px 18px 0", fontSize: 15, fontWeight: 500, color: K.faint }}>View all comments</div>
-  </div>
-);
-
-/** A notification-style toast. */
-export const Toast: React.FC<{ w: number; children: React.ReactNode }> = ({ w, children }) => (
-  <div style={{ width: w, borderRadius: 26, padding: "16px 22px 16px 16px", display: "flex", alignItems: "center", gap: 14, boxSizing: "border-box", ...glass, background: "rgba(255,255,255,0.9)" }}>
-    {children}
   </div>
 );
 
