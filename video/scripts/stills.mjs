@@ -8,7 +8,7 @@ const BROWSER = "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-s
 const frames = (process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "40,120,165,260,345,420,500,540,610,700,800,930,1060,1100,1180")
   .split(",").map(Number);
 const safe = !process.argv.includes("--clean");
-const ids = (process.argv.find((a) => a.startsWith("--ids=")) ?? "--ids=MTC-Team-16x9,MTC-Team-9x16").slice(6).split(",");
+const ids = (process.argv.find((a) => a.startsWith("--ids=")) ?? "--ids=MTC-Hire-16x9,MTC-Hire-9x16").slice(6).split(",");
 const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts") });
 for (const id of ids) {
   const composition = await selectComposition({ serveUrl, id, inputProps: { safe, blur: false }, browserExecutable: BROWSER });
