@@ -12,6 +12,14 @@ for (const w of ["400", "500", "600", "700", "800"]) {
   loadFont({ family: INTER, url: staticFile(`fonts/inter-latin-${w}-normal.woff2`), weight: w });
 }
 loadFont({ family: PLAYFAIR, url: staticFile("fonts/playfair-display-latin-700-normal.woff2"), weight: "700" });
+
+// Display face for headlines and a mono for small labels (the "team" video).
+export const DISPLAY = "Inter Tight";
+export const MONO = "JetBrains Mono";
+for (const w of ["700", "800", "900"]) {
+  loadFont({ family: DISPLAY, url: staticFile(`fonts/inter-tight-latin-${w}-normal.woff2`), weight: w });
+}
+loadFont({ family: MONO, url: staticFile("fonts/jetbrains-mono-latin-500-normal.woff2"), weight: "500" });
 loadFont({ family: PACIFICO, url: staticFile("fonts/pacifico-latin-400-normal.woff2"), weight: "400" });
 
 export const EASE = {

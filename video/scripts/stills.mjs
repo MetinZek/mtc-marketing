@@ -5,10 +5,10 @@ import { bundle } from "@remotion/bundler";
 import { renderStill, selectComposition } from "@remotion/renderer";
 
 const BROWSER = "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell";
-const frames = (process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "60,120,250,400,470,560,690,900,1000,1080,1180")
+const frames = (process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "40,120,165,260,345,420,500,540,610,700,800,930,1060,1100,1180")
   .split(",").map(Number);
 const safe = !process.argv.includes("--clean");
-const ids = (process.argv.find((a) => a.startsWith("--ids=")) ?? "--ids=MTC-Launch-16x9,MTC-Launch-9x16").slice(6).split(",");
+const ids = (process.argv.find((a) => a.startsWith("--ids=")) ?? "--ids=MTC-Team-16x9,MTC-Team-9x16").slice(6).split(",");
 const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts") });
 for (const id of ids) {
   const composition = await selectComposition({ serveUrl, id, inputProps: { safe, blur: false }, browserExecutable: BROWSER });
