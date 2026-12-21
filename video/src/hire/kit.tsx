@@ -2,7 +2,8 @@ import React from "react";
 import { Easing, Img, interpolate, interpolateColors, spring, staticFile, useVideoConfig } from "remotion";
 import { cursorAt, CursorKey } from "../components/Cursor";
 import { INTER } from "../theme";
-import { C, FPS } from "./config";
+import { C, FPS, PhotoInfo } from "./config";
+export { quad } from "./geom";
 
 export { INTER };
 export type { CursorKey };
@@ -186,49 +187,72 @@ export const At: React.FC<{
   );
 };
 
-/** Full-frame photo (square source covers both formats). */
+/**
+ * Full-frame photo, cover-fitted to either format. The photo's focus point
+ * (fx, fy, fractions) sits as close to the frame centre as the crop allows.
+ * Children are laid out in photo pixels, on top of the photo.
+ */
 export const Photo: React.FC<{
-  src: string;
+  photo: PhotoInfo;
   z?: number;
   x?: number;
   y?: number;
   o?: number;
-}> = ({ src, z = 1, x = 0, y = 0, o = 1 }) => {
+  fx?: number;
+  fy?: number;
+  origin?: [number, number];
+  children?: React.ReactNode;
+}> = ({ photo, z = 1, x = 0, y = 0, o = 1, fx = 0.5, fy = 0.5, origin, children }) => {
   const { W, H } = useFmt();
-  const D = Math.max(W, H);
   if (o <= 0.002) return null;
+  const fit = photoFit(photo, W, H, fx, fy);
+  const [ox, oy] = origin ?? [W / 2, H / 2];
   return (
-    <Img
-      src={staticFile(src)}
+    <div
       style={{
         position: "absolute",
-        left: W / 2 - D / 2,
-        top: H / 2 - D / 2,
-        width: D,
-        height: D,
+        inset: 0,
         opacity: Math.min(1, o),
         transform: `translate(${x}px, ${y}px) scale(${z})`,
+        transformOrigin: `${ox}px ${oy}px`,
       }}
-    />
+    >
+      <Img src={staticFile(photo.src)} style={{ position: "absolute", left: fit.left, top: fit.top, width: fit.w, height: fit.h }} />
+      {children && (
+        <div style={{ position: "absolute", left: fit.left, top: fit.top, width: photo.w, height: photo.h, transform: `scale(${fit.s})`, transformOrigin: "0 0" }}>
+          {children}
+        </div>
+      )}
+    </div>
   );
+};
+
+/** Where a cover-fitted photo lands in a W × H frame (px), and its scale. */
+export const photoFit = (photo: PhotoInfo, W: number, H: number, fx = 0.5, fy = 0.5) => {
+  const s = Math.max(W / photo.w, H / photo.h);
+  const w = photo.w * s;
+  const h = photo.h * s;
+  return { s, w, h, left: cl(W / 2 - fx * w, W - w, 0), top: cl(H / 2 - fy * h, H - h, 0) };
 };
 
 /** A photo slot: the client's photo, or a soft gradient stand-in until it arrives. */
 export const PhotoSlot: React.FC<{
-  src: string | null;
+  photo: PhotoInfo | null;
   standIn: string;
   z?: number;
   x?: number;
   y?: number;
   o?: number;
   blur?: number;
-}> = ({ src, standIn, z = 1, x = 0, y = 0, o = 1, blur = 0 }) => {
+  fx?: number;
+  fy?: number;
+}> = ({ photo, standIn, z = 1, x = 0, y = 0, o = 1, blur = 0, fx, fy }) => {
   if (o <= 0.002) return null;
   const f = blur > 0.2 ? `blur(${blur}px)` : undefined;
   return (
     <div style={{ position: "absolute", inset: 0, opacity: Math.min(1, o), filter: f, overflow: "hidden" }}>
-      {src ? (
-        <Photo src={src} z={z} x={x} y={y} />
+      {photo ? (
+        <Photo photo={photo} z={z} x={x} y={y} fx={fx} fy={fy} />
       ) : (
         <div style={{ position: "absolute", inset: -80, background: standIn, transform: `translate(${x}px, ${y}px) scale(${z})` }} />
       )}

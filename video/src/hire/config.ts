@@ -71,11 +71,13 @@ export const T = {
 } as const;
 
 // The two photographs (from the client). Until they arrive, the slots show a
-// plain gradient stand-in. Drop the files in public/hire/ and set the paths.
+// plain gradient stand-in. Drop the files in public/hire/ and set them here
+// with their pixel size, e.g. { src: "hire/sky.jpg", w: 4000, h: 2667 }.
+export type PhotoInfo = { src: string; w: number; h: number };
 export const PHOTOS: {
-  sky: string | null;
-  desk: string | null;
-  // Laptop screen corners in the desk photo (fractions of the image size):
+  sky: PhotoInfo | null;
+  desk: PhotoInfo | null;
+  // Laptop screen corners in the desk photo, in photo pixels:
   // top-left, top-right, bottom-right, bottom-left.
   screen: [number, number][] | null;
 } = { sky: null, desk: null, screen: null };

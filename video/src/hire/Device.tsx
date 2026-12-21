@@ -136,7 +136,7 @@ export const Device: React.FC<{ f: number }> = ({ f }) => {
       {cut < 1 && (
         <>
           <PhotoSlot
-            src={PHOTOS.desk}
+            photo={PHOTOS.desk}
             standIn="radial-gradient(90% 70% at 50% 28%, #fbf8f3 0%, #ece3d6 45%, #c9b49a 70%, #8d6b4c 100%)"
             z={(1 + (cam.z - 1) * 0.35) * (1 + settle * 0.04)}
             y={-cam.y * 0.3}

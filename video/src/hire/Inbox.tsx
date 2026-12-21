@@ -560,7 +560,7 @@ export const Inbox: React.FC<{ f: number }> = ({ f }) => {
       <Wash color={rgba(C.pink, 1)} o={bloomRed * 0.1} />
       <PhotoSlot
         key="sky"
-        src={PHOTOS.sky}
+        photo={PHOTOS.sky}
         standIn="linear-gradient(180deg,#5b97e2 0%,#a9cdf1 38%,#e7f0f6 55%,#d9cf9f 60%,#a99b5a 78%,#7d7d42 100%)"
         o={photoIn}
         z={1.06 + ease(f, T.rowClick, T.cutA, EZ.soft) * 0.1 - (cam.z - 1) * 0.02}
