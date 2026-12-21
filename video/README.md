@@ -6,15 +6,19 @@ the frame number.
 
 ## Storyboard (`src/design/story`)
 
-The next hiring film, designed before it is animated: nine beats in MTC's own look (white
+The next hiring film, designed before it is animated: ten beats in MTC's own look (white
 ground, pastel glows from the four discipline colours, Inter type, stickers, 3D emojis and
 product UI), each laid out for 16:9 and for 9:16 inside Instagram's safe zone.
 `Story-16x9` and `Story-9x16` show beat n + 1 on frame n.
 
 ```bash
-node scripts/stills.mjs 0,1,2,3,4,5,6,7,8 --clean --ids=Story-16x9,Story-9x16 --scale=1
+node scripts/stills.mjs 0,1,2,3,4,5,6,7,8,9 --clean --ids=Story-16x9,Story-9x16 --scale=1
 python3 scripts/board.py   # out/design: storyboard-16x9.jpg, storyboard-9x16.jpg, MTC-storyboard.pdf
 ```
+
+Beats 2, 3, 7 and 8 play on the client's photographs (`public/story`, set up in
+`src/design/story/photo.tsx` with each device's screen in photo pixels). A format whose
+photo is still `null` keeps the white ground.
 
 The emojis in `public/emoji` are Microsoft's Fluent Emoji (MIT, licence in that folder).
 

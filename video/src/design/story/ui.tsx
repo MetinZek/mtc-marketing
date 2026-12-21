@@ -759,6 +759,44 @@ export const SitePage: React.FC<{ art?: number }> = ({ art = 2 }) => (
   </div>
 );
 
+/** The brand's post as it looks in the feed, drawn at 390 × 852. */
+export const PhonePost: React.FC = () => (
+  <div style={{ width: "100%", height: "100%", background: "#ffffff", display: "flex", flexDirection: "column" }}>
+    <div style={{ height: 50, padding: "8px 34px 0", display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 16, fontWeight: 700, letterSpacing: "-0.02em" }}>
+      <span>9:41</span>
+      <span style={{ width: 25, height: 12, borderRadius: 4, background: K.ink }} />
+    </div>
+    <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 18px" }}>
+      <BrandMark size={42} />
+      <div>
+        <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.02em" }}>yourbrand</div>
+        <div style={{ fontSize: 13, fontWeight: 500, color: K.muted }}>Just now</div>
+      </div>
+      <div style={{ flex: 1 }} />
+      <div style={{ height: 34, padding: "0 16px", borderRadius: 17, background: K.ink, color: "#ffffff", fontSize: 14, fontWeight: 600, display: "flex", alignItems: "center" }}>Follow</div>
+    </div>
+    <div style={{ height: 548, position: "relative", overflow: "hidden", background: "linear-gradient(165deg, #ffe3b3 0%, #ffc2d8 55%, #cdbcff 100%)" }}>
+      <div style={{ position: "absolute", left: 26, top: 30, fontSize: 58, fontWeight: 900, letterSpacing: "-0.055em", lineHeight: 0.92 }}>
+        Say hello
+        <br />
+        to new.
+      </div>
+      <div style={{ position: "absolute", left: 90, top: 236 }}>
+        <Art s={2.3} />
+      </div>
+    </div>
+    <div style={{ display: "flex", alignItems: "center", gap: 18, padding: "16px 18px 0" }}>
+      <Heart size={32} weight="fill" color="#ff4f6d" />
+      <ChatCircle size={31} weight="bold" color={K.ink} />
+      <PaperPlaneTilt size={31} weight="bold" color={K.ink} />
+    </div>
+    <div style={{ padding: "14px 18px 0", fontSize: 17, fontWeight: 500, letterSpacing: "-0.015em", lineHeight: 1.4 }}>
+      <b style={{ fontWeight: 700 }}>yourbrand</b> A new look, a new site, and a lot more to come.
+    </div>
+    <div style={{ padding: "12px 18px 0", fontSize: 15, fontWeight: 500, color: K.faint }}>View all comments</div>
+  </div>
+);
+
 /** A notification-style toast. */
 export const Toast: React.FC<{ w: number; children: React.ReactNode }> = ({ w, children }) => (
   <div style={{ width: w, borderRadius: 26, padding: "16px 22px 16px 16px", display: "flex", alignItems: "center", gap: 14, boxSizing: "border-box", ...glass, background: "rgba(255,255,255,0.9)" }}>

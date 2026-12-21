@@ -1,7 +1,7 @@
 """Storyboard sheets for the client: every beat of the film, with its time and
 what moves, in both formats, plus a PDF of the frames at full size.
 
-Run after `node scripts/stills.mjs 0,1,2,3,4,5,6,7,8 --clean --ids=Story-16x9,Story-9x16 --scale=1`.
+Run after `node scripts/stills.mjs 0,1,2,3,4,5,6,7,8,9 --clean --ids=Story-16x9,Story-9x16 --scale=1`.
 Writes out/design/storyboard-16x9.jpg, out/design/storyboard-9x16.jpg and
 out/design/MTC-storyboard.pdf.
 """
@@ -23,13 +23,14 @@ BLUE = (11, 69, 255)
 # (time, beat, what moves), in Albanian for the client.
 BEATS = [
     ("0–3 s", "Pyetja", "Fjalia shfaqet dhe 4 stikerat kërcejnë një nga një"),
-    ("3–6 s", "Problemi", "Kartat grumbullohen, aplikimet rriten pa ndalur"),
-    ("6–9 s", "MTC", "Stikerat bashkohen në kartën e MTC, dora klikon"),
+    ("3–6 s", "Problemi", "Foto e tavolinës, kartat grumbullohen mbi të"),
+    ("6–9 s", "MTC", "Qielli hapet, stikerat bashkohen në kartën e MTC"),
     ("9–10.8 s", "01 Discover", "Thirrja e parë, shënimet mbushen një nga një"),
     ("10.8–12.5 s", "02 Define", "Plani plotësohet, dora shënon hapin e fundit"),
     ("12.5–14.3 s", "03 Create", "Brendi, faqja, postimi dhe videoja dalin me radhë"),
-    ("14.3–16 s", "04 Launch", "Raketa fluturon dhe faqja del Live"),
-    ("16–18 s", "Rezultati", "Të 4 punët gati, nga një ekip i vetëm"),
+    ("14.3–16 s", "04 Launch", "Faqja del në laptop, raketa niset nga ekrani"),
+    ("16–17 s", "Në dorë", "Postimi në telefon, vjen mesazhi i parë"),
+    ("17–18 s", "Rezultati", "Të 4 punët gati, nga një ekip i vetëm"),
     ("18–20 s", "Fundi", "Logoja e MTC dhe butoni Start a project"),
 ]
 
@@ -66,7 +67,7 @@ def wrap(d: ImageDraw.ImageDraw, text: str, f: ImageFont.FreeTypeFont, maxw: flo
 
 
 def board(fmt: str, cols: int, tw: int, th: int, title: str, cap: int, note: str) -> Image.Image:
-    frames = [Image.open(STILLS / f"Story-{fmt}-{i:04d}.jpg").convert("RGB") for i in range(9)]
+    frames = [Image.open(STILLS / f"Story-{fmt}-{i:04d}.jpg").convert("RGB") for i in range(len(BEATS))]
     margin, gap = 90, 44
     rows = (len(frames) + cols - 1) // cols
     head = 230
@@ -107,13 +108,13 @@ def board(fmt: str, cols: int, tw: int, th: int, title: str, cap: int, note: str
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    board("16x9", 3, 800, 450, "16:9", 124, "Stili A · Dritat pastel në sfond lëvizin ngadalë gjatë gjithë videos · Çdo gjë hyn me easy ease").save(
+    board("16x9", 2, 1000, 563, "16:9", 124, "Stili A + foto reale · Fotot dhe skenat e bardha ndërrohen, që të mos bëhet monotone").save(
         OUT / "storyboard-16x9.jpg", quality=92
     )
     board("9x16", 5, 430, 764, "9:16", 162, "Stili A · Pjesa e poshtme mbetet e lirë, se aty Instagrami vendos tekstin dhe butonat").save(
         OUT / "storyboard-9x16.jpg", quality=92
     )
-    pages = [Image.open(STILLS / f"Story-{fmt}-{i:04d}.jpg").convert("RGB") for fmt in ("16x9", "9x16") for i in range(9)]
+    pages = [Image.open(STILLS / f"Story-{fmt}-{i:04d}.jpg").convert("RGB") for fmt in ("16x9", "9x16") for i in range(len(BEATS))]
     pages[0].save(OUT / "MTC-storyboard.pdf", save_all=True, append_images=pages[1:], resolution=144, quality=90)
     print("ok")
 

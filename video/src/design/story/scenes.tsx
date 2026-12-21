@@ -5,6 +5,7 @@ import { EmojiSticker, Hand, Lines, Logo, Place, Sticker } from "../parts";
 import { TeamCard } from "../StyleA";
 import { K, ROLES, TYPE } from "../tokens";
 import { useLay } from "./lay";
+import { PhotoGround, usePhoto } from "./photo";
 import {
   Browser,
   CallCard,
@@ -13,6 +14,7 @@ import {
   Interviews,
   JobPost,
   Pill,
+  PhonePost,
   PlanCard,
   SitePage,
   Spark,
@@ -38,8 +40,12 @@ import {
  *   5 10.8–12.5 s  02 Define
  *   6 12.5–14.3 s  03 Create
  *   7 14.3–16.0 s  04 Launch  (the rocket)
- *   8 16.0–18.0 s  Result     Everything you need. One team.
- *   9 18.0–20.0 s  End        Hire less. Grow more. + Start a project
+ *   8 16.0–17.0 s  In hand    The post on a phone, the first message comes in
+ *   9 17.0–18.0 s  Result     Everything you need. One team.
+ *  10 18.0–20.0 s  End        Hire less. Grow more. + Start a project
+ *
+ * Beats 2, 3, 7 and 8 play on real photographs (see photo.tsx); the rest stay
+ * on white, so the film keeps cutting between the two worlds.
  */
 
 type Both<T> = { land: T; vert: T };
@@ -133,13 +139,12 @@ const PAIN_GLOW: Both<Blob[]> = {
 
 export const S2Problem: React.FC = () => {
   const { v, cx } = useLay();
-  return (
-    <Ground
-      blobs={pick(v, PAIN_GLOW)}
-      sparks={v ? [{ x: 980, y: 1290, s: 46 }, { x: 110, y: 760, s: 36 }] : [{ x: 1810, y: 860, s: 48 }, { x: 120, y: 420, s: 40 }]}
-    >
+  const photo = usePhoto("desk");
+  const onPhoto: React.CSSProperties = photo ? { color: "#ffffff", textShadow: "0 4px 40px rgba(40,14,0,0.55)" } : {};
+  const body = (
+    <>
       <Place x={cx} y={v ? 492 : 284}>
-        <Lines lines={v ? ["Hiring is a", "full-time", "job."] : ["Hiring is a", "full-time job."]} style={{ ...TYPE.hero, fontSize: v ? 158 : 168 }} />
+        <Lines lines={v ? ["Hiring is a", "full-time", "job."] : ["Hiring is a", "full-time job."]} style={{ ...TYPE.hero, fontSize: v ? 158 : 168, ...onPhoto }} />
       </Place>
       <Place x={v ? 300 : 560} y={v ? 1000 : 790} rot={v ? -8 : -7} s={v ? 0.92 : 1}>
         <Interviews />
@@ -152,6 +157,18 @@ export const S2Problem: React.FC = () => {
       </Place>
       <Emoji name="face-with-spiral-eyes" x={v ? 910 : 1652} y={v ? 780 : 530} rot={12} size={v ? 112 : 124} />
       <Emoji name="hourglass-not-done" x={v ? 150 : 262} y={v ? 1226 : 548} rot={-14} size={v ? 100 : 112} />
+    </>
+  );
+  return photo ? (
+    <PhotoGround photo={photo} blur={3} shade="linear-gradient(180deg, rgba(38,14,2,0.5) 0%, rgba(38,14,2,0.22) 55%, rgba(38,14,2,0.12) 100%)">
+      {body}
+    </PhotoGround>
+  ) : (
+    <Ground
+      blobs={pick(v, PAIN_GLOW)}
+      sparks={v ? [{ x: 980, y: 1290, s: 46 }, { x: 110, y: 760, s: 36 }] : [{ x: 1810, y: 860, s: 48 }, { x: 120, y: 420, s: 40 }]}
+    >
+      {body}
     </Ground>
   );
 };
@@ -171,11 +188,9 @@ const TURN_GLOW: Both<Blob[]> = {
 
 export const S3Turn: React.FC = () => {
   const { v, cx, H } = useLay();
-  return (
-    <Ground
-      blobs={pick(v, TURN_GLOW)}
-      sparks={v ? [{ x: 960, y: 560, s: 40, c: SPARK.violet }, { x: 980, y: 1300, s: 50 }, { x: 110, y: 690, s: 34, c: SPARK.blue }] : [{ x: 1830, y: 420, s: 50 }, { x: 1010, y: 220, s: 36, c: SPARK.violet }, { x: 1800, y: 860, s: 30, c: SPARK.blue }]}
-    >
+  const photo = usePhoto("meadow");
+  const body = (
+    <>
       {v ? (
         <>
           <Place x={cx} y={326}>
@@ -192,10 +207,10 @@ export const S3Turn: React.FC = () => {
         </>
       ) : (
         <>
-          <div style={{ position: "absolute", left: 150, top: 0, height: H, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+          <div style={{ position: "absolute", left: 150, top: 0, height: photo ? H - 130 : H, display: "flex", flexDirection: "column", justifyContent: "center" }}>
             <Logo h={56} />
             <Lines lines={["One team.", "Four", "disciplines."]} align="left" style={{ ...TYPE.hero, fontSize: 116, marginTop: 42 }} />
-            <div style={{ marginTop: 38, width: 640, fontSize: 30, fontWeight: 500, letterSpacing: "-0.018em", lineHeight: 1.38, color: K.muted }}>
+            <div style={{ marginTop: 38, width: 640, fontSize: 30, fontWeight: 500, letterSpacing: "-0.018em", lineHeight: 1.38, color: photo ? K.ink : K.muted }}>
               Brand, website, social and content. One team, from the first idea to launch day.
             </div>
           </div>
@@ -211,6 +226,16 @@ export const S3Turn: React.FC = () => {
           <Hand x={1592} y={828} s={1.5} />
         </>
       )}
+    </>
+  );
+  return photo ? (
+    <PhotoGround photo={photo}>{body}</PhotoGround>
+  ) : (
+    <Ground
+      blobs={pick(v, TURN_GLOW)}
+      sparks={v ? [{ x: 960, y: 560, s: 40, c: SPARK.violet }, { x: 980, y: 1300, s: 50 }, { x: 110, y: 690, s: 34, c: SPARK.blue }] : [{ x: 1830, y: 420, s: 50 }, { x: 1010, y: 220, s: 36, c: SPARK.violet }, { x: 1800, y: 860, s: 30, c: SPARK.blue }]}
+    >
+      {body}
     </Ground>
   );
 };
@@ -371,8 +396,50 @@ export const S6Create: React.FC = () => {
   );
 };
 
+const LiveToast: React.FC = () => (
+  <Toast w={390}>
+    <EmojiSticker name="party-popper" size={56} edge={0} />
+    <div>
+      <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em" }}>You’re live!</div>
+      <div style={{ fontSize: 17, fontWeight: 500, color: K.muted, marginTop: 2 }}>Your new site is out in the world.</div>
+    </div>
+  </Toast>
+);
+
+const KeepImproving: React.FC = () => (
+  <div style={{ display: "flex", alignItems: "center", gap: 14, height: 62, padding: "0 24px 0 20px", borderRadius: 31, ...glass, fontSize: 21, fontWeight: 700, letterSpacing: "-0.02em", whiteSpace: "nowrap" }}>
+    <SparkLine w={56} h={28} />
+    Keep improving
+  </div>
+);
+
+/** The site on a real laptop; the rocket takes off out of the screen. */
+const LaunchPhoto: React.FC<{ photo: NonNullable<ReturnType<typeof usePhoto>> }> = ({ photo }) => {
+  const { v, cx } = useLay();
+  const rocket = v ? { x: 900, y: 560, s: 150 } : { x: 1560, y: 236, s: 190 };
+  const nozzle = { x: rocket.x - rocket.s * 0.33, y: rocket.y + rocket.s * 0.33 };
+  const run = v ? 260 : 330;
+  return (
+    <PhotoGround photo={photo} zoom={v ? 1.15 : 1} focus={[0.5, 0.75]} base={800} screen={<SitePage art={2.3} />}>
+      <Place x={cx} y={v ? 322 : 96}>
+        <Tracker active={3} compact={v} />
+      </Place>
+      <Trail x0={nozzle.x - run} y0={nozzle.y + run} x1={nozzle.x} y1={nozzle.y} w={v ? 38 : 48} />
+      <Emoji name="rocket" x={rocket.x} y={rocket.y} size={rocket.s} />
+      <Place x={330} y={v ? 470 : 330} rot={-3}>
+        <LiveToast />
+      </Place>
+      <Place x={v ? 760 : 1500} y={v ? 1180 : 800} s={v ? 1 : 1.15}>
+        <KeepImproving />
+      </Place>
+    </PhotoGround>
+  );
+};
+
 export const S7Launch: React.FC = () => {
   const { v } = useLay();
+  const photo = usePhoto("laptop");
+  if (photo) return <LaunchPhoto photo={photo} />;
   // The rocket leaves the site's top edge on a 45° climb (the emoji's own axis).
   const rocket = v ? { x: 932, y: 636, s: 124 } : { x: 1796, y: 150, s: 164 };
   const nozzle = { x: rocket.x - rocket.s * 0.33, y: rocket.y + rocket.s * 0.33 };
@@ -413,26 +480,45 @@ export const S7Launch: React.FC = () => {
         </Browser>
       </Place>
       <Place x={v ? 362 : 1152} y={v ? 742 : 336}>
-        <Toast w={390}>
-          <EmojiSticker name="party-popper" size={56} edge={0} />
-          <div>
-            <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em" }}>You’re live!</div>
-            <div style={{ fontSize: 17, fontWeight: 500, color: K.muted, marginTop: 2 }}>Your new site is out in the world.</div>
-          </div>
-        </Toast>
+        <LiveToast />
       </Place>
       <Place x={v ? 720 : 1640} y={v ? 1206 : 876}>
-        <div style={{ display: "flex", alignItems: "center", gap: 14, height: 62, padding: "0 24px 0 20px", borderRadius: 31, ...glass, fontSize: 21, fontWeight: 700, letterSpacing: "-0.02em", whiteSpace: "nowrap" }}>
-          <SparkLine w={56} h={28} />
-          Keep improving
-        </div>
+        <KeepImproving />
       </Place>
       <Emoji name="rocket" x={rocket.x} y={rocket.y} size={rocket.s} />
     </StepFrame>
   );
 };
 
-/* ---------------------------------------------------------- 8 · result */
+/* --------------------------------------------------------- 8 · in hand */
+
+/** The post in a real hand, and what it brings: a like, then a message. */
+export const S8InHand: React.FC = () => {
+  const { v } = useLay();
+  const photo = usePhoto("phone");
+  if (!photo) return <S9Result />;
+  return (
+    <PhotoGround photo={photo} zoom={v ? 1.12 : 1} focus={[0.5, 1]} base={390} screen={<PhonePost />}>
+      <Place x={v ? 206 : 372} y={v ? 1050 : 300} rot={-5}>
+        <Sticker tone="green" size={v ? 38 : 46} shine={10}>
+          Social media
+        </Sticker>
+      </Place>
+      <Place x={v ? 720 : 1486} y={v ? 1130 : 640} rot={3} s={v ? 1 : 1.2}>
+        <Toast w={420}>
+          <EmojiSticker name="waving-hand" size={56} edge={0} />
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 600, color: K.muted }}>New message</div>
+            <div style={{ fontSize: 23, fontWeight: 700, letterSpacing: "-0.02em", marginTop: 2 }}>Love this! Can we talk?</div>
+          </div>
+        </Toast>
+      </Place>
+      <Emoji name="star-struck" x={v ? 910 : 1360} y={v ? 420 : 236} rot={12} size={v ? 120 : 140} />
+    </PhotoGround>
+  );
+};
+
+/* ---------------------------------------------------------- 9 · result */
 
 const RESULT_GLOW: Both<Blob[]> = {
   land: [
@@ -445,7 +531,7 @@ const RESULT_GLOW: Both<Blob[]> = {
   ],
 };
 
-export const S8Result: React.FC = () => {
+export const S9Result: React.FC = () => {
   const { v, cx } = useLay();
   const blue = <span style={{ color: K.blue }}>One team.</span>;
   return (
@@ -469,7 +555,7 @@ export const S8Result: React.FC = () => {
   );
 };
 
-/* ------------------------------------------------------------- 9 · end */
+/* ------------------------------------------------------------ 10 · end */
 
 const END_GLOW: Both<Blob[]> = {
   land: [
@@ -507,7 +593,7 @@ const Cta: React.FC<{ size: number; stack?: boolean }> = ({ size, stack = false 
   </div>
 );
 
-export const S9End: React.FC = () => {
+export const S10End: React.FC = () => {
   const { v, cx } = useLay();
   const blue = <span style={{ color: K.blue }}>Grow more.</span>;
   return (
@@ -534,4 +620,4 @@ export const S9End: React.FC = () => {
   );
 };
 
-export const SCENES: React.FC[] = [S1Hook, S2Problem, S3Turn, S4Discover, S5Define, S6Create, S7Launch, S8Result, S9End];
+export const SCENES: React.FC[] = [S1Hook, S2Problem, S3Turn, S4Discover, S5Define, S6Create, S7Launch, S8InHand, S9Result, S10End];

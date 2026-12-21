@@ -11,8 +11,8 @@ import { Story } from "./design/story/Story";
 export const Root: React.FC = () => (
   <>
     {/* Design boards: each frame is one designed key frame (16:9) to approve before animating. */}
-    <Composition id="Story-16x9" component={Story} durationInFrames={9} fps={60} width={1920} height={1080} />
-    <Composition id="Story-9x16" component={Story} durationInFrames={9} fps={60} width={1080} height={1920} />
+    <Composition id="Story-16x9" component={Story} durationInFrames={10} fps={60} width={1920} height={1080} />
+    <Composition id="Story-9x16" component={Story} durationInFrames={10} fps={60} width={1080} height={1920} />
     <Composition id="Design-A" component={StyleA} durationInFrames={3} fps={60} width={1920} height={1080} />
     <Composition id="Design-B" component={StyleB} durationInFrames={3} fps={60} width={1920} height={1080} />
     {/* "Hire less. Grow more.": the hiring story, in the reference film's style. */}
