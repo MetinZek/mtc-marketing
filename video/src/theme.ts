@@ -8,7 +8,7 @@ export const INTER = "Inter";
 export const PLAYFAIR = "Playfair Display";
 export const PACIFICO = "Pacifico";
 
-for (const w of ["400", "500", "600", "700", "800"]) {
+for (const w of ["400", "500", "600", "700", "800", "900"]) {
   loadFont({ family: INTER, url: staticFile(`fonts/inter-latin-${w}-normal.woff2`), weight: w });
 }
 loadFont({ family: PLAYFAIR, url: staticFile("fonts/playfair-display-latin-700-normal.woff2"), weight: "700" });

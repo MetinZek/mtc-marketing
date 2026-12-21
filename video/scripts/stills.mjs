@@ -9,12 +9,13 @@ const frames = (process.argv[2] && !process.argv[2].startsWith("--") ? process.a
   .split(",").map(Number);
 const safe = !process.argv.includes("--clean");
 const ids = (process.argv.find((a) => a.startsWith("--ids=")) ?? "--ids=MTC-Hire-16x9,MTC-Hire-9x16").slice(6).split(",");
+const scale = Number((process.argv.find((a) => a.startsWith("--scale=")) ?? "--scale=0.5").slice(8));
 const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts") });
 for (const id of ids) {
   const composition = await selectComposition({ serveUrl, id, inputProps: { safe, blur: false }, browserExecutable: BROWSER });
   for (const frame of frames) {
     const output = `out/stills/${id}-${String(frame).padStart(4, "0")}.jpg`;
-    await renderStill({ serveUrl, composition, frame, output, inputProps: { safe, blur: false }, imageFormat: "jpeg", jpegQuality: 85, scale: 0.5, browserExecutable: BROWSER });
+    await renderStill({ serveUrl, composition, frame, output, inputProps: { safe, blur: false }, imageFormat: "jpeg", jpegQuality: 92, scale, browserExecutable: BROWSER });
     console.log(output);
   }
 }
