@@ -1,6 +1,7 @@
 import React from "react";
 import { Check } from "@phosphor-icons/react";
 import { useCurrentFrame } from "remotion";
+import { cl, ease, EZ, sp } from "../hire/kit";
 import { AppIcon, EmojiSticker, Frame, Hand, Lines, Logo, Place, RoleBadge, Sticker } from "./parts";
 import { K, ROLES, TYPE } from "./tokens";
 
@@ -69,76 +70,133 @@ const Pain: React.FC = () => (
   </Frame>
 );
 
-/** The MTC project card (shared by A2 and B2). */
-export const TeamCard: React.FC<{ pressed?: boolean }> = () => (
-  <div
-    style={{
-      width: 720,
-      padding: 40,
-      borderRadius: 36,
-      background: "#ffffff",
-      boxShadow: "0 2px 6px rgba(0,0,0,0.05), 0 40px 90px -30px rgba(0,0,0,0.22)",
-      boxSizing: "border-box",
-    }}
-  >
-    <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-      <AppIcon size={64} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: "-0.02em" }}>MTC</div>
-        <div style={{ fontSize: 22, fontWeight: 500, color: K.muted, letterSpacing: "-0.01em" }}>Your project team</div>
-      </div>
-      <div style={{ flex: 1 }} />
-      <div
-        style={{
-          height: 44,
-          padding: "0 18px",
-          borderRadius: 22,
-          background: "#e4f7ef",
-          color: "#0b7a55",
-          fontSize: 20,
-          fontWeight: 600,
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-        }}
-      >
-        <span style={{ width: 9, height: 9, borderRadius: 5, background: K.green }} />4 of 4 ready
-      </div>
-    </div>
-    <div style={{ height: 1, background: K.line, margin: "30px 0 26px" }} />
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      {ROLES.map((r) => (
-        <div key={r.label} style={{ height: 88, borderRadius: 22, background: K.mist, display: "flex", alignItems: "center", padding: "0 22px", gap: 20 }}>
-          <RoleBadge tone={r.tone} size={52} />
-          <div style={{ fontSize: 28, fontWeight: 600, letterSpacing: "-0.02em" }}>{r.label}</div>
-          <div style={{ flex: 1 }} />
-          <div style={{ fontSize: 21, fontWeight: 500, color: K.muted }}>Included</div>
-          <div style={{ width: 38, height: 38, borderRadius: 19, background: K.blue, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <Check size={22} weight="bold" color="#fff" />
-          </div>
-        </div>
-      ))}
-    </div>
+/**
+ * The MTC project card. In the film `age` (frames since it opened) builds it up:
+ * rows slide in, each role gets its check at `checksAt`, and the count follows.
+ * Left out, the card is complete.
+ */
+export const TeamCard: React.FC<{
+  age?: number;
+  checksAt?: number[];
+  press?: number;
+  tilt?: number;
+  label?: number;
+  icon?: number;
+  flat?: boolean;
+}> = ({ age = 9999, checksAt = [26, 38, 50, 62], press = 1, tilt = 0, label = 1, icon = 1, flat = false }) => {
+  const ready = checksAt.filter((at) => age >= at).length;
+  const last = checksAt.filter((at) => age >= at).pop() ?? -99;
+  const bump = 1 + 0.09 * (1 - cl((age - last) / 14)) * (ready ? 1 : 0);
+  const all = ready === checksAt.length;
+  return (
     <div
       style={{
-        marginTop: 30,
-        height: 84,
-        borderRadius: 22,
-        background: K.blue,
-        color: "#fff",
-        fontSize: 30,
-        fontWeight: 600,
-        letterSpacing: "-0.02em",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        boxShadow: "0 18px 34px -16px rgba(11,69,255,0.7)",
+        width: 720,
+        padding: 40,
+        borderRadius: 36,
+        background: "#ffffff",
+        boxShadow: flat ? "none" : "0 2px 6px rgba(0,0,0,0.05), 0 40px 90px -30px rgba(0,0,0,0.22)",
+        boxSizing: "border-box",
       }}
     >
-      Start a project
+      <div style={{ display: "flex", alignItems: "center", gap: 18, height: 65 }}>
+        <div style={{ opacity: icon }}>
+          <AppIcon size={64} />
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 2, opacity: ease(age, 2, 14, EZ.out) }}>
+          <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: "-0.02em" }}>MTC</div>
+          <div style={{ fontSize: 22, fontWeight: 500, color: K.muted, letterSpacing: "-0.01em" }}>Your project team</div>
+        </div>
+        <div style={{ flex: 1 }} />
+        <div
+          style={{
+            height: 44,
+            padding: "0 18px",
+            borderRadius: 22,
+            background: all ? "#e4f7ef" : K.mist,
+            color: all ? "#0b7a55" : K.muted,
+            fontSize: 20,
+            fontWeight: 600,
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            opacity: ease(age, 6, 18, EZ.out),
+            transform: `scale(${bump})`,
+          }}
+        >
+          <span style={{ width: 9, height: 9, borderRadius: 5, background: all ? K.green : K.faint }} />
+          {ready} of 4 ready
+        </div>
+      </div>
+      <div style={{ height: 1, background: K.line, margin: "30px 0 26px" }} />
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        {ROLES.map((r, i) => {
+          const p = sp(age, 4 + i * 5, 15, 150, 0.8);
+          const c = age >= checksAt[i] ? sp(age, checksAt[i], 10, 190, 0.7) : 0;
+          return (
+            <div
+              key={r.label}
+              style={{
+                height: 88,
+                borderRadius: 22,
+                background: K.mist,
+                display: "flex",
+                alignItems: "center",
+                padding: "0 22px",
+                gap: 20,
+                opacity: ease(age, 4 + i * 5, 14 + i * 5, EZ.out),
+                transform: `translateY(${(1 - p) * 34}px)`,
+                willChange: "transform",
+              }}
+            >
+              <RoleBadge tone={r.tone} size={52} />
+              <div style={{ fontSize: 28, fontWeight: 600, letterSpacing: "-0.02em" }}>{r.label}</div>
+              <div style={{ flex: 1 }} />
+              <div style={{ fontSize: 21, fontWeight: 500, color: K.muted, opacity: cl(c * 1.4) }}>Included</div>
+              <div style={{ width: 38, height: 38, borderRadius: 19, boxShadow: `inset 0 0 0 2.5px ${K.lineStrong}`, position: "relative" }}>
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    borderRadius: 19,
+                    background: K.blue,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    transform: `scale(${c})`,
+                  }}
+                >
+                  <Check size={22} weight="bold" color="#fff" />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div
+        style={{
+          marginTop: 30,
+          height: 84,
+          borderRadius: 22,
+          background: K.blue,
+          color: "#fff",
+          fontSize: 30,
+          fontWeight: 600,
+          letterSpacing: "-0.02em",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          boxShadow: flat ? "none" : "0 18px 34px -16px rgba(11,69,255,0.7)",
+          opacity: ease(age, 22, 34, EZ.out),
+          transform: `translateY(${(1 - sp(age, 22, 14, 150, 0.8)) * 30}px) scale(${press}) rotate(${tilt}deg)`,
+          willChange: "transform",
+        }}
+      >
+        <span style={{ opacity: label }}>Start a project</span>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 /** A2 · The fix: one team, all four disciplines. */
 const Fix: React.FC = () => (

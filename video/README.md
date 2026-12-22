@@ -4,9 +4,35 @@ Launch films for MTC, animated in code with [Remotion](https://remotion.dev) usi
 `launch-motion` skill (`.claude/skills/launch-motion`). Every frame is a pure function of
 the frame number.
 
+## The promo film (`src/film`)
+
+The hiring story, animated: 24 seconds, no sound yet. Cuts and accents sit on a half-second
+grid, so a track at 120 BPM lines up.
+
+- `MTC-Film-16x9`: 1920 × 1080, 60 fps
+- `MTC-Film-9x16`: 1080 × 1920, 60 fps
+
+| Scene | Seconds | What happens |
+| --- | --- | --- |
+| `Hook` | 0–3 | Four chairs drop into an empty room, one for each role you would have to hire |
+| `Pain` | 3–6 | The job post counts to 214 applicants, then "Hiring is a full-time job." |
+| `Turn` | 6–10 | Four strokes in the role colours build the MTC icon, the icon unfolds into the project card over the meadow, "Start a project" is clicked and floods the frame |
+| `Steps` | 10–14.5 | Discover, Define, Create, with a whip pan between them, then a dive into the post |
+| `Phone` | 14.5–16.5 | Out of the same flower: the post in a real hand, a like, a message |
+| `Launch` | 16.5–20.5 | The site is live on a laptop, the rocket pulls the camera through the clouds, "Everything you need. One team." |
+| `End` | 20.5–24 | Space: "Hire less. Grow more.", the logo, "Start a project", mtcmarketing.co |
+
+Scene starts live in `time.ts` and each scene's beats in its own `B`. `kit.tsx` holds the
+motion language (bounce, click, whip pan, camera) and `photos.ts` the client's photographs.
+Moving pieces go through `Put` or `Pop`, which give each one its own layer: without it Chrome
+lines text up with whole pixels, and slow moves tick instead of gliding.
+
+The four chairs are cut out of the client's photo, each with its shadow, by
+`python3 scripts/chairs.py <folder with the photos>` (needs Pillow and NumPy).
+
 ## Storyboard (`src/design/story`)
 
-The next hiring film, designed before it is animated: ten beats in MTC's own look (white
+The promo film, designed before it was animated: ten beats in MTC's own look (white
 ground, pastel glows from the four discipline colours, Inter type, stickers, 3D emojis and
 product UI), each laid out for 16:9 and for 9:16 inside Instagram's safe zone.
 `Story-16x9` and `Story-9x16` show beat n + 1 on frame n.
@@ -56,6 +82,8 @@ Print are left out on purpose. Copy and timings live in `src/launch/config.ts`.
 cd video
 npm install
 npm run studio                    # live preview in the browser
+npm run render:film:landscape     # out/mtc-promo-16x9.mp4
+npm run render:film:vertical      # out/mtc-promo-9x16.mp4
 npm run render:landscape          # out/mtc-hire-16x9.mp4
 npm run render:vertical           # out/mtc-hire-9x16.mp4
 npm run render:launch:landscape   # out/mtc-launch-16x9.mp4

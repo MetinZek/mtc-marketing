@@ -1,0 +1,277 @@
+import React, { useId } from "react";
+import { AbsoluteFill, Easing, interpolateColors } from "remotion";
+import { Hand } from "../design/parts";
+import { Photo, PhotoGround } from "../design/story/photo";
+import { cl, ease, EZ, lerp, sp, wave } from "../hire/kit";
+
+export { cl, ease, EZ, lerp, sp, wave } from "../hire/kit";
+
+/*
+ * The film's motion language, taken from the client's reference:
+ *  - things arrive with a small bounce (~0.4 s) and never quite stop,
+ *  - the camera eases in and out, pulls back a touch before it moves,
+ *  - a click presses 8% deep and springs back,
+ *  - words land one by one in an accent colour, then settle.
+ */
+
+/** Slow start, quick middle, long soft landing: every camera move. */
+export const CAM = Easing.bezier(0.66, 0, 0.16, 1);
+
+/** Accelerates away: the second half of the move happens after the cut. */
+export const LEAVE = (t: number) => t * t * t;
+
+/** 1 → 0.92 → 1.02 → 1: the reference's click. */
+export const click = (f: number, at: number, depth = 0.08) => {
+  const d = f - at;
+  if (d < 0) return 1;
+  if (d < 7) return 1 - depth * EZ.inOut(d / 7);
+  return 1 - depth * (1 - sp(d - 7, 0, 9, 170, 0.8));
+};
+
+/** Speed of a move, in units per frame. */
+export const speed = (fn: (f: number) => number, f: number) => fn(f + 0.5) - fn(f - 0.5);
+
+/** Directional motion blur (px of standard deviation on each axis). */
+export const Smear: React.FC<{ bx?: number; by?: number; children: React.ReactNode }> = ({ bx = 0, by = 0, children }) => {
+  const id = `smear${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const x = Math.min(34, Math.abs(bx));
+  const y = Math.min(34, Math.abs(by));
+  const on = x > 0.5 || y > 0.5;
+  return (
+    <>
+      {on && (
+        <svg width={0} height={0} style={{ position: "absolute" }}>
+          <filter id={id} x="-6%" y="-6%" width="112%" height="112%" colorInterpolationFilters="sRGB">
+            <feGaussianBlur stdDeviation={`${x.toFixed(2)} ${y.toFixed(2)}`} />
+          </filter>
+        </svg>
+      )}
+      <AbsoluteFill style={{ filter: on ? `url(#${id})` : undefined }}>{children}</AbsoluteFill>
+    </>
+  );
+};
+
+/** A camera: frame point (ax, ay) looks at design point (x, y), z times closer. */
+export const Look: React.FC<{ x: number; y: number; z: number; ax: number; ay: number; rot?: number; o?: number; children: React.ReactNode }> = ({ x, y, z, ax, ay, rot = 0, o = 1, children }) => (
+  <AbsoluteFill style={{ transformOrigin: "0 0", transform: `translate(${ax}px, ${ay}px) rotate(${rot}deg) scale(${z}) translate(${-x}px, ${-y}px)`, opacity: o }}>{children}</AbsoluteFill>
+);
+
+/**
+ * Places something centred on (x, y), on a layer of its own drawn at twice the
+ * size. Without it the browser lines text up with whole pixels, and a slow move
+ * ticks along pixel by pixel; the layer glides at any fraction. `ax`, `ay` pick
+ * the anchor (0 = left / top). `q` turns off (null) for extreme close-ups, where
+ * the layer would go soft.
+ */
+export const Put: React.FC<{
+  x: number;
+  y: number;
+  rot?: number;
+  s?: number;
+  ax?: number;
+  ay?: number;
+  q?: number | null;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+}> = ({ x, y, rot = 0, s = 1, ax = 0.5, ay = 0.5, q = 2, style, children }) => (
+  <div
+    style={{
+      position: "absolute",
+      left: 0,
+      top: 0,
+      width: "max-content",
+      transformOrigin: "0 0",
+      willChange: q ? "transform" : undefined,
+      transform: `translate(${x.toFixed(3)}px, ${y.toFixed(3)}px) rotate(${rot.toFixed(4)}deg) scale(${(s / (q ?? 1)).toFixed(5)}) translate(${-ax * 100}%, ${-ay * 100}%)`,
+      ...style,
+    }}
+  >
+    <div style={{ zoom: q ?? 1 }}>{children}</div>
+  </div>
+);
+
+/** The pointing hand, its fingertip on (x, y). */
+export const Pointer: React.FC<{ x: number; y: number; s: number; o: number }> = ({ x, y, s, o }) =>
+  o <= 0.002 ? null : (
+    <Put x={x} y={y} s={s} ax={0} ay={0} style={{ opacity: o }}>
+      <div style={{ width: 1, height: 1, position: "relative" }}>
+        <Hand x={0} y={0} />
+      </div>
+    </Put>
+  );
+
+/** Zoom steps feel even when they are spaced in log space. */
+export const zoom = (a: number, b: number, t: number) => Math.exp(lerp(Math.log(a), Math.log(b), t));
+
+type View = { x: number; y: number; z: number };
+/** From one framing to another in a straight line, however deep the zoom. */
+export const dolly = (a: View, b: View, t: number): View => {
+  const z = zoom(a.z, b.z, t);
+  const u = Math.abs(a.z - b.z) < 1e-6 ? t : (1 / a.z - 1 / z) / (1 / a.z - 1 / b.z);
+  return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z };
+};
+
+/** A full-bleed photo under a camera of its own. */
+export const Shot: React.FC<{
+  photo: Photo;
+  z?: number;
+  at?: [number, number];
+  look?: [number, number];
+  move?: [number, number];
+  blur?: number;
+  o?: number;
+  base?: number;
+  fit?: number;
+  focus?: [number, number];
+  layer?: number | null;
+  screen?: React.ReactNode;
+  children?: React.ReactNode;
+}> = ({ photo, z = 1, at = [0, 0], look = at, move = [0, 0], blur = 0, o = 1, base, fit, focus, layer, screen, children }) => (
+  <AbsoluteFill
+    style={{
+      transformOrigin: "0 0",
+      transform: `translate(${at[0] + move[0]}px, ${at[1] + move[1]}px) scale(${z}) translate(${-look[0]}px, ${-look[1]}px)`,
+      filter: blur > 0.3 ? `blur(${(blur / z).toFixed(2)}px)` : undefined,
+      opacity: o,
+    }}
+  >
+    <PhotoGround photo={photo} zoom={fit} focus={focus} base={base} layer={layer} screen={screen}>
+      {children}
+    </PhotoGround>
+  </AbsoluteFill>
+);
+
+/**
+ * Pops in on a spring and keeps drifting. `out` sends it off again, a little
+ * faster than it came.
+ */
+export const Pop: React.FC<{
+  f: number;
+  at: number;
+  x: number;
+  y: number;
+  rot?: number;
+  s?: number;
+  from?: number;
+  dy?: number;
+  dx?: number;
+  spin?: number;
+  damping?: number;
+  out?: number;
+  drift?: number;
+  children: React.ReactNode;
+}> = ({ f, at, x, y, rot = 0, s = 1, from = 0.3, dy = 0, dx = 0, spin = 0, damping = 10.5, out, drift = 3, children }) => {
+  if (f < at) return null;
+  const p = sp(f, at, damping, 170, 0.8);
+  const q = out === undefined ? 0 : ease(f, out, out + 12, EZ.in);
+  if (q >= 1) return null;
+  const a = f - at;
+  return (
+    <Put
+      x={x + (1 - p) * dx}
+      y={y + (1 - p) * dy + wave(a, 250, drift)}
+      rot={rot + (1 - p) * spin + wave(a, 310, drift * 0.18)}
+      s={s * lerp(from, 1, p) * (1 - 0.3 * q)}
+      style={{ opacity: ease(f, at, at + 6, EZ.out) * (1 - q) }}
+    >
+      {children}
+    </Put>
+  );
+};
+
+/** One word: rises, sharpens and settles from the accent into its own colour. */
+export const Word: React.FC<{ f: number; at: number; fresh?: string; color?: string; dy?: number; children: React.ReactNode; style?: React.CSSProperties }> = ({
+  f,
+  at,
+  fresh,
+  color,
+  dy = 0.5,
+  children,
+  style,
+}) => {
+  const p = f < at ? 0 : sp(f, at, 14, 150, 0.8);
+  const b = (1 - ease(f, at, at + 12, EZ.out)) * 10;
+  return (
+    <span
+      style={{
+        display: "inline-block",
+        whiteSpace: "pre",
+        opacity: ease(f, at, at + 8, EZ.out),
+        transform: `translateY(${((1 - p) * dy).toFixed(4)}em)`,
+        willChange: "transform",
+        filter: b > 0.3 && f >= at ? `blur(${b.toFixed(2)}px)` : undefined,
+        color: fresh && color ? interpolateColors(cl((f - at - 7) / 18), [0, 1], [fresh, color]) : color,
+        ...style,
+      }}
+    >
+      {children}
+    </span>
+  );
+};
+
+/** One big word, letter by letter: each slides up into place. */
+export const Letters: React.FC<{ f: number; at: number; text: string; fresh: string; color: string; every?: number }> = ({ f, at, text, fresh, color, every = 1.4 }) => (
+  <span style={{ display: "inline-block", whiteSpace: "pre" }}>
+    {text.split("").map((ch, i) => {
+      const t = at + i * every;
+      const p = f < t ? 0 : sp(f, t, 13, 150, 0.8);
+      return (
+        <span
+          key={i}
+          style={{
+            display: "inline-block",
+            opacity: ease(f, t, t + 6, EZ.out),
+            transform: `translateY(${((1 - p) * 0.62).toFixed(4)}em) rotate(${((1 - p) * 9).toFixed(3)}deg)`,
+            willChange: "transform",
+            transformOrigin: "0 100%",
+            color: interpolateColors(cl((f - t - 9) / 16), [0, 1], [fresh, color]),
+          }}
+        >
+          {ch}
+        </span>
+      );
+    })}
+  </span>
+);
+
+/** Two rings then the next scene, opening from a point. Returns the CSS clip for the scene. */
+export const iris = (r: number, x: number, y: number) => `circle(${Math.max(0, r).toFixed(1)}px at ${x}px ${y}px)`;
+
+type W = string | { t: string; c?: string; fresh?: string };
+/** Lines of words that land one after another. `at` holds the start of each line, or of the first. */
+export const Words: React.FC<{
+  f: number;
+  at: number | number[];
+  every?: number;
+  lines: W[][];
+  color: string;
+  fresh: string;
+  align?: "left" | "center";
+  style?: React.CSSProperties;
+}> = ({ f, at, every = 5, lines, color, fresh, align = "center", style }) => {
+  let n = 0;
+  return (
+    <div style={{ textAlign: align, whiteSpace: "nowrap", ...style }}>
+      {lines.map((ln, i) => {
+        const start = Array.isArray(at) ? at[i] : at;
+        if (Array.isArray(at)) n = 0;
+        return (
+          <div key={i}>
+            {ln.map((w, j) => {
+              const o = typeof w === "string" ? { t: w } : w;
+              const t = start + n++ * every;
+              return (
+                <React.Fragment key={j}>
+                  <Word f={f} at={t} fresh={o.fresh ?? fresh} color={o.c ?? color}>
+                    {o.t}
+                  </Word>
+                  {j < ln.length - 1 ? " " : ""}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+};

@@ -28,7 +28,7 @@ export const ease = (f: number, a: number, b: number, e: (t: number) => number =
 
 /** Spring 0 → 1 from `at` (damping ~14 = a slight overshoot). */
 export const sp = (f: number, at: number, damping = 14, stiffness = 150, mass = 0.9) =>
-  spring({ frame: f - at, fps: FPS, config: { damping, stiffness, mass } });
+  spring({ frame: Math.min(f - at, 600), fps: FPS, config: { damping, stiffness, mass } });
 
 export const wave = (f: number, period: number, amp: number, phase = 0) => Math.sin((f / period + phase) * Math.PI * 2) * amp;
 

@@ -16,6 +16,7 @@ import {
   VideoCamera,
 } from "@phosphor-icons/react";
 import { AbsoluteFill, Img, staticFile } from "remotion";
+import { cl, ease, EZ, lerp, sp } from "../../hire/kit";
 import { INTER, PLAYFAIR } from "../../theme";
 import { Blob, GlowField, Sparkle } from "../glow";
 import { AppIcon } from "../parts";
@@ -30,9 +31,8 @@ export const SHADOW = {
 
 /** Frosted white, for pills and toasts that sit on the glows. */
 export const glass: React.CSSProperties = {
-  background: "rgba(255,255,255,0.78)",
+  background: "rgba(255,255,255,0.93)",
   boxShadow: "inset 0 0 0 1.5px rgba(255,255,255,0.95), 0 1px 2px rgba(16,24,40,0.05), 0 18px 40px -20px rgba(16,24,40,0.3)",
-  backdropFilter: "blur(24px) saturate(1.5)",
 };
 
 export type Spark = { x: number; y: number; s: number; c?: string; r?: number };
@@ -49,6 +49,24 @@ export const Ground: React.FC<{ blobs: Blob[]; sparks?: Spark[]; children: React
     ))}
   </AbsoluteFill>
 );
+
+/*
+ * Every piece takes `age`: frames since it came on screen. The film passes it to
+ * build the piece up; left out, the piece is finished (as in the storyboard).
+ */
+const DONE = 9999;
+/** Springs in from slightly below; for rows, chips and small parts. */
+const rise = (age: number, at: number, dy = 18): React.CSSProperties => ({
+  opacity: ease(age, at, at + 9, EZ.out),
+  transform: `translateY(${(1 - sp(age, at, 13, 170, 0.8)) * dy}px)`,
+  willChange: age < DONE ? "transform" : undefined,
+});
+/** Pops up from its centre with a small bounce. */
+const pop = (age: number, at: number, from = 0.3): React.CSSProperties => ({
+  opacity: ease(age, at, at + 5, EZ.out),
+  transform: `scale(${lerp(from, 1, age < at ? 0 : sp(age, at, 10, 190, 0.7))})`,
+  willChange: age < DONE ? "transform" : undefined,
+});
 
 /* ---------------------------------------------------------------- pieces */
 
@@ -272,41 +290,44 @@ const PEOPLE = [
   { t: "AK", bg: "#e8dcff" },
 ];
 
-export const JobPost: React.FC = () => (
-  <Card w={500} pad={30} r={36}>
-    <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-      <IconTile icon={Briefcase} bg="#ffe9e4" fg={K.red} size={60} />
-      <div>
-        <div style={{ fontSize: 18, fontWeight: 600, color: K.muted }}>Job post · Full-time</div>
-        <div style={{ fontSize: 29, fontWeight: 700, letterSpacing: "-0.025em", marginTop: 2 }}>Graphic designer</div>
-      </div>
-    </div>
-    <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginTop: 28 }}>
-      <div style={{ fontSize: 88, fontWeight: 800, letterSpacing: "-0.055em", lineHeight: 0.86 }}>214</div>
-      <div style={{ fontSize: 25, fontWeight: 500, color: K.muted, letterSpacing: "-0.015em" }}>applicants</div>
-    </div>
-    <div style={{ display: "flex", alignItems: "center", marginTop: 24 }}>
-      {PEOPLE.map((p, i) => (
-        <div key={p.t} style={{ marginLeft: i ? -12 : 0 }}>
-          <Avatar t={p.t} bg={p.bg} size={46} />
+export const JobPost: React.FC<{ age?: number }> = ({ age = DONE }) => {
+  const n = Math.round(lerp(12, 214, ease(age, 4, 54, EZ.out)));
+  return (
+    <Card w={500} pad={30} r={36}>
+      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <IconTile icon={Briefcase} bg="#ffe9e4" fg={K.red} size={60} />
+        <div>
+          <div style={{ fontSize: 18, fontWeight: 600, color: K.muted }}>Job post · Full-time</div>
+          <div style={{ fontSize: 29, fontWeight: 700, letterSpacing: "-0.025em", marginTop: 2 }}>Graphic designer</div>
         </div>
-      ))}
-      <div style={{ marginLeft: 14, fontSize: 20, fontWeight: 600, color: K.muted }}>+209 more</div>
-    </div>
-    <div style={{ marginTop: 26 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 18, fontWeight: 600, color: K.muted }}>
-        <span>Reviewed</span>
-        <span>12 of 214</span>
       </div>
-      <div style={{ height: 10, borderRadius: 5, background: K.mist, marginTop: 10, overflow: "hidden" }}>
-        <div style={{ width: "6%", height: "100%", background: K.red, borderRadius: 5 }} />
+      <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginTop: 28 }}>
+        <div style={{ fontSize: 88, fontWeight: 800, letterSpacing: "-0.055em", lineHeight: 0.86, minWidth: 142 }}>{n}</div>
+        <div style={{ fontSize: 25, fontWeight: 500, color: K.muted, letterSpacing: "-0.015em" }}>applicants</div>
       </div>
-    </div>
-    <div style={{ position: "absolute", right: -24, top: -24 }}>
-      <Badge n="99+" />
-    </div>
-  </Card>
-);
+      <div style={{ display: "flex", alignItems: "center", marginTop: 24 }}>
+        {PEOPLE.map((p, i) => (
+          <div key={p.t} style={{ marginLeft: i ? -12 : 0, ...pop(age, 8 + i * 5) }}>
+            <Avatar t={p.t} bg={p.bg} size={46} />
+          </div>
+        ))}
+        <div style={{ marginLeft: 14, fontSize: 20, fontWeight: 600, color: K.muted, opacity: ease(age, 34, 44, EZ.out) }}>+{Math.max(0, n - 5)} more</div>
+      </div>
+      <div style={{ marginTop: 26 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 18, fontWeight: 600, color: K.muted }}>
+          <span>Reviewed</span>
+          <span>12 of {n}</span>
+        </div>
+        <div style={{ height: 10, borderRadius: 5, background: K.mist, marginTop: 10, overflow: "hidden" }}>
+          <div style={{ width: `${(12 / n) * 100}%`, height: "100%", background: K.red, borderRadius: 5 }} />
+        </div>
+      </div>
+      <div style={{ position: "absolute", right: -24, top: -24, ...pop(age, 56, 0) }}>
+        <Badge n="99+" />
+      </div>
+    </Card>
+  );
+};
 
 const SLOTS = [
   { d: "Mon", t: "9:00", role: "Designer", tone: "red" as Tone, tag: null },
@@ -315,7 +336,7 @@ const SLOTS = [
   { d: "Thu", t: "4:30", role: "Video editor", tone: "amber" as Tone, tag: null },
 ];
 
-export const Interviews: React.FC = () => (
+export const Interviews: React.FC<{ age?: number }> = ({ age = DONE }) => (
   <Card w={430} pad={26} r={32}>
     <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 10 }}>
       <IconTile icon={CalendarBlank} bg="#fff1d6" fg="#c77a00" size={48} />
@@ -323,8 +344,8 @@ export const Interviews: React.FC = () => (
       <div style={{ flex: 1 }} />
       <div style={{ fontSize: 17, fontWeight: 600, color: K.muted }}>This week</div>
     </div>
-    {SLOTS.map((s) => (
-      <div key={s.d} style={{ display: "flex", alignItems: "center", gap: 14, height: 62, borderTop: `1px solid ${K.line}` }}>
+    {SLOTS.map((s, i) => (
+      <div key={s.d} style={{ display: "flex", alignItems: "center", gap: 14, height: 62, borderTop: `1px solid ${K.line}`, ...rise(age, 6 + i * 4) }}>
         <div style={{ width: 62 }}>
           <div style={{ fontSize: 15, fontWeight: 600, color: K.faint }}>{s.d}</div>
           <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em" }}>{s.t}</div>
@@ -348,7 +369,7 @@ const MAILS = [
   { a: "SR", bg: "#d4f5e6", who: "Sofia", sub: "Re: Salary", tag: "Counter-offer", fg: "#b54708", tbg: "#fef0c7" },
 ];
 
-export const Inbox: React.FC = () => (
+export const Inbox: React.FC<{ age?: number }> = ({ age = DONE }) => (
   <Card w={430} pad={26} r={32}>
     <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 10 }}>
       <IconTile icon={EnvelopeSimple} bg="#e3ebff" fg={K.hueBlue} size={48} />
@@ -356,17 +377,19 @@ export const Inbox: React.FC = () => (
       <div style={{ flex: 1 }} />
       <div style={{ fontSize: 17, fontWeight: 600, color: K.muted }}>3 new</div>
     </div>
-    {MAILS.map((m) => (
-      <div key={m.a} style={{ display: "flex", alignItems: "center", gap: 14, height: 70, borderTop: `1px solid ${K.line}` }}>
+    {MAILS.map((m, i) => (
+      <div key={m.a} style={{ display: "flex", alignItems: "center", gap: 14, height: 70, borderTop: `1px solid ${K.line}`, ...rise(age, 6 + i * 5) }}>
         <Avatar t={m.a} bg={m.bg} size={42} ring={m.bg} />
         <div>
           <div style={{ fontSize: 19, fontWeight: 700, letterSpacing: "-0.015em" }}>{m.who}</div>
           <div style={{ fontSize: 16, fontWeight: 500, color: K.muted }}>{m.sub}</div>
         </div>
         <div style={{ flex: 1 }} />
-        <Status fg={m.fg} bg={m.tbg} size={15}>
-          {m.tag}
-        </Status>
+        <div style={pop(age, 14 + i * 6)}>
+          <Status fg={m.fg} bg={m.tbg} size={15}>
+            {m.tag}
+          </Status>
+        </div>
       </div>
     ))}
   </Card>
@@ -424,32 +447,34 @@ const NoteChip: React.FC<{ t: string }> = ({ t }) => (
   </div>
 );
 
-export const CallCard: React.FC = () => (
+export const CallCard: React.FC<{ age?: number }> = ({ age = DONE }) => (
   <Card w={640} pad={22} r={38}>
     <div style={{ display: "flex", alignItems: "center", height: 40, padding: "0 6px" }}>
       <div style={{ fontSize: 23, fontWeight: 700, letterSpacing: "-0.02em" }}>Kickoff call</div>
       <div style={{ flex: 1 }} />
       <Status fg="#067647" bg="#dcfae6" size={16}>
         <span style={{ width: 8, height: 8, borderRadius: 4, background: K.green, marginRight: 8 }} />
-        Live · 12:48
+        Live · 12:{48 - Math.max(0, 2 - Math.floor(age / 30))}
       </Status>
     </div>
     <div style={{ display: "flex", gap: 14, marginTop: 14 }}>
       <CallTile bg="linear-gradient(140deg, #fff0d4 0%, #ffdcc8 100%)" name="You">
-        <div style={{ width: 96, height: 96, borderRadius: 48, background: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: SHADOW.soft }}>
+        <div style={{ width: 96, height: 96, borderRadius: 48, background: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: SHADOW.soft, ...pop(age, 6) }}>
           <User size={48} weight="fill" color="#f0a14e" />
         </div>
       </CallTile>
       <CallTile bg="linear-gradient(140deg, #dfe7ff 0%, #ece0ff 100%)" name="MTC" speaking>
-        <div style={{ borderRadius: 26, boxShadow: SHADOW.soft }}>
+        <div style={{ borderRadius: 26, boxShadow: SHADOW.soft, ...pop(age, 11) }}>
           <AppIcon size={96} />
         </div>
       </CallTile>
     </div>
     <div style={{ marginTop: 18, padding: "0 6px", fontSize: 15, fontWeight: 700, color: K.faint, textTransform: "uppercase", letterSpacing: "0.06em" }}>Notes</div>
     <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
-      {["Your business", "Your goals", "Your audience"].map((t) => (
-        <NoteChip key={t} t={t} />
+      {["Your business", "Your goals", "Your audience"].map((t, i) => (
+        <div key={t} style={pop(age, 20 + i * 8, 0.5)}>
+          <NoteChip t={t} />
+        </div>
       ))}
     </div>
     <div style={{ display: "flex", justifyContent: "center", gap: 14, marginTop: 20 }}>
@@ -469,20 +494,23 @@ const PLAN = [
   { t: "Content plan", done: false },
 ];
 
-export const PlanCard: React.FC = () => (
+/** `lastAt`: when the last step gets ticked (by the hand); the plan is approved right after. */
+export const PlanCard: React.FC<{ age?: number; lastAt?: number }> = ({ age = DONE, lastAt }) => (
   <Card w={640} pad={26} r={38}>
     <div style={{ display: "flex", alignItems: "center", height: 44 }}>
       <div style={{ fontSize: 25, fontWeight: 700, letterSpacing: "-0.02em" }}>Project plan</div>
       <div style={{ flex: 1 }} />
-      <Status fg="#067647" bg="#dcfae6" size={16}>
-        <Check size={16} weight="bold" style={{ marginRight: 6 }} />
-        Approved
-      </Status>
+      <div style={lastAt === undefined ? undefined : pop(age, lastAt + 8, 0)}>
+        <Status fg="#067647" bg="#dcfae6" size={16}>
+          <Check size={16} weight="bold" style={{ marginRight: 6 }} />
+          Approved
+        </Status>
+      </div>
     </div>
     <div style={{ marginTop: 18, fontSize: 15, fontWeight: 700, color: K.faint, textTransform: "uppercase", letterSpacing: "0.06em" }}>Brand direction</div>
     <div style={{ display: "flex", gap: 12, marginTop: 10 }}>
-      {BRAND.map((c) => (
-        <div key={c} style={{ flex: 1, height: 92, borderRadius: 20, background: c, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.05)" }} />
+      {BRAND.map((c, i) => (
+        <div key={c} style={{ flex: 1, height: 92, borderRadius: 20, background: c, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.05)", ...pop(age, 4 + i * 4, 0.4) }} />
       ))}
       <div
         style={{
@@ -497,24 +525,33 @@ export const PlanCard: React.FC = () => (
           fontWeight: 700,
           fontSize: 46,
           letterSpacing: "-0.02em",
+          ...pop(age, 20, 0.4),
         }}
       >
         Aa
       </div>
     </div>
     <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 20 }}>
-      {PLAN.map((p) => (
-        <div key={p.t} style={{ display: "flex", alignItems: "center", gap: 14, height: 56, padding: "0 16px", borderRadius: 18, background: p.done ? "#f3fbf7" : K.mist }}>
-          {p.done ? (
-            <CheckDot size={30} />
-          ) : (
-            <div style={{ width: 30, height: 30, borderRadius: 15, boxShadow: `inset 0 0 0 2.5px ${K.lineStrong}`, background: "#ffffff" }} />
-          )}
-          <div style={{ fontSize: 21, fontWeight: 600, letterSpacing: "-0.015em" }}>{p.t}</div>
-          <div style={{ flex: 1 }} />
-          <div style={{ fontSize: 17, fontWeight: 600, color: p.done ? "#067647" : K.faint }}>{p.done ? "Done" : "Next"}</div>
-        </div>
-      ))}
+      {PLAN.map((p, i) => {
+        const at = p.done ? 12 + i * 7 : (lastAt ?? DONE + 1);
+        const done = age >= at;
+        const c = done ? sp(age, at, 10, 190, 0.7) : 0;
+        return (
+          <div
+            key={p.t}
+            style={{ display: "flex", alignItems: "center", gap: 14, height: 56, padding: "0 16px", borderRadius: 18, background: done ? "#f3fbf7" : K.mist, ...rise(age, 6 + i * 4) }}
+          >
+            <div style={{ width: 30, height: 30, borderRadius: 15, boxShadow: `inset 0 0 0 2.5px ${K.lineStrong}`, background: "#ffffff", position: "relative" }}>
+              <div style={{ position: "absolute", inset: 0, transform: `scale(${c})` }}>
+                <CheckDot size={30} />
+              </div>
+            </div>
+            <div style={{ fontSize: 21, fontWeight: 600, letterSpacing: "-0.015em" }}>{p.t}</div>
+            <div style={{ flex: 1 }} />
+            <div style={{ fontSize: 17, fontWeight: 600, color: done ? "#067647" : K.faint }}>{done ? "Done" : "Next"}</div>
+          </div>
+        );
+      })}
     </div>
   </Card>
 );
@@ -660,12 +697,20 @@ export const MINIS: { key: string; label: string; tone: Tone; Mini: React.FC }[]
 ];
 
 /** One piece of work on a card: the mini, its name, and its state. */
-export const WorkTile: React.FC<{ i: number; w: number; state: "done" | "making" }> = ({ i, w, state }) => {
+/** `p` (0–1) is how far a piece still in the making has got; at 1 it flips to Ready. */
+export const WorkTile: React.FC<{ i: number; w: number; state: "done" | "making"; p?: number; readyAge?: number; flat?: boolean }> = ({
+  i,
+  w,
+  state,
+  p = 0.7,
+  readyAge = DONE,
+  flat = false,
+}) => {
   const m = MINIS[i];
   const inner = w - 28;
   const s = inner / MW;
   return (
-    <Card w={w} pad={14} r={28}>
+    <Card w={w} pad={14} r={28} style={flat ? { boxShadow: "none" } : undefined}>
       <Scaled s={s} w={MW} h={MH}>
         <m.Mini />
       </Scaled>
@@ -673,17 +718,19 @@ export const WorkTile: React.FC<{ i: number; w: number; state: "done" | "making"
         <span style={{ width: 12, height: 12, borderRadius: 6, backgroundImage: TONES[m.tone].base }} />
         <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em" }}>{m.label}</div>
         <div style={{ flex: 1 }} />
-        {state === "done" ? (
-          <Status fg="#067647" bg="#dcfae6" size={15}>
-            <Check size={15} weight="bold" style={{ marginRight: 5 }} />
-            Ready
-          </Status>
+        {state === "done" || p >= 1 ? (
+          <div style={pop(readyAge, 0, 0.3)}>
+            <Status fg="#067647" bg="#dcfae6" size={15}>
+              <Check size={15} weight="bold" style={{ marginRight: 5 }} />
+              Ready
+            </Status>
+          </div>
         ) : (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <div style={{ width: 54, height: 6, borderRadius: 3, background: K.mist, overflow: "hidden" }}>
-              <div style={{ width: "70%", height: "100%", backgroundImage: TONES[m.tone].base }} />
+              <div style={{ width: `${p * 100}%`, height: "100%", backgroundImage: TONES[m.tone].base }} />
             </div>
-            <div style={{ fontSize: 15, fontWeight: 600, color: K.muted }}>70%</div>
+            <div style={{ fontSize: 15, fontWeight: 600, color: K.muted }}>{Math.round(p * 100)}%</div>
           </div>
         )}
       </div>
@@ -715,13 +762,13 @@ export const Browser: React.FC<{ w: number; h: number; children: React.ReactNode
 );
 
 /** The client's website, drawn at 800 wide: a dark hero, one photo, real copy. */
-export const SitePage: React.FC = () => {
+export const SitePage: React.FC<{ age?: number }> = ({ age = DONE }) => {
   const link: React.CSSProperties = { fontSize: 13.5, fontWeight: 500, letterSpacing: "-0.01em", color: "rgba(255,255,255,0.78)" };
   const btn: React.CSSProperties = { height: 44, padding: "0 21px", borderRadius: 22, fontSize: 14.5, fontWeight: 600, letterSpacing: "-0.015em", display: "flex", alignItems: "center", whiteSpace: "nowrap" };
   return (
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: NIGHT, color: "#ffffff" }}>
-      <Img src={staticFile("story/poppy.jpg")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "62% 50%" }} />
-      <div style={{ position: "absolute", left: 40, right: 34, top: 22, height: 36, display: "flex", alignItems: "center", gap: 26 }}>
+      <Img src={staticFile("story/poppy.jpg")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "62% 50%", transform: `scale(${lerp(1.22, 1, ease(age, 0, 70, EZ.out))})`, transformOrigin: "72% 45%" }} />
+      <div style={{ position: "absolute", left: 40, right: 34, top: 22, height: 36, display: "flex", alignItems: "center", gap: 26, opacity: ease(age, 8, 24, EZ.out) }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 17, fontWeight: 700, letterSpacing: "-0.03em" }}>
           <BrandMark size={28} />
           Your Brand
@@ -734,16 +781,15 @@ export const SitePage: React.FC = () => {
       </div>
       <div style={{ position: "absolute", left: 40, top: 58, bottom: 0, display: "flex", flexDirection: "column", justifyContent: "center" }}>
         <div style={{ fontSize: 66, fontWeight: 600, letterSpacing: "-0.055em", lineHeight: 0.96 }}>
-          Made to
-          <br />
-          stand out.
+          <div style={rise(age, 10, 40)}>Made to</div>
+          <div style={rise(age, 16, 40)}>stand out.</div>
         </div>
-        <div style={{ marginTop: 18, width: 300, fontSize: 16, fontWeight: 400, letterSpacing: "-0.012em", lineHeight: 1.45, color: "rgba(255,255,255,0.74)" }}>
+        <div style={{ marginTop: 18, width: 300, fontSize: 16, fontWeight: 400, letterSpacing: "-0.012em", lineHeight: 1.45, color: "rgba(255,255,255,0.74)", ...rise(age, 24) }}>
           Bold ideas grow in the hardest places. We help yours bloom.
         </div>
         <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
-          <div style={{ ...btn, background: "#ff6a13", color: "#1a0d04" }}>Get started</div>
-          <div style={{ ...btn, boxShadow: "inset 0 0 0 1.5px rgba(255,255,255,0.4)" }}>See our work</div>
+          <div style={{ ...btn, background: "#ff6a13", color: "#1a0d04", ...pop(age, 32, 0.5) }}>Get started</div>
+          <div style={{ ...btn, boxShadow: "inset 0 0 0 1.5px rgba(255,255,255,0.4)", ...pop(age, 37, 0.5) }}>See our work</div>
         </div>
       </div>
     </div>
@@ -757,8 +803,11 @@ export const Toast: React.FC<{ w: number; children: React.ReactNode }> = ({ w, c
   </div>
 );
 
-/** The brand's post as it looks in the feed, drawn at 390 × 852. */
-export const PhonePost: React.FC = () => (
+/**
+ * The brand's post as it looks in the feed, drawn at 390 × 852. `like`: frames
+ * since the post was double-tapped (negative: not yet).
+ */
+export const PhonePost: React.FC<{ like?: number; copy?: number }> = ({ like = DONE, copy = 1 }) => (
   <div style={{ width: "100%", height: "100%", background: "#ffffff", display: "flex", flexDirection: "column" }}>
     <div style={{ height: 50, padding: "8px 34px 0", display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 16, fontWeight: 700, letterSpacing: "-0.02em" }}>
       <span>9:41</span>
@@ -775,11 +824,18 @@ export const PhonePost: React.FC = () => (
     </div>
     <div style={{ height: 548, position: "relative", overflow: "hidden", background: "#1c1310", color: "#ffffff" }}>
       <Poppy w={840} x={-402} y={76} style={{ maskImage: "linear-gradient(180deg, transparent 0%, #000 22%)" }} />
-      <div style={{ position: "absolute", left: 22, top: 26, fontSize: 70, fontWeight: 600, letterSpacing: "-0.06em", lineHeight: 0.94 }}>Stand out.</div>
-      <div style={{ position: "absolute", left: 24, top: 104, fontSize: 17, fontWeight: 500, letterSpacing: "-0.015em", color: "rgba(255,255,255,0.78)" }}>The new look is here.</div>
+      <div style={{ position: "absolute", left: 22, top: 26, fontSize: 70, fontWeight: 600, letterSpacing: "-0.06em", lineHeight: 0.94, opacity: copy }}>Stand out.</div>
+      <div style={{ position: "absolute", left: 24, top: 104, fontSize: 17, fontWeight: 500, letterSpacing: "-0.015em", color: "rgba(255,255,255,0.78)", opacity: copy }}>The new look is here.</div>
+      {like >= 0 && like < 48 && (
+        <div style={{ position: "absolute", left: 0, right: 0, top: 206, display: "flex", justifyContent: "center", opacity: 1 - ease(like, 30, 46), transform: `translateY(${-26 * ease(like, 26, 48, EZ.in)}px) scale(${lerp(0.2, 1, sp(like, 0, 9, 190, 0.7))}) rotate(-8deg)` }}>
+          <Heart size={150} weight="fill" color="#ffffff" style={{ filter: "drop-shadow(0 14px 26px rgba(0,0,0,0.4))" }} />
+        </div>
+      )}
     </div>
     <div style={{ display: "flex", alignItems: "center", gap: 18, padding: "16px 18px 0" }}>
-      <Heart size={32} weight="fill" color="#ff4f6d" />
+      <div style={{ transform: `scale(${like < 0 ? 1 : lerp(0.4, 1, sp(like, 0, 8, 200, 0.7))})` }}>
+        <Heart size={32} weight={like < 0 ? "bold" : "fill"} color={like < 0 ? K.ink : "#ff4f6d"} />
+      </div>
       <ChatCircle size={31} weight="bold" color={K.ink} />
       <PaperPlaneTilt size={31} weight="bold" color={K.ink} />
     </div>

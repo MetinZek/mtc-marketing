@@ -20,7 +20,7 @@ export const PHOTOS: Record<PhotoName, { land: Photo | null; vert: Photo | null 
   desk: { land: { src: "story/desk-16x9.jpg", w: 1672, h: 941 }, vert: { src: "story/desk-9x16.jpg", w: 941, h: 1672 } },
   meadow: { land: { src: "story/meadow-16x9.jpg", w: 1672, h: 941 }, vert: { src: "story/meadow-9x16.jpg", w: 941, h: 1672 } },
   laptop: { land: { src: "story/laptop-16x9.jpg", w: 1672, h: 941, screen: { x: 432, y: 185, w: 807, h: 495, r: 2 } }, vert: { src: "story/laptop-9x16.jpg", w: 941, h: 1672, screen: { x: 168, y: 668, w: 604, h: 379, r: 2 } } },
-  phone: { land: { src: "story/phone-16x9.jpg", w: 1672, h: 941, screen: { x: 645, y: 45, w: 377, h: 824, r: 40, rot: -0.2 } }, vert: { src: "story/phone-9x16.jpg", w: 941, h: 1672, screen: { x: 304, y: 415, w: 339, h: 756, r: 37, rot: -0.1 } } },
+  phone: { land: { src: "story/phone-16x9.jpg", w: 1672, h: 941, screen: { x: 645, y: 45, w: 377, h: 824, r: 38, rot: -0.2 } }, vert: { src: "story/phone-9x16.jpg", w: 941, h: 1672, screen: { x: 304, y: 415, w: 339, h: 756, r: 35, rot: -0.1 } } },
 };
 
 export const usePhoto = (name: PhotoName): Photo | null => {
@@ -28,9 +28,15 @@ export const usePhoto = (name: PhotoName): Photo | null => {
   return v ? PHOTOS[name].vert : PHOTOS[name].land;
 };
 
+/** The black frame around both photographed screens. */
+const BEZEL = "#0d0b0b";
+const EDGE = 1.5;
+
 /**
  * A full-bleed photo. `zoom` pushes in around `focus` (0–1 of the photo).
  * `base` is the width the screen content is designed at; it is scaled to fit.
+ * `layer` draws that content on its own layer, that many times larger, so the
+ * text on the screen glides with a slow camera instead of ticking by pixels.
  */
 export const PhotoGround: React.FC<{
   photo: Photo;
@@ -39,9 +45,10 @@ export const PhotoGround: React.FC<{
   blur?: number;
   shade?: string;
   base?: number;
+  layer?: number | null;
   screen?: React.ReactNode;
   children?: React.ReactNode;
-}> = ({ photo, zoom = 1, focus = [0.5, 0.5], blur = 0, shade, base = 800, screen, children }) => {
+}> = ({ photo, zoom = 1, focus = [0.5, 0.5], blur = 0, shade, base = 800, layer = null, screen, children }) => {
   const { W, H } = useLay();
   const k = Math.max(W / photo.w, H / photo.h) * zoom;
   const left = (W - photo.w * k) * focus[0];
@@ -52,8 +59,14 @@ export const PhotoGround: React.FC<{
       <div style={{ position: "absolute", left, top, width: photo.w * k, height: photo.h * k }}>
         <Img src={staticFile(photo.src)} style={{ display: "block", width: "100%", height: "100%", filter: blur ? `blur(${blur}px)` : undefined, transform: blur ? "scale(1.02)" : undefined }} />
         {s && screen && (
-          <div style={{ position: "absolute", left: s.x * k, top: s.y * k, width: s.w * k, height: s.h * k, borderRadius: s.r * k, overflow: "hidden", background: "#ffffff", transform: `rotate(${s.rot ?? 0}deg)` }}>
-            <div style={{ position: "absolute", left: 0, top: 0, width: base, height: (base * s.h) / s.w, transform: `scale(${(s.w * k) / base})`, transformOrigin: "0 0" }}>{screen}</div>
+          // A dark plate a hair wider than the glass: the photographed screen is white, and would show as a bright line along the soft edge.
+          <div style={{ position: "absolute", left: s.x * k - EDGE, top: s.y * k - EDGE, width: s.w * k + EDGE * 2, height: s.h * k + EDGE * 2, borderRadius: s.r * k + EDGE, background: BEZEL, transform: `rotate(${s.rot ?? 0}deg)` }} />
+        )}
+        {s && screen && (
+          <div style={{ position: "absolute", left: s.x * k, top: s.y * k, width: s.w * k, height: s.h * k, borderRadius: s.r * k, overflow: "hidden", background: BEZEL, transform: `rotate(${s.rot ?? 0}deg)` }}>
+            <div style={{ position: "absolute", left: 0, top: 0, transform: `scale(${(s.w * k) / base / (layer ?? 1)})`, transformOrigin: "0 0", willChange: layer ? "transform" : undefined }}>
+              <div style={{ position: "relative", width: base, height: (base * s.h) / s.w, zoom: layer ?? 1 }}>{screen}</div>
+            </div>
             {/* The room's light on the glass, so the screen belongs to the photo. */}
             <div style={{ position: "absolute", inset: 0, background: "linear-gradient(125deg, rgba(255,244,222,0.2) 0%, rgba(255,244,222,0.05) 32%, rgba(255,255,255,0) 50%)" }} />
           </div>
