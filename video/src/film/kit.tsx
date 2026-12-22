@@ -6,18 +6,31 @@ import { cl, ease, EZ, lerp, sp, wave } from "../hire/kit";
 export { cl, ease, EZ, lerp, sp, spline, wave } from "../hire/kit";
 
 /*
- * The film's motion language, taken from the client's reference:
- *  - things arrive with a small bounce (~0.4 s) and never quite stop,
- *  - the camera eases in and out, pulls back a touch before it moves,
- *  - a click presses 8% deep and springs back,
- *  - words land one by one in an accent colour, then settle.
+ * The film's motion language, measured on the client's reference frame by frame:
+ *  - the camera moves in speed ramps: it stirs, rushes for a few frames, lands long and soft,
+ *  - a scene changes in the middle of a rush, and both sides of the change go the same way,
+ *  - the next ramp stirs while the last one is still landing, so nothing ever stands still,
+ *  - nothing goes in a straight line: camera, hand and cards all travel on arcs,
+ *  - things land with a tilt and swing back; words arrive one by one in an accent colour.
  */
 
-/** Slow start, quick middle, long soft landing: every camera move. */
+/** Slow start, quick middle, long soft landing: for the small moves inside a scene. */
 export const CAM = Easing.bezier(0.66, 0, 0.16, 1);
 
-/** The same, calmer: for the deep moves, into something and through it. */
-export const GLIDE = Easing.bezier(0.5, 0, 0.25, 1);
+/** The camera's speed ramp. At its peak it is eight times quicker than on average. */
+export const RAMP = Easing.bezier(0.84, 0, 0.08, 1);
+const RUSH = 0.468; // where in the ramp that peak is
+
+/** A ramp that is quickest on frame `at` and lasts `d` frames, 0 → 1. */
+export const ramp = (f: number, at: number, d = 104) => ease(f, at - d * RUSH, at + d * (1 - RUSH), RAMP);
+/** The frames on which that ramp stirs and comes to rest. */
+export const span = (at: number, d = 104): [number, number] => [Math.floor(at - d * RUSH), Math.ceil(at + d * (1 - RUSH))];
+
+/** How a hand travels: off slowly, quick on the way, settling a touch past the spot. */
+export const HAND = Easing.bezier(0.55, 0, 0.16, 1.18);
+
+/** Comes in leaning over by `deg`; from frame `at` it swings upright and a little past, less each time. */
+export const lean = (f: number, at: number, deg: number) => deg * (1 - (f < at ? 0 : sp(f, at, 6, 90, 1)));
 
 /** 1 → 0.92 → 1.02 → 1: the reference's click. */
 export const click = (f: number, at: number, depth = 0.08) => {
@@ -128,14 +141,73 @@ export const Pointer: React.FC<{ x: number; y: number; s: number; o: number; rot
 export const zoom = (a: number, b: number, t: number) => Math.exp(lerp(Math.log(a), Math.log(b), t));
 
 export type View = { x: number; y: number; z: number };
-/** From one framing to another in a straight line, however deep the zoom. */
+export type Rig = View & { rot: number };
+/** From one framing to another, however deep the zoom, with the target keeping its course. */
 export const dolly = (a: View, b: View, t: number): View => {
   const z = zoom(a.z, b.z, t);
   const u = Math.abs(a.z - b.z) < 1e-6 ? t : (1 / a.z - 1 / z) / (1 / a.z - 1 / b.z);
   return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z };
 };
 
-type Point = { x: number; y: number };
+/**
+ * One move of the camera: a ramp to the next framing. `swing` is how far it swings
+ * out on the way, in frame pixels; `roll` how far it leans over while it does, in
+ * degrees; `rot` turns it for good.
+ */
+export type Move = Partial<View> & { at: number; d?: number; swing?: [number, number]; roll?: number; rot?: number };
+
+/** A camera that flows through its moves. They overlap: each stirs while the one before is still landing. */
+export const rig = (f: number, from: View, moves: Move[]): Rig => {
+  const cam = { x: from.x, y: from.y, rot: 0 };
+  let a = from;
+  let turned = 0;
+  let depth = Math.log(from.z);
+  let sx = 0;
+  let sy = 0;
+  for (const m of moves) {
+    const b = { x: m.x ?? a.x, y: m.y ?? a.y, z: m.z ?? a.z };
+    const t = ramp(f, m.at, m.d);
+    const arc = Math.sin(Math.PI * t);
+    const now = dolly(a, b, t);
+    cam.x += now.x - a.x;
+    cam.y += now.y - a.y;
+    depth += Math.log(now.z / a.z);
+    sx += (m.swing?.[0] ?? 0) * arc;
+    sy += (m.swing?.[1] ?? 0) * arc;
+    cam.rot += (m.roll ?? 0) * arc + ((m.rot ?? turned) - turned) * t;
+    turned = m.rot ?? turned;
+    a = b;
+  }
+  const z = Math.exp(depth);
+  return { x: cam.x + sx / z, y: cam.y + sy / z, z, rot: cam.rot };
+};
+
+/** What a camera at rest still does: it floats along a slow loop. `W` is the frame's width. */
+export const float = (cam: Rig, f: number, W: number, amt = 1): Rig => ({
+  x: cam.x + ((wave(f, 410, 0.0042) + wave(f, 267, 0.0018, 0.3)) * W * amt) / cam.z,
+  y: cam.y + ((wave(f, 350, 0.0036, 0.25) + wave(f, 233, 0.0016, 0.6)) * W * amt) / cam.z,
+  z: cam.z * (1 + wave(f, 590, 0.005, 0.1) * amt),
+  rot: cam.rot + wave(f, 470, 0.2, 0.4) * amt,
+});
+
+/** A push that goes on under everything else, from frame `a` to `b`: 1 → 1 + `by`. */
+export const creep = (f: number, a: number, b: number, by: number) => Math.pow(1 + by, ease(f, a, b, Easing.bezier(0.37, 0, 0.63, 1)));
+
+export type Point = { x: number; y: number };
+/** Where a camera shows a point, in a frame `W` × `H`. */
+export const seen = (p: Point, cam: Rig, W: number, H: number): Point => {
+  const a = (cam.rot * Math.PI) / 180;
+  const x = (p.x - cam.x) * cam.z;
+  const y = (p.y - cam.y) * cam.z;
+  return { x: W / 2 + x * Math.cos(a) - y * Math.sin(a), y: H / 2 + x * Math.sin(a) + y * Math.cos(a) };
+};
+
+/** Part of the way from a to b, on an arc that swings out by `bow` of the distance. */
+export const bend = (a: Point, b: Point, t: number, bow = 0.16): Point => {
+  const s = bow * Math.sin(Math.PI * cl(t));
+  return { x: lerp(a.x, b.x, t) - (b.y - a.y) * s, y: lerp(a.y, b.y, t) + (b.x - a.x) * s };
+};
+
 /** Watches a moving point the way a camera operator does: a little late, and smoother. */
 export const follow = (at: (f: number) => Point, f: number, lag = 10): Point => {
   let x = 0;
@@ -180,34 +252,6 @@ export const Window: React.FC<{ box: Box; s: number; o?: number; blur?: number; 
   );
 };
 
-/** A page pulled aside by the hand: `REACH` of its width with the finger, the rest on its own. */
-const REACH = 0.42;
-const DRAG = 24;
-const COAST = 42;
-const PULL = (2 * REACH) / DRAG; // the speed at which the finger lets go
-/** How far the page has gone, 0 → 1. It is halfway 27 frames after the grab. */
-export const swiped = (f: number, grab: number) => {
-  const t = f - grab;
-  if (t <= 0) return 0;
-  if (t < DRAG) return REACH * (t / DRAG) ** 2;
-  const u = Math.min(1, (t - DRAG) / COAST);
-  return (2 * u ** 3 - 3 * u ** 2 + 1) * REACH + (u ** 3 - 2 * u ** 2 + u) * COAST * PULL + (3 * u ** 2 - 2 * u ** 3);
-};
-export const HALFWAY = 27;
-
-/**
- * The hand that does it, in page widths and frames: comes in from (fx, fy) away,
- * presses, takes the page along and lifts off.
- */
-export const swiper = (f: number, grab: number, W: number, from: Point) => {
-  const t = f - grab;
-  const come = 1 - ease(f, grab - 56, grab - 6, EZ.soft);
-  const out = Math.max(0, t - DRAG);
-  const gone = t < DRAG ? swiped(f, grab) : REACH + PULL * 5 * (1 - Math.exp(-out / 5));
-  const down = ease(f, grab - 7, grab - 1) * (1 - ease(f, grab + DRAG - 1, grab + DRAG + 7));
-  return { x: come * from.x - gone * W, y: come * from.y - 26 * ease(out, 0, 16, EZ.out), s: 1 - 0.12 * down, down, o: f < grab - 56 ? 0 : 1 - ease(out, 3, 15) };
-};
-
 /** A full-bleed photo under a camera of its own. */
 export const Shot: React.FC<{
   photo: Photo;
@@ -215,6 +259,7 @@ export const Shot: React.FC<{
   at?: [number, number];
   look?: [number, number];
   move?: [number, number];
+  rot?: number;
   blur?: number;
   o?: number;
   base?: number;
@@ -223,11 +268,11 @@ export const Shot: React.FC<{
   layer?: number | null;
   screen?: React.ReactNode;
   children?: React.ReactNode;
-}> = ({ photo, z = 1, at = [0, 0], look = at, move = [0, 0], blur = 0, o = 1, base, fit, focus, layer, screen, children }) => (
+}> = ({ photo, z = 1, at = [0, 0], look = at, move = [0, 0], rot = 0, blur = 0, o = 1, base, fit, focus, layer, screen, children }) => (
   <AbsoluteFill
     style={{
       transformOrigin: "0 0",
-      transform: `translate(${at[0] + move[0]}px, ${at[1] + move[1]}px) scale(${z}) translate(${-look[0]}px, ${-look[1]}px)`,
+      transform: `translate(${at[0] + move[0]}px, ${at[1] + move[1]}px) rotate(${rot}deg) scale(${z}) translate(${-look[0]}px, ${-look[1]}px)`,
       filter: blur > 0.3 ? `blur(${(blur / z).toFixed(2)}px)` : undefined,
       opacity: o,
     }}
@@ -239,8 +284,8 @@ export const Shot: React.FC<{
 );
 
 /**
- * Pops in on a spring and keeps drifting. `out` sends it off again, a little
- * faster than it came.
+ * Pops in on a spring, from (dx, dy) away and on an arc, and keeps drifting. `out`
+ * sends it off again, quicker than it came.
  */
 export const Pop: React.FC<{
   f: number;
@@ -263,10 +308,11 @@ export const Pop: React.FC<{
   const q = out === undefined ? 0 : ease(f, out, out + 12, EZ.in);
   if (q >= 1) return null;
   const a = f - at;
+  const to = bend({ x: x + dx, y: y + dy }, { x, y }, p, 0.3);
   return (
     <Put
-      x={x + (1 - p) * dx}
-      y={y + (1 - p) * dy + wave(a, 250, drift)}
+      x={to.x + wave(a, 330, drift * 0.7)}
+      y={to.y + wave(a, 250, drift)}
       rot={rot + (1 - p) * spin + wave(a, 310, drift * 0.18)}
       s={s * lerp(from, 1, p) * (1 - 0.3 * q)}
       style={{ opacity: ease(f, at, at + 6, EZ.out) * (1 - q) }}
@@ -294,7 +340,8 @@ export const Word: React.FC<{ f: number; at: number; fresh?: string; color?: str
         display: "inline-block",
         whiteSpace: "pre",
         opacity: ease(f, at, at + 8, EZ.out),
-        transform: `translateY(${((1 - p) * dy).toFixed(4)}em)`,
+        transform: `translateY(${((1 - p) * dy).toFixed(4)}em) rotate(${((1 - p) * 5).toFixed(3)}deg)`,
+        transformOrigin: "0 100%",
         willChange: "transform",
         filter: b > 0.3 && f >= at ? `blur(${b.toFixed(2)}px)` : undefined,
         color: fresh && color ? interpolateColors(cl((f - at - 7) / 18), [0, 1], [fresh, color]) : color,

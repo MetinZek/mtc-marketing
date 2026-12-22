@@ -5,13 +5,14 @@ import { useLay } from "../design/story/lay";
 import { COVER, Inbox, Interviews, JobPost } from "../design/story/ui";
 import { TYPE } from "../design/tokens";
 import { Hook } from "./Hook";
-import { CAM, dolly, ease, EZ, lerp, Look, Put, Shot, sp, View, wave, Words, zoom } from "./kit";
+import { bend, creep, ease, EZ, float, lean, lerp, Look, Put, ramp, rig, Shot, sp, span, View, wave, Words, zoom } from "./kit";
 import { FILM } from "./photos";
 import { T } from "./time";
 
-/** The camera backs off from the chairs, waits on the job post, and backs off again. */
-const B = { back: T.pain - 24, near: T.pain + 48, off: T.pain + 108, wide: T.pain + 164 };
-export const PAIN_IN = B.back;
+/** The camera backs off from the chairs to the job post, and backs off again: when each rush peaks. */
+const B = { post: T.pain, wide: T.pain + 80 };
+const BACK = 100;
+export const PAIN_IN = span(B.post, BACK)[0];
 
 /**
  * One long pull-back. The four chairs turn out to be the picture on a job post,
@@ -20,15 +21,19 @@ export const PAIN_IN = B.back;
 export const Pain: React.FC<{ f: number }> = ({ f }) => {
   const { v, W, H, cx } = useLay();
   const job = v ? { x: 540, y: 1010, s: 0.98 } : { x: 960, y: 772, s: 1 };
-  const post = f - B.near;
+  const post = f - B.post;
 
   // At first the picture is the whole frame: the camera is only too close to see the rest.
   const full: View = { x: job.x, y: job.y + COVER.dy * job.s, z: W / (COVER.w * job.s) };
-  const near: View = v ? { x: job.x, y: job.y + (H / 2 - 730) / 1.4, z: 1.4 } : { x: job.x, y: job.y, z: 1.58 };
-  const back = ease(f, B.back, B.near, CAM);
-  const off = ease(f, B.off, B.wide, CAM);
-  const cam = off > 0 ? dolly(near, { x: W / 2, y: H / 2, z: 1 }, off) : dolly(full, near, back);
-  const z = cam.z * (1 + 0.05 * back * (1 - ease(f, B.near - 24, T.logo + 30, (t) => t)));
+  const near: View = v ? { x: job.x, y: job.y + (H / 2 - 730) / 1.52, z: 1.52 } : { x: job.x, y: job.y - 6, z: 1.7 };
+  const back = ramp(f, B.post, BACK);
+  const off = ramp(f, B.wide);
+  const base = rig(f, full, [
+    { at: B.post, d: BACK, ...near, swing: v ? [-46, 20] : [-90, 16], roll: -2.6 },
+    { at: B.wide, x: W / 2, y: H / 2, z: 1.03, swing: v ? [70, -30] : [130, -26], roll: 2.2 },
+  ]);
+  const cam = float({ ...base, z: base.z / creep(f, B.post, T.logo + 30, 0.05) }, f, W, back);
+  const z = cam.z;
 
   // The picture starts in the frame's own shape and closes to the card's, settling on the chairs.
   const k = COVER.w / W;
@@ -53,46 +58,47 @@ export const Pain: React.FC<{ f: number }> = ({ f }) => {
     </div>
   );
 
-  // The rest of the pile slides out from behind the job post.
+  // The rest of the pile swings out from behind the job post, one to each side.
   const card = (start: number, to: { x: number; y: number; rot: number }, s: number, body: (age: number) => React.ReactNode) => {
     if (f < start) return null;
-    const p = sp(f, start, 17, 90, 0.9);
+    const p = sp(f, start, 12, 105, 0.9);
     const a = f - start;
+    const at = bend(job, to, p, to.x < job.x ? 0.34 : -0.34);
     return (
-      <Put x={lerp(job.x, to.x, p)} y={lerp(job.y, to.y, p) + wave(a, 260, 3)} rot={lerp(0, to.rot, p) + wave(a, 320, 0.35)} s={s * lerp(0.8, 1, p)} style={{ opacity: ease(f, start, start + 6, EZ.out) }}>
-        {body(a - 6)}
+      <Put x={at.x + wave(a, 340, 4)} y={at.y + wave(a, 260, 5)} rot={to.rot - lean(f, start, to.rot * 1.9) + wave(a, 320, 0.5)} s={s * lerp(0.72, 1, p)} style={{ opacity: ease(f, start, start + 5, EZ.out) }}>
+        {body(a - 4)}
       </Put>
     );
   };
 
   // The 99+ badge lands and knocks the card a little.
-  const hit = post - 26;
-  const jolt = hit < 0 ? 0 : Math.exp(-hit / 9) * Math.sin(hit * 0.5) * 1.3;
-  const dizzy = T.pain + 196;
+  const hit = post - 52;
+  const jolt = hit < 0 ? 0 : Math.exp(-hit / 11) * Math.sin(hit * 0.42) * 2;
+  const dizzy = B.wide + 46;
   return (
     <AbsoluteFill>
-      <Shot photo={v ? FILM.desk.vert : FILM.desk.land} z={1.05 + (z - 1) * 0.3} at={[cx, H / 2]} blur={7 * (1 - off)} />
+      <Shot photo={v ? FILM.desk.vert : FILM.desk.land} z={1.07 + Math.max(0, z - 1) * 0.3} at={[cx, H / 2]} look={[cx + (cam.x - W / 2) * 0.3, H / 2 + (cam.y - H / 2) * 0.12]} rot={cam.rot * 0.4} blur={7 * (1 - off)} />
       <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(38,14,2,0.56) 0%, rgba(38,14,2,0.26) 55%, rgba(38,14,2,0.14) 100%)", opacity: lerp(0.6, 1, off) }} />
-      <Look x={cam.x} y={cam.y} z={z} ax={W / 2} ay={H / 2}>
+      <Look x={cam.x} y={cam.y} z={z} ax={W / 2} ay={H / 2} rot={cam.rot}>
         <Put x={cx} y={v ? 492 : 284}>
           <Words
             f={f}
-            at={v ? [B.off + 34, B.off + 50, B.off + 62] : [B.off + 34, B.off + 54]}
-            every={7}
+            at={v ? [B.wide + 1, B.wide + 16, B.wide + 24] : [B.wide + 1, B.wide + 18]}
+            every={6}
             lines={v ? [["Hiring", "is", "a"], ["full-time"], ["job."]] : [["Hiring", "is", "a"], ["full-time", "job."]]}
             color="#ffffff"
             fresh="#ffb27a"
             style={{ ...TYPE.hero, fontSize: v ? 158 : 164, textShadow: "0 4px 40px rgba(40,14,0,0.5)" }}
           />
         </Put>
-        {card(B.off + 6, v ? { x: 292, y: 1022, rot: -8 } : { x: 536, y: 806, rot: -7 }, v ? 0.92 : 1, (a) => (
+        {card(B.wide - 9, v ? { x: 292, y: 1022, rot: -8 } : { x: 536, y: 806, rot: -7 }, v ? 0.92 : 1, (a) => (
           <Interviews age={a} />
         ))}
-        {card(B.off + 16, v ? { x: 796, y: 1034, rot: 7 } : { x: 1384, y: 806, rot: 6 }, v ? 0.92 : 1, (a) => (
+        {card(B.wide - 2, v ? { x: 796, y: 1034, rot: 7 } : { x: 1384, y: 806, rot: 6 }, v ? 0.92 : 1, (a) => (
           <Inbox age={a} />
         ))}
-        <Put x={job.x} y={job.y} rot={jolt} s={job.s} q={f < B.near - 14 ? null : 2}>
-          <JobPost age={post + 30} cover={cover} coverH={open} />
+        <Put x={job.x} y={job.y} rot={jolt} s={job.s} q={z > 2.4 ? null : 2}>
+          <JobPost age={post + 4} cover={cover} coverH={open} />
         </Put>
         {f >= dizzy && (
           <Put

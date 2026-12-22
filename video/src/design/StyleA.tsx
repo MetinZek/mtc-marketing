@@ -1,6 +1,6 @@
 import React from "react";
 import { Check } from "@phosphor-icons/react";
-import { useCurrentFrame } from "remotion";
+import { interpolateColors, useCurrentFrame } from "remotion";
 import { cl, ease, EZ, sp } from "../hire/kit";
 import { AppIcon, EmojiSticker, Frame, Hand, Lines, Logo, Place, RoleBadge, Sticker } from "./parts";
 import { K, ROLES, TYPE } from "./tokens";
@@ -73,10 +73,13 @@ const Pain: React.FC = () => (
 /**
  * The MTC project card. In the film `age` (frames since it opened) builds it up:
  * rows slide in, each role gets its check at `checksAt`, and the count follows.
- * Left out, the card is complete.
+ * Left out, the card is complete. With `over` (0–1 a row: how much the pointer is
+ * on it) the rows light up under the pointer and stay selected.
  */
 export const TeamCard: React.FC<{
   age?: number;
+  w?: number;
+  over?: number[];
   checksAt?: number[];
   press?: number;
   tilt?: number;
@@ -84,7 +87,7 @@ export const TeamCard: React.FC<{
   icon?: number;
   flat?: boolean;
   button?: React.ReactNode;
-}> = ({ age = 9999, checksAt = [26, 38, 50, 62], press = 1, tilt = 0, label = 1, icon = 1, flat = false, button }) => {
+}> = ({ age = 9999, w = 720, over, checksAt = [26, 38, 50, 62], press = 1, tilt = 0, label = 1, icon = 1, flat = false, button }) => {
   const ready = checksAt.filter((at) => age >= at).length;
   const last = checksAt.filter((at) => age >= at).pop() ?? -99;
   const bump = 1 + 0.09 * (1 - cl((age - last) / 14)) * (ready ? 1 : 0);
@@ -92,7 +95,7 @@ export const TeamCard: React.FC<{
   return (
     <div
       style={{
-        width: 720,
+        width: w,
         padding: 40,
         borderRadius: 36,
         background: "#ffffff",
@@ -133,24 +136,30 @@ export const TeamCard: React.FC<{
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {ROLES.map((r, i) => {
           const p = sp(age, 4 + i * 5, 15, 150, 0.8);
-          const c = age >= checksAt[i] ? sp(age, checksAt[i], 10, 190, 0.7) : 0;
+          const since = age - checksAt[i];
+          const c = since >= 0 ? sp(age, checksAt[i], 10, 190, 0.7) : 0;
+          const lit = over ? Math.max(over[i], 0.62 * cl(since / 10)) : 0;
+          const nod = over && since >= 0 ? 13 * Math.exp(-since / 10) * Math.sin(since * 0.42) : 0;
           return (
             <div
               key={r.label}
               style={{
                 height: 88,
                 borderRadius: 22,
-                background: K.mist,
+                background: interpolateColors(lit, [0, 1], [K.mist, "#dfecff"]),
+                boxShadow: lit > 0 ? `inset 0 0 0 2.5px rgba(41,140,255,${(0.85 * lit).toFixed(3)})` : undefined,
                 display: "flex",
                 alignItems: "center",
                 padding: "0 22px",
                 gap: 20,
                 opacity: ease(age, 4 + i * 5, 14 + i * 5, EZ.out),
-                transform: `translateY(${(1 - p) * 34}px)`,
+                transform: `translateY(${(1 - p) * 34}px) scale(${1 + 0.022 * (over?.[i] ?? 0)})`,
                 willChange: "transform",
               }}
             >
-              <RoleBadge tone={r.tone} size={52} />
+              <div style={{ transform: nod ? `rotate(${nod.toFixed(3)}deg)` : undefined }}>
+                <RoleBadge tone={r.tone} size={52} />
+              </div>
               <div style={{ fontSize: 28, fontWeight: 600, letterSpacing: "-0.02em" }}>{r.label}</div>
               <div style={{ flex: 1 }} />
               <div style={{ fontSize: 21, fontWeight: 500, color: K.muted, opacity: cl(c * 1.4) }}>Included</div>

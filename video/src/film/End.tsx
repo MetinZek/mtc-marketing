@@ -4,13 +4,14 @@ import { AbsoluteFill } from "remotion";
 import { EmojiSticker, Logo } from "../design/parts";
 import { useLay } from "../design/story/lay";
 import { K, TYPE } from "../design/tokens";
-import { cursor } from "../hire/kit";
-import { cl, click, ease, EZ, GLIDE, lerp, Pointer, Pop, Put, Shot, sp, wave, Words } from "./kit";
+import { bend, cl, click, creep, ease, EZ, float, HAND, lerp, Look, Pointer, Pop, Put, ramp, Shot, sp, wave, Words } from "./kit";
 import { GlassButton } from "./Glass";
 import { FILM } from "./photos";
 import { T } from "./time";
 
-const B = { rise: T.end - 38, far: T.end + 14, less: T.end + 26, more: T.end + 52, logo: T.end + 90, cta: T.end + 112, url: T.end + 134, hand: T.end + 142, click: T.end + 194 };
+/** The camera is still rushing up as space comes into view. Then the promise, the logo, and one button; at the end it leans in on that. */
+const B = { rise: T.end + 3, far: T.end + 12, less: T.end + 18, more: T.end + 42, logo: T.end + 70, cta: T.end + 86, url: T.end + 100, hand: T.end + 96, near: T.end + 138, click: T.end + 148 };
+const RISE = 116;
 
 /** A few extra stars that breathe. */
 const STARS = Array.from({ length: 46 }, (_, i) => ({
@@ -23,7 +24,7 @@ const STARS = Array.from({ length: 46 }, (_, i) => ({
 
 /** The rocket, far away now, on its way up past the title. */
 const FarRocket: React.FC<{ f: number; W: number; H: number; v: boolean }> = ({ f, W, H, v }) => {
-  const t = ease(f, B.far, B.far + 84, EZ.soft);
+  const t = ease(f, B.far, B.far + 80, EZ.soft);
   if (t <= 0 || t >= 1) return null;
   const a = { x: W * 0.52, y: H * (v ? 0.76 : 0.79) };
   const b = { x: W * (v ? 0.93 : 0.84), y: H * (v ? 0.6 : 0.62) };
@@ -72,35 +73,37 @@ const FarRocket: React.FC<{ f: number; W: number; H: number; v: boolean }> = ({ 
 export const End: React.FC<{ f: number }> = ({ f }) => {
   const { v, W, H, cx } = useLay();
   const photo = v ? FILM.earth.vert : FILM.earth.land;
-  const rise = ease(f, B.rise, B.rise + 104, GLIDE);
-  const z = lerp(2.1, 1.035, rise) - 0.03 * ease(f, B.rise + 80, T.total, (t) => t);
+  const rise = ramp(f, B.rise, RISE);
+  const z = lerp(2.3, 1.075, rise) / creep(f, T.end + 30, T.total + 20, 0.03);
+  const sway = W * 0.03 * Math.sin(Math.PI * rise) + wave(f, 520, W * 0.005);
   // The horizon, and the sun on it: low in the frame in the end, higher and closer before.
   const line = H * (v ? 0.765 : 0.788);
   const sun = { x: W * 0.505, y: lerp(H * 0.5, line * 1.035, rise) + (line * z - line * 1.035) * ease(rise, 0.98, 1, (t) => t) };
   const press = click(f, B.click);
   const after = f - B.click - 5;
-  const glow = 0.42 * ease(f, B.rise + 30, B.rise + 104) + (after > 0 ? 0.58 * ease(after, 0, 16, EZ.out) * (1 - 0.45 * ease(after, 24, 80)) : 0);
+  const glow = 0.42 * ease(f, T.end - 10, T.end + 60) + (after > 0 ? 0.58 * ease(after, 0, 16, EZ.out) * (1 - 0.45 * ease(after, 24, 80)) : 0);
   const near = ease(f, B.click - 12, B.click - 4);
   const size = v ? 34 : 32;
   const bw = Math.round(size * 11.6);
 
   const cta = v ? { x: cx, y: 906 } : { x: cx - 158, y: 742 };
-  const h = cursor(f, [
-    { f: B.hand, x: cta.x + (v ? 420 : 620), y: H + 60 },
-    { f: B.click - 7, x: cta.x + (v ? 160 : 122), y: cta.y + 14 },
-    { f: B.click + 60, x: cta.x + (v ? 164 : 128), y: cta.y + 20 },
-  ]);
+  // The hand swings in from below, presses, and drifts on.
+  const h = bend({ x: cta.x + (v ? 470 : 760), y: H + (v ? -260 : 90) }, { x: cta.x + (v ? 160 : 122), y: cta.y + 14 }, ease(f, B.hand, B.click - 6, HAND), v ? 0.3 : 0.26);
+  const gone = ease(f, B.click + 10, B.click + 90, EZ.inOut);
+  // The words float in front of the stars; the last move is a lean towards the button.
+  const lean = ramp(f, B.near, 96);
+  const front = float({ x: cx + (v ? 0 : 0.008 * W) * lean, y: H / 2 + (v ? -0.03 : 0.03) * H * lean + 30 * Math.sin(Math.PI * lean), z: (0.97 + 0.03 * ease(f, B.less, B.near)) * creep(f, B.near + 20, T.total + 40, 0.03) * (1 + (v ? 0.075 : 0.085) * lean), rot: 0.6 * Math.sin(Math.PI * lean) }, f, W, 0.9);
   const ring = after > 0 && after < 36 ? ease(after, 0, 36, EZ.out) : 0;
 
   return (
     <AbsoluteFill style={{ background: "#02030d" }}>
-      <Shot photo={photo} z={z} at={[cx, sun.y]} look={[cx, line]} />
+      <Shot photo={photo} z={z} at={[cx + sway, sun.y]} look={[cx, line]} />
       {STARS.map((s, i) => (
         <div
           key={i}
           style={{
             position: "absolute",
-            left: s.x * W,
+            left: s.x * W + sway * (0.3 + s.r * 0.2),
             top: (s.y - 0.2 * (0.4 + s.r * 0.3) * (1 - rise)) * H,
             width: s.r * 2,
             height: s.r * 2,
@@ -113,7 +116,7 @@ export const End: React.FC<{ f: number }> = ({ f }) => {
       <div
         style={{
           position: "absolute",
-          left: sun.x - W * (v ? 0.95 : 0.55),
+          left: sun.x + sway - W * (v ? 0.95 : 0.55),
           top: sun.y - W * (v ? 0.62 : 0.34),
           width: W * (v ? 1.9 : 1.1),
           height: W * (v ? 1.24 : 0.68),
@@ -123,18 +126,19 @@ export const End: React.FC<{ f: number }> = ({ f }) => {
         }}
       />
       <FarRocket f={f} W={W} H={H} v={v} />
+      <Look x={front.x} y={front.y} z={front.z} ax={cx} ay={H / 2} rot={front.rot}>
       <Put x={cx} y={v ? 470 : 326}>
         <Words
           f={f}
           at={[B.less, B.more]}
-          every={9}
+          every={7}
           lines={[["Hire", "less."], [{ t: "Grow", c: "#6ea4ff", fresh: "#ffffff" }, { t: "more.", c: "#6ea4ff", fresh: "#ffffff" }]]}
           color="#ffffff"
           fresh="#6ea4ff"
           style={{ ...TYPE.hero, fontSize: v ? 140 : 190 }}
         />
       </Put>
-      <Pop f={f} at={B.logo} x={cx} y={v ? 728 : 592} from={0.5} dy={40} damping={11} drift={0}>
+      <Pop f={f} at={B.logo} x={cx} y={v ? 728 : 592} from={0.5} dx={-60} dy={60} spin={-7} damping={10} drift={2}>
         <Logo h={v ? 72 : 80} white />
       </Pop>
       {ring > 0 && (
@@ -142,7 +146,7 @@ export const End: React.FC<{ f: number }> = ({ f }) => {
           <div style={{ width: bw, height: size * 2.7, borderRadius: 999, border: "3px solid #8fb4ff", boxSizing: "border-box", opacity: 0.8 * (1 - ring) }} />
         </Put>
       )}
-      <Pop f={f} at={B.cta} x={cta.x} y={cta.y} from={0.4} dy={50} damping={10} drift={0}>
+      <Pop f={f} at={B.cta} x={cta.x} y={cta.y} from={0.4} dx={90} dy={70} spin={9} damping={9.5} drift={2}>
         <div style={{ transform: `scale(${press * (1 + 0.025 * near)})` }}>
           <GlassButton f={f} w={bw} h={Math.round(size * 2.7)} size={size} glow={cl(0.25 + near * 0.2 + (after > 0 ? glow - 0.4 : 0))} touch={{ at: B.click + 2, x: bw / 2 + (v ? 150 : 112) }}>
             Start a project
@@ -155,7 +159,8 @@ export const End: React.FC<{ f: number }> = ({ f }) => {
       <Put x={v ? cx : cx + 200} y={v ? 1018 : 742} style={{ opacity: ease(f, B.url, B.url + 14, EZ.out) }}>
         <div style={{ fontSize: size, fontWeight: 500, color: "rgba(255,255,255,0.86)", letterSpacing: "-0.015em", transform: `translate${v ? "Y" : "X"}(${(1 - sp(f, B.url, 14, 140, 0.8)) * (v ? 22 : -16)}px)` }}>mtcmarketing.co</div>
       </Put>
-      <Pointer x={h.x} y={h.y} s={(v ? 1.35 : 1.4) * lerp(1, 0.88, (1 - press) / 0.08)} o={f >= B.hand ? 1 : 0} />
+      <Pointer x={h.x + 26 * gone} y={h.y + 34 * gone + wave(f, 150, 2)} s={(v ? 1.5 : 1.5) * lerp(1, 0.88, (1 - press) / 0.08)} rot={-6 + 14 * (1 - ease(f, B.hand, B.click - 10, HAND))} o={f >= B.hand ? 1 : 0} />
+      </Look>
     </AbsoluteFill>
   );
 };
