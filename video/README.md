@@ -6,34 +6,40 @@ the frame number.
 
 ## The promo film (`src/film`)
 
-The hiring story, animated: 40 seconds, no sound yet. Cuts and accents sit on a half-second
-grid, so a track at 120 BPM lines up.
+The hiring story, animated: 32 seconds, no music yet. The quickest frame of every camera move
+sits on a half-second grid, so a track at 120 BPM lines up.
 
 - `MTC-Film-16x9`: 1920 × 1080, 60 fps
 - `MTC-Film-9x16`: 1080 × 1920, 60 fps
 
 | Scene | Seconds | What happens |
 | --- | --- | --- |
-| `Hook` | 0–4.5 | Four chairs drop into an empty room, one for each role you would have to hire |
-| `Pain` | 4.5–9 | The camera pulls back: the chairs are the picture on a job post with 214 applicants, then "Hiring is a full-time job." |
-| `Turn` | 9–16.5 | The desk goes away and the MTC logo lands, whole. "One team. Four disciplines." over the meadow, the hand picks the team and the camera follows it down to the glass "Start a project" button, which opens into the next scene |
-| `Steps` | 16.5–25.5 | Discover, Define, Create: one card a page, swiped by the hand. It taps the post and the camera goes into its picture |
-| `Phone` | 25.5–29 | The post in a real hand, a like, a message, one more swipe |
-| `Launch` | 29–35 | The site is live on a laptop, the rocket pulls the camera through the clouds, "Everything you need. One team." |
-| `End` | 35–40 | Space: "Hire less. Grow more.", the logo, "Start a project", mtcmarketing.co |
+| `Hook` | 0–3.5 | Four chairs drop into an empty room, one for each role you would have to hire |
+| `Pain` | 3.5–6.5 | The camera pulls back: the chairs are the picture on a job post with 214 applicants, then "Hiring is a full-time job." |
+| `Turn` | 6.5–12 | The desk goes away and the MTC logo lands, whole. "One team. Four disciplines." over the meadow. The camera goes in close with the hand, the four roles select themselves as it passes over them, and one click on the glass "Start a project" button opens the next scene |
+| `Steps` | 12–20 | Discover, Define, Create, swiped by the hand. MTC speaks on the call and its voice runs out in rings, the hand ticks the last line of the plan, then taps the post and the camera dives into its picture |
+| `Phone` | 20–23 | Out of the same picture: the post in a real hand, a like, a message |
+| `Launch` | 23–28 | The site is live on a laptop, the rocket pulls the camera through the clouds, "Everything you need. One team." |
+| `End` | 28–32 | Space: "Hire less. Grow more.", the logo, "Start a project", mtcmarketing.co |
 
-Every cut keeps the direction of the move before it: back, back, in, in, sideways, up. Two
-shots that meet always scale the same way.
+How it moves, measured on the client's reference film:
+
+- The camera moves in speed ramps (`ramp`, `rig`): it stirs, rushes for a few frames, and lands
+  long and soft. The next ramp stirs while the last one is landing, so nothing ever stands still.
+- A scene changes in the middle of a rush, and both sides of the change go the same way.
+- Nothing goes in a straight line. The camera swings, the hand and the cards travel on arcs
+  (`bend`), the pages of the steps turn on a big wheel.
+- Things land with a tilt and swing back (`lean`, `Pop`).
 
 Scene starts live in `time.ts` and each scene's beats in its own `B`. `kit.tsx` holds the
-motion language (bounce, click, swipe, camera), `Glass.tsx` the glass button and `photos.ts` the client's photographs.
+motion language, `Glass.tsx` the glass button and `photos.ts` the client's photographs.
 Moving pieces go through `Put` or `Pop`, which give each one its own layer: without it Chrome
 lines text up with whole pixels, and slow moves tick instead of gliding.
 
-`scripts/film.mjs` renders it with real motion blur: frames where something moves are drawn
-several times across half a frame and averaged. A full run takes about 20 minutes on four
-cores. After an edit, `node scripts/film.mjs --redo=840-920` draws only those film frames
-again and keeps the rest from `out/film`.
+`scripts/film.mjs` renders it with real motion blur: a frame is drawn up to twelve times across
+half of its length, depending on how quick it is, and averaged. A full run takes about 30
+minutes on four cores. After an edit, `node scripts/film.mjs --redo=840-920` draws only those
+film frames again and keeps the rest from `out/film`.
 
 `scripts/voice.py` adds a voiceover: it reads the script in one take, starts each line on its
 scene, mixes it (tone, softer S sounds, even level, a little room) and writes

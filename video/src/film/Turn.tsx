@@ -135,7 +135,8 @@ export const Turn: React.FC<{ f: number }> = ({ f }) => {
           />
           {v ? (
             <Put x={cx} y={446} style={{ opacity: 1 - ease(near, 0.1, 0.6, (t) => t) }}>
-              <Words f={f} at={B.words} every={6} lines={[["One", "team."], ["Four", "disciplines."]]} color={K.ink} fresh={K.blue} style={{ ...TYPE.hero, fontSize: 92 }} />
+              {/* A little later here: the logo comes past first. */}
+              <Words f={f} at={B.words.map((t) => t + 10)} every={6} lines={[["One", "team."], ["Four", "disciplines."]]} color={K.ink} fresh={K.blue} style={{ ...TYPE.hero, fontSize: 92 }} />
             </Put>
           ) : (
             <Put x={150} y={594} ax={0}>

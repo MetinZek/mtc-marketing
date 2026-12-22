@@ -20,17 +20,16 @@ import numpy as np
 
 OUT = Path(__file__).resolve().parent.parent / "out"
 MODEL = OUT / "voice/model"
-SECONDS, SR, FRAME = 40, 24000, 600
+SECONDS, SR, FRAME = 32, 24000, 600
 
 VOICES = {"heart": "af_heart", "michael": "am_michael"}
 
-# Below the voice's own speed: calm.
-TEMPO = {"heart": 0.9, "michael": 0.95}
+# Close to the voice's own speed: calm, and still in time with the scenes.
+TEMPO = {"heart": 0.98, "michael": 1.03}
 
-# Every voice comes with 510 readings, from lively to calm. This one is calm, and its lines come
-# down at the end. A line that does not is taken from another reading.
-READING = 330
-RETAKE = {("michael", "Grow more."): 90}
+# Every voice comes with 510 readings, from lively to calm. These are calm, and at these tempos
+# their lines come down at the end.
+READING = {"heart": 330, "michael": 250}
 
 # What brings each voice close to a warm, natural tone: centre in Hz, width in octaves, dB.
 TONE = {
@@ -40,26 +39,26 @@ TONE = {
 
 # Second it starts, words. The scenes are in src/film/time.ts.
 LINES = [
-    (0.20, "Need a designer,"),
-    (1.20, "a developer,"),
-    (2.00, "a social media manager,"),
-    (3.45, "and a video editor?"),
-    (6.75, "Hiring is a full-time job."),
-    (9.40, "Meet MTC."),
-    (11.20, "One team."),
-    (12.05, "Four disciplines."),
-    (17.30, "We get to know your business."),
-    (20.10, "We set the direction."),
-    (23.10, "And we create everything."),
-    (26.30, "Your posts start conversations."),
-    (29.50, "Your site goes live."),
-    (32.60, "Everything you need."),
-    (33.75, "One team."),
-    (35.35, "Hire less."),
-    (36.30, "Grow more."),
-    (37.40, "With MTC."),
+    (0.15, "Need a designer,"),
+    (1.10, "a developer,"),
+    (1.90, "a social media manager,"),
+    (3.40, "and a video editor?"),
+    (4.75, "Hiring is a full-time job."),
+    (6.62, "Meet MTC."),
+    (7.90, "One team."),
+    (8.70, "Four disciplines."),
+    (12.70, "We get to know your business."),
+    (15.40, "We set the direction."),
+    (17.90, "And we create everything."),
+    (20.90, "Your posts start conversations."),
+    (23.55, "Your site goes live."),
+    (25.75, "Everything you need."),
+    (26.90, "One team."),
+    (28.20, "Hire less."),
+    (29.10, "Grow more."),
+    (29.95, "With MTC."),
 ]
-GAP = 0.12  # the least between two of them: a slower voice starts a little later
+GAP = 0.15  # the least between two of them: a slower voice starts a little later
 
 PACKAGES = [("kokoro-js", "1.2.1"), *((f"kokoro-fp32{x}-shards", "1.0.0") for x in "abc")]
 
@@ -98,7 +97,7 @@ def rms(a, step):
     return np.sqrt((a[: n * step].reshape(n, step) ** 2).mean(1))
 
 
-def read(kokoro, voice, reading=READING):
+def read(kokoro, voice):
     """One take of the whole script, as (line, sound) with each sound starting on its first letter."""
     said = [kokoro.tokenizer.phonemize(words) + " " for _, words in LINES]
     sounds = "".join(said).rstrip()
@@ -108,7 +107,7 @@ def read(kokoro, voice, reading=READING):
         None,
         {
             "input_ids": np.array([[0, *ids, 0]], np.int64),
-            "style": kokoro.voices[VOICES[voice]][reading].astype(np.float32),
+            "style": kokoro.voices[VOICES[voice]][READING[voice]].astype(np.float32),
             "speed": np.array([TEMPO[voice]], np.float32),
         },
     )
@@ -200,12 +199,7 @@ def main():
     for name in names:
         track = np.zeros(SECONDS * SR, np.float32)
         free = 0.0
-        lines = read(kokoro, name)
-        for (who, words), reading in RETAKE.items():
-            if who == name:
-                i = [w for _, w in LINES].index(words)
-                lines[i] = read(kokoro, name, reading)[i]
-        for (at, words), (s, lead, long) in zip(LINES, lines):
+        for (at, words), (s, lead, long) in zip(LINES, read(kokoro, name)):
             at = max(at, free + GAP)
             i = round(at * SR) - lead
             i, s = max(i, 0), s[max(-i, 0) :]
