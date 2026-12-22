@@ -88,6 +88,7 @@ export const Pain: React.FC<{ f: number }> = ({ f }) => {
             lines={v ? [["Hiring", "is", "a"], ["full-time"], ["job."]] : [["Hiring", "is", "a"], ["full-time", "job."]]}
             color="#ffffff"
             fresh="#ffb27a"
+            tilt={5}
             style={{ ...TYPE.hero, fontSize: v ? 158 : 164, textShadow: "0 4px 40px rgba(40,14,0,0.5)" }}
           />
         </Put>

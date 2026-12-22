@@ -5,9 +5,9 @@
 //   node scripts/film.mjs --redo=840-920     after an edit: draw only these film frames again
 //
 // A camera's shutter stays open for half of every frame. That half is sampled here: a frame
-// where something moves is drawn three times across it, a fast one six times, one in the
-// middle of a camera rush twelve times, and the samples are averaged. Drawn frames stay in
-// out/film, which is what makes --redo quick.
+// where something moves is drawn three times across it, a faster one more often, up to 48
+// times in the middle of a camera rush, and the samples are averaged. Paused on any frame,
+// the blur is smooth. Drawn frames stay in out/film, which is what makes --redo quick.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";
@@ -17,13 +17,16 @@ import { renderFrames, selectComposition } from "@remotion/renderer";
 
 const BROWSER = "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell";
 const FPS = 60;
-/** When in the open half each kind of frame is drawn. */
-const SHUTTER = {
-  still: [0],
-  moving: [-0.25, 0, 0.25],
-  fast: [-0.25, -0.15, -0.05, 0.05, 0.15, 0.25],
-  rush: Array.from({ length: 12 }, (_, i) => (i - 5.5) / 22),
-};
+/** From which pace on a frame needs how many samples, so that they never show as steps. */
+const SAMPLES = [
+  [20, 48],
+  [8, 24],
+  [4, 12],
+  [1.6, 6],
+  [0, 3],
+];
+/** The moments of the open half at which frame `n` is drawn, `count` of them. */
+const shutter = (n, count) => (count === 1 ? [n] : Array.from({ length: count }, (_, i) => Math.max(0, n + (i / (count - 1) - 0.5) / 2)));
 
 const arg = (name, fallback) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const formats = arg("ids", "16x9,9x16").split(",");
@@ -43,8 +46,8 @@ const ffmpeg = (args) =>
     p.on("close", (code) => (code === 0 ? done(Buffer.concat(out)) : fail(new Error(`ffmpeg: ${Buffer.concat(err)}`))));
   });
 
-/** How each frame moves, from its neighbours: the busiest of 9 × 16 blocks decides. */
-const shutters = async (dir, total, landscape) => {
+/** How many samples each frame needs, from how it differs from its neighbours: the busiest of 9 × 16 blocks decides. */
+const measure = async (dir, total, landscape) => {
   const [w, h] = landscape ? [240, 135] : [135, 240];
   const px = await ffmpeg(["-i", path.join(dir, "%04d.000.jpeg"), "-vf", `scale=${w}:${h}:flags=area,format=gray`, "-f", "rawvideo", "-"]);
   const B = 15;
@@ -73,10 +76,10 @@ const shutters = async (dir, total, landscape) => {
   });
   return range(total).map((n) => {
     const next = step[Math.min(n + 1, total - 1)];
-    // Under a pixel or two a frame, blur is invisible; above some 20 three samples show as steps, above some 60 six do.
-    if (Math.max(step[n].change, next.change) < 6) return "still";
+    // Under a pixel or two a frame, blur is invisible.
+    if (Math.max(step[n].change, next.change) < 6) return 1;
     const pace = Math.max(step[n].pace, next.pace);
-    return pace > 4 ? "rush" : pace > 1.6 ? "fast" : "moving";
+    return SAMPLES.find(([from]) => pace >= from)[1];
   });
 };
 
@@ -157,9 +160,9 @@ const film = async (format, concurrency) => {
   };
 
   await draw("frames", range(total));
-  const kinds = await shutters(dir, total, width > height);
-  const samples = kinds.map((k, n) => SHUTTER[k].map((o) => Math.max(0, n + o)));
-  console.log(`${format}: ${Object.keys(SHUTTER).map((k) => `${kinds.filter((x) => x === k).length} ${k}`).join(", ")}`);
+  const counts = await measure(dir, total, width > height);
+  const samples = counts.map((count, n) => shutter(n, count));
+  console.log(`${format}: ${[...new Set(counts)].sort((a, b) => a - b).map((c) => `${counts.filter((x) => x === c).length} frames x ${c}`).join(", ")}`);
   await draw("samples between frames", [...new Set(samples.flat())].sort((a, b) => a - b));
 
   const roll = path.join(dir, "roll");
@@ -167,7 +170,7 @@ const film = async (format, concurrency) => {
   fs.mkdirSync(roll);
   samples.flat().forEach((t, i) => fs.symlinkSync(path.join("..", file(t)), path.join(roll, `${String(i).padStart(5, "0")}.jpeg`)));
   const out = `out/mtc-promo-${format}.mp4`;
-  await develop(roll, samples.map((s) => s.length), width, height, concurrency, out);
+  await develop(roll, counts, width, height, concurrency, out);
   console.log(`${format}: ${out}`);
 };
 

@@ -16,9 +16,9 @@ import { Turn, TURN_IN, TURN_OUT } from "./Turn";
  * The hiring story, animated: one shot after another on the clock in time.ts.
  * Every handover sits in the middle of a camera rush and keeps going the way it was
  * already going. Away from us: the chairs become the picture on a job post, the desk
- * drops behind the logo. Towards us: through the button. Round: the hand pulls the
- * next step in. Into a flower and out of it again on a phone, across to the laptop,
- * up with the rocket. So a scene often holds the one before it, or the one after it,
+ * backs off and the logo lands the move. Towards us: through the button. Across: the hand
+ * pulls the next step in. Into a flower and out of it again on a phone, across to the
+ * laptop, up with the rocket. So a scene often holds the one before it, or the one after it,
  * and `Film` only says which one leads.
  *
  * `times` lists the moments to draw, one per rendered frame, when they are not
@@ -27,10 +27,9 @@ import { Turn, TURN_IN, TURN_OUT } from "./Turn";
 export const Film: React.FC<{ times?: number[] }> = ({ times }) => {
   const n = useCurrentFrame();
   const f = times ? times[n] : n;
-  const { W, H } = useLay();
-  // The whip from the phone to the laptop dips and leans on its way. The laptop comes in over the phone, with a soft edge.
+  const { W } = useLay();
+  // The pan from the phone to the laptop. The laptop comes in over the phone, with a soft edge.
   const s = swing(f);
-  const arc = Math.sin(Math.PI * s);
   const LAG = 0.84;
   const soft = W * (1 - LAG) * s * (1 - ease(s, 0.72, 1, (t) => t));
   return (
@@ -41,7 +40,7 @@ export const Film: React.FC<{ times?: number[] }> = ({ times }) => {
       {f >= TURN_OUT && f < MATCH + 4 && <Steps f={f} />}
       {f >= CLOUDS_PART && <End f={f} />}
       {f >= MATCH - 4 && f < CLOUDS_GONE && (
-        <AbsoluteFill style={{ transform: arc > 0 ? `translateY(${(-0.03 * H * arc).toFixed(3)}px) rotate(${(-1.6 * arc).toFixed(4)}deg) scale(${(1 + 0.14 * arc).toFixed(5)})` : undefined }}>
+        <AbsoluteFill>
           {s < 1 && (
             <AbsoluteFill style={{ transform: `translateX(${(-s * W * LAG).toFixed(3)}px)` }}>
               <Phone f={f} />

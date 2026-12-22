@@ -9,9 +9,10 @@ export { cl, ease, EZ, lerp, sp, spline, wave } from "../hire/kit";
  * The film's motion language, measured on the client's reference frame by frame:
  *  - the camera moves in speed ramps: it stirs, rushes for a few frames, lands long and soft,
  *  - a scene changes in the middle of a rush, and both sides of the change go the same way,
- *  - the next ramp stirs while the last one is still landing, so nothing ever stands still,
- *  - nothing goes in a straight line: camera, hand and cards all travel on arcs,
- *  - things land with a tilt and swing back; words arrive one by one in an accent colour.
+ *  - between two rushes one thing has the frame to itself, and the camera only leans in on it, slowly,
+ *  - everything goes in a straight line and stays level; only the hand travels on arcs,
+ *  - words arrive one by one in an accent colour.
+ * The opening, up to the logo, is looser: there the camera swings along and cards land with a tilt.
  */
 
 /** The camera's speed ramp. At its peak it is eight times quicker than on average. */
@@ -25,6 +26,9 @@ export const span = (at: number, d = 104): [number, number] => [Math.floor(at - 
 
 /** How a hand travels: off slowly, quick on the way, settling a touch past the spot. */
 export const HAND = Easing.bezier(0.55, 0, 0.16, 1.18);
+
+/** Comes in from frame `at`: quick at first, then a long, soft landing, 0 → 1. */
+export const land = (f: number, at: number, d = 54) => ease(f, at, at + d, EZ.out);
 
 /** Comes in leaning over by `deg`; from frame `at` it swings upright and a little past, less each time. */
 export const lean = (f: number, at: number, deg: number) => deg * (1 - (f < at ? 0 : sp(f, at, 6, 90, 1)));
@@ -185,21 +189,6 @@ export const bend = (a: Point, b: Point, t: number, bow = 0.16): Point => {
   return { x: lerp(a.x, b.x, t) - (b.y - a.y) * s, y: lerp(a.y, b.y, t) + (b.x - a.x) * s };
 };
 
-/** Watches a moving point the way a camera operator does: a little late, and smoother. */
-export const follow = (at: (f: number) => Point, f: number, lag = 10): Point => {
-  let x = 0;
-  let y = 0;
-  let sum = 0;
-  for (let d = 0; d < lag * 4; d++) {
-    const w = (d + 0.5) * Math.exp((-2 * d) / lag);
-    const p = at(f - d);
-    x += p.x * w;
-    y += p.y * w;
-    sum += w;
-  }
-  return { x: x / sum, y: y / sum };
-};
-
 /** A rounded box in the frame: its centre, its size, its corner. */
 export type Box = { x: number; y: number; w: number; h: number; r: number };
 export const mixBox = (a: Box, b: Box, t: number): Box => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: zoom(a.w, b.w, t), h: zoom(a.h, b.h, t), r: lerp(a.r, b.r, t) });
@@ -208,7 +197,7 @@ export const mixBox = (a: Box, b: Box, t: number): Box => ({ x: lerp(a.x, b.x, t
  * A whole shot seen through a rounded window. The shot is drawn `s` times its size
  * around the window's centre, so it goes away and comes closer together with it.
  */
-export const Window: React.FC<{ box: Box; s: number; o?: number; blur?: number; bg?: string; children: React.ReactNode }> = ({ box, s, o = 1, blur = 0, bg, children }) => {
+export const Window: React.FC<{ box: Box; s: number; bg?: string; children: React.ReactNode }> = ({ box, s, bg, children }) => {
   const { width: W, height: H } = useVideoConfig();
   const l = box.x - box.w / 2;
   const t = box.y - box.h / 2;
@@ -216,15 +205,10 @@ export const Window: React.FC<{ box: Box; s: number; o?: number; blur?: number; 
     <AbsoluteFill
       style={{
         background: bg,
-        opacity: o,
         clipPath: `inset(${t.toFixed(2)}px ${(W - l - box.w).toFixed(2)}px ${(H - t - box.h).toFixed(2)}px ${l.toFixed(2)}px round ${Math.max(0, box.r).toFixed(2)}px)`,
       }}
     >
-      <AbsoluteFill
-        style={{ transformOrigin: "0 0", transform: `translate(${(box.x - (W / 2) * s).toFixed(3)}px, ${(box.y - (H / 2) * s).toFixed(3)}px) scale(${s.toFixed(5)})`, filter: blur > 0.3 ? `blur(${(blur / s).toFixed(2)}px)` : undefined }}
-      >
-        {children}
-      </AbsoluteFill>
+      <AbsoluteFill style={{ transformOrigin: "0 0", transform: `translate(${(box.x - (W / 2) * s).toFixed(3)}px, ${(box.y - (H / 2) * s).toFixed(3)}px) scale(${s.toFixed(5)})` }}>{children}</AbsoluteFill>
     </AbsoluteFill>
   );
 };
@@ -261,8 +245,8 @@ export const Shot: React.FC<{
 );
 
 /**
- * Pops in on a spring, from (dx, dy) away and on an arc, and keeps drifting. `out`
- * sends it off again, quicker than it came.
+ * Pops in on a spring, straight from (dx, dy) away. `bow` bends the way in and lets
+ * it drift about afterwards; `spin` turns it upright as it lands.
  */
 export const Pop: React.FC<{
   f: number;
@@ -275,37 +259,30 @@ export const Pop: React.FC<{
   dy?: number;
   dx?: number;
   spin?: number;
+  bow?: number;
   damping?: number;
-  out?: number;
   drift?: number;
   children: React.ReactNode;
-}> = ({ f, at, x, y, rot = 0, s = 1, from = 0.3, dy = 0, dx = 0, spin = 0, damping = 10.5, out, drift = 3, children }) => {
+}> = ({ f, at, x, y, rot = 0, s = 1, from = 0.3, dy = 0, dx = 0, spin = 0, bow = 0, damping = 12, drift = 0, children }) => {
   if (f < at) return null;
   const p = sp(f, at, damping, 170, 0.8);
-  const q = out === undefined ? 0 : ease(f, out, out + 12, EZ.in);
-  if (q >= 1) return null;
   const a = f - at;
-  const to = bend({ x: x + dx, y: y + dy }, { x, y }, p, 0.3);
+  const to = bend({ x: x + dx, y: y + dy }, { x, y }, p, bow);
   return (
-    <Put
-      x={to.x + wave(a, 330, drift * 0.7)}
-      y={to.y + wave(a, 250, drift)}
-      rot={rot + (1 - p) * spin + wave(a, 310, drift * 0.18)}
-      s={s * lerp(from, 1, p) * (1 - 0.3 * q)}
-      style={{ opacity: ease(f, at, at + 6, EZ.out) * (1 - q) }}
-    >
+    <Put x={to.x + wave(a, 330, drift * 0.7)} y={to.y + wave(a, 250, drift)} rot={rot + (1 - p) * spin + wave(a, 310, drift * 0.18)} s={s * lerp(from, 1, p)} style={{ opacity: ease(f, at, at + 6, EZ.out) }}>
       {children}
     </Put>
   );
 };
 
-/** One word: rises, sharpens and settles from the accent into its own colour. */
-export const Word: React.FC<{ f: number; at: number; fresh?: string; color?: string; dy?: number; children: React.ReactNode; style?: React.CSSProperties }> = ({
+/** One word: rises, sharpens and settles from the accent into its own colour. `tilt`: how far it leans on its way up. */
+export const Word: React.FC<{ f: number; at: number; fresh?: string; color?: string; dy?: number; tilt?: number; children: React.ReactNode; style?: React.CSSProperties }> = ({
   f,
   at,
   fresh,
   color,
   dy = 0.5,
+  tilt = 0,
   children,
   style,
 }) => {
@@ -317,7 +294,7 @@ export const Word: React.FC<{ f: number; at: number; fresh?: string; color?: str
         display: "inline-block",
         whiteSpace: "pre",
         opacity: ease(f, at, at + 8, EZ.out),
-        transform: `translateY(${((1 - p) * dy).toFixed(4)}em) rotate(${((1 - p) * 5).toFixed(3)}deg)`,
+        transform: `translateY(${((1 - p) * dy).toFixed(4)}em)${tilt ? ` rotate(${((1 - p) * tilt).toFixed(3)}deg)` : ""}`,
         transformOrigin: "0 100%",
         willChange: "transform",
         filter: b > 0.3 && f >= at ? `blur(${b.toFixed(2)}px)` : undefined,
@@ -342,9 +319,8 @@ export const Letters: React.FC<{ f: number; at: number; text: string; fresh: str
           style={{
             display: "inline-block",
             opacity: ease(f, t, t + 6, EZ.out),
-            transform: `translateY(${((1 - p) * 0.62).toFixed(4)}em) rotate(${((1 - p) * 9).toFixed(3)}deg)`,
+            transform: `translateY(${((1 - p) * 0.62).toFixed(4)}em)`,
             willChange: "transform",
-            transformOrigin: "0 100%",
             color: interpolateColors(cl((f - t - 9) / 16), [0, 1], [fresh, color]),
           }}
         >
@@ -365,8 +341,9 @@ export const Words: React.FC<{
   color: string;
   fresh: string;
   align?: "left" | "center";
+  tilt?: number;
   style?: React.CSSProperties;
-}> = ({ f, at, every = 5, lines, color, fresh, align = "center", style }) => {
+}> = ({ f, at, every = 5, lines, color, fresh, align = "center", tilt, style }) => {
   let n = 0;
   return (
     <div style={{ textAlign: align, whiteSpace: "nowrap", ...style }}>
@@ -380,7 +357,7 @@ export const Words: React.FC<{
               const t = start + n++ * every;
               return (
                 <React.Fragment key={j}>
-                  <Word f={f} at={t} fresh={o.fresh ?? fresh} color={o.c ?? color}>
+                  <Word f={f} at={t} fresh={o.fresh ?? fresh} color={o.c ?? color} tilt={tilt}>
                     {o.t}
                   </Word>
                   {j < ln.length - 1 ? " " : ""}

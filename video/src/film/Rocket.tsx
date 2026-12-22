@@ -5,9 +5,9 @@ import { cl, ease, EZ, lerp, wave } from "./kit";
 export type Spot = { x: number; y: number };
 
 /**
- * The rocket's smoke: soft puffs left behind along the path it really flew.
- * `at(f)` is the rocket's centre in the frame; `air(f)` is how far the world has
- * slid past the frame, so each puff stays where it was let go.
+ * The rocket's smoke: soft puffs that stay behind in the air it flew through.
+ * `at(f)` is the rocket's centre in the frame, `air(f)` how far the air has slid
+ * past the frame. As long as both run along the rocket's axis, the trail is straight.
  */
 export const Smoke: React.FC<{ f: number; from: number; to?: number; lit?: number; size: number; at: (f: number) => Spot; air: (f: number) => Spot; life?: number }> = ({
   f,
@@ -21,23 +21,6 @@ export const Smoke: React.FC<{ f: number; from: number; to?: number; lit?: numbe
 }) => {
   const w = size * 0.27;
   const now = air(f);
-  // Where the smoke let go at frame `b` is now. The older it is the more the wind has rounded the line off, so a turn of the rocket never shows as a corner.
-  const drift = (b: number) => {
-    const reach = Math.min(16, (f - b) * 0.6);
-    let x = 0;
-    let y = 0;
-    let sum = 0;
-    for (let k = -4; k <= 4; k++) {
-      const m = 1 - (k / 5) ** 2;
-      const t = b + (reach * k) / 4;
-      const p = at(t);
-      const q = air(t);
-      x += m * (p.x + now.x - q.x);
-      y += m * (p.y + now.y - q.y);
-      sum += m;
-    }
-    return { x: x / sum, y: y / sum };
-  };
   const puffs: React.ReactNode[] = [];
   // Two puffs a frame while it burns, more when it is quick, so the line never breaks.
   const S = 8;
@@ -50,18 +33,17 @@ export const Smoke: React.FC<{ f: number; from: number; to?: number; lit?: numbe
     const gap = Math.hypot(p1.x - p.x - (air(b + 0.5).x - air(b).x), p1.y - p.y - (air(b + 0.5).y - air(b).y)) / (w * 0.55);
     const skip = gap > 2 ? 1 : gap > 1 ? 2 : S / 2;
     if (i % skip) continue;
-    const d = drift(b);
-    const n = i;
+    const was = air(b);
     // On the pad it billows out sideways; in flight it trails in a line.
     const pad = 1 - ease(b, lit - 2, lit + 5, (t) => t);
     const puff = EZ.out(cl(a / 26)) * w * 3.4 * pad;
-    const turn = n * 0.6;
+    const turn = i * 0.6;
     const side = Math.sin(turn) * w * (0.1 + 0.5 * (a / life)) * (1 - pad);
-    const x = d.x - size * 0.33 - side * 0.7 + Math.cos(turn) * puff * 1.2;
-    const y = d.y + size * 0.33 - side * 0.7 + (0.35 + Math.sin(turn) * 0.6) * puff;
+    const x = p.x + now.x - was.x - size * 0.33 - side * 0.7 + Math.cos(turn) * puff * 1.2;
+    const y = p.y + now.y - was.y + size * 0.33 - side * 0.7 + (0.35 + Math.sin(turn) * 0.6) * puff;
     const r = w * (0.42 + 1.15 * EZ.out(cl(a / life)));
     const o = 0.6 * Math.pow(1 - a / life, 1.6) * ease(b, from - 1, from + 5, (t) => t);
-    puffs.push(<circle key={n} cx={x.toFixed(1)} cy={y.toFixed(1)} r={r.toFixed(1)} fill={`url(#puff${n % 3})`} opacity={o.toFixed(3)} />);
+    puffs.push(<circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r={r.toFixed(1)} fill={`url(#puff${i % 3})`} opacity={o.toFixed(3)} />);
   }
   return (
     <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", pointerEvents: "none" }} width={1} height={1}>

@@ -4,28 +4,28 @@ import { EmojiSticker } from "../design/parts";
 import { useLay } from "../design/story/lay";
 import { CheckDot, glass, SitePage, Toast } from "../design/story/ui";
 import { K, Tone, TONES, TYPE } from "../design/tokens";
-import { bend, cl, creep, ease, EZ, float, lerp, Look, Pop, Put, ramp, rig, Shot, sp, span, wave, Words } from "./kit";
+import { cl, creep, ease, EZ, land, lerp, Look, Pop, Put, ramp, rig, Shot, sp, span, wave, Words } from "./kit";
 import { FILM } from "./photos";
 import { Rocket, Smoke, Spot } from "./Rocket";
 import { T } from "./time";
 import { FilmTracker } from "./Tracker";
 
-/** The scene's beats. The rocket fires, and the camera rushes after it: quickest on the cut to the clouds, and again on the way to space. */
+/** The scene's beats. The site has the frame to itself first. Then the rocket fires, and the camera rushes after it: quickest on the cut to the clouds, and again on the way to space. */
 const B = {
   site: T.launch - 8,
-  tracker: T.launch + 12,
+  tracker: T.launch + 8,
   step: T.launch + 40,
-  toast: T.launch + 36,
   near: T.launch + 54,
-  rocket: T.launch + 58,
-  crouch: T.launch + 90,
-  fire: T.launch + 114,
-  title: T.clouds + 10,
-  pills: T.clouds + 44,
-  exit: T.end - 36,
+  toast: T.launch + 58,
+  rocket: T.launch + 94,
+  crouch: T.launch + 120,
+  fire: T.launch + 142,
+  title: T.clouds + 8,
+  pills: T.clouds + 38,
+  exit: T.end - 34,
 };
-const CLIMB = 100;
-const LEAVE = 110;
+const CLIMB = 96;
+const LEAVE = 104;
 const [UP, ALOFT] = span(T.clouds, CLIMB);
 /** Frame at which space starts to show above the clouds, and the last one with a cloud in it. */
 export const CLOUDS_PART = span(T.end, LEAVE)[0];
@@ -90,31 +90,29 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
   const rising = ramp(f, T.clouds, CLIMB);
   const leaving = ramp(f, T.end, LEAVE);
   // Between the two rushes it goes on climbing, slowly.
-  const fall = (t: number) => H * (ramp(t, T.clouds, CLIMB) + 1.2 * ramp(t, T.end, LEAVE)) + H * 0.05 * ease(t, T.clouds + 14, T.end, EZ.inOut);
-  const A = fall(f);
-  const sway = W * (0.026 * Math.sin(Math.PI * rising) - 0.022 * Math.sin(Math.PI * leaving));
-  // The rocket pushes off: the desk gives way once, on a small round path, and comes back. No rattle.
-  const give = (t: number) => (t < B.fire ? 0 : 9 * Math.exp(-(t - B.fire) / 10) * Math.sin((t - B.fire) * 0.3));
-  const [giveX, giveY] = [0.4 * give(f - 3), give(f)];
+  const climb = (t: number) => H * (ramp(t, T.clouds, CLIMB) + 0.05 * ease(t, T.clouds + 14, T.end, EZ.inOut));
+  const leave = (t: number) => H * 1.2 * ramp(t, T.end, LEAVE);
+  const A = climb(f) + leave(f);
 
-  // Rocket: hover, crouch, fire, let the camera catch up, cruise, go.
+  // Rocket: hover, crouch, fire, let the camera catch up, cruise, go. It fires, flies and leaves along its own nose, 45° up.
   const size = v ? 172 : 196;
-  const r0: Spot = v ? { x: 868, y: 560 } : { x: 1560, y: 250 };
-  const r1: Spot = v ? { x: 790, y: 1120 } : { x: 1590, y: 690 };
+  const r0: Spot = v ? { x: 838, y: 590 } : { x: 1540, y: 270 };
+  const r1: Spot = v ? { x: 830, y: 1130 } : { x: 1590, y: 690 };
+  const settle = (t: number) => ramp(t, T.clouds + 4, CLIMB + 6); // never faster than the sky: it keeps climbing
+  /** Where in the frame the camera keeps it. */
+  const berth = (t: number): Spot => ({ x: lerp(r0.x, r1.x, settle(t)), y: lerp(r0.y, r1.y, settle(t)) });
   const at = (t: number): Spot => {
-    const down = ease(t, B.crouch, B.fire - 3) * (1 - ease(t, B.fire - 1, B.fire + 5, EZ.out)) * 44;
-    const shoot = ease(t, B.fire - 1, B.fire + 18, EZ.out);
-    const settle = ramp(t, T.clouds + 4, CLIMB + 6); // never faster than the sky: it keeps climbing
-    const go = Math.pow(cl((t - B.exit) / 30), 3);
-    const bob = ease(t, T.clouds + 26, T.clouds + 60);
-    const p = bend({ x: r0.x + (v ? 60 : 110) * shoot, y: r0.y - (v ? 260 : 190) * shoot }, r1, settle, v ? 0.26 : 0.3);
-    return {
-      x: p.x - down + go * 1350 + wave(t, 96, 10 * bob) + wave(t, 90, 4 * (1 - shoot)),
-      y: p.y + down - go * (1500 + 260 * go) - wave(t, 74, 13 * bob) + wave(t, 90, 6 * (1 - shoot)),
-    };
+    const down = ease(t, B.crouch, B.fire - 3) * (1 - ease(t, B.fire - 1, B.fire + 5, EZ.out)) * 40;
+    const shoot = ease(t, B.fire - 1, B.fire + 20, EZ.out) * (v ? 120 : 150);
+    const on = 26 * ease(t, T.clouds + 30, T.end, EZ.inOut); // it cruises, a little ahead of the camera
+    const go = 1500 * Math.pow(cl((t - B.exit) / 30), 3);
+    const along = shoot * (1 - settle(t)) - down + on + go;
+    const { x, y } = berth(t);
+    return { x: x + along, y: y - along };
   };
-  const wind = (t: number) => 1.6 * Math.min(t, B.fire) + 7.5 * Math.max(0, t - B.fire);
-  const air = (t: number): Spot => ({ x: -wind(t), y: wind(t) + fall(t) });
+  // The air comes down its nose, so the smoke lies in one straight line behind it, until the camera leaves for space.
+  const wind = (t: number) => 1.6 * Math.min(t, B.fire) + 16 * Math.max(0, t - B.fire) + climb(t);
+  const air = (t: number): Spot => ({ x: berth(t).x - wind(t), y: berth(t).y + wind(t) + leave(t) });
   const r = at(f);
   const born = f < B.rocket ? 0 : sp(f, B.rocket, 9.5, 170, 0.8);
   const coil = ease(f, B.crouch, B.fire - 3) * (1 - ease(f, B.fire - 1, B.fire + 4, EZ.out));
@@ -122,8 +120,8 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
   const burn = lerp(lerp(0.16, 0.42, coil), 1, ease(f, B.fire - 2, B.fire + 3)) - 0.35 * ease(f, T.clouds + 30, T.clouds + 54) + 0.35 * ease(f, B.exit - 4, B.exit + 6);
 
   const step = 2 + ramp(f, B.step, 60);
-  const base = rig(f, { x: cx, y: H / 2, z: 1.045 }, [{ at: B.near, d: 92, y: H * (v ? 0.52 : 0.485), z: v ? 1.12 : 1.15, swing: [34, -22], roll: 0.7 }]);
-  const room = float({ ...base, z: base.z * creep(f, T.launch - 20, T.clouds, 0.035) }, f, W, 0.8);
+  const base = rig(f, { x: cx, y: H / 2, z: 1.045 }, [{ at: B.near, d: 76, y: H * (v ? 0.52 : 0.485), z: v ? 1.13 : 1.16 }]);
+  const room = { ...base, z: base.z * creep(f, T.launch - 20, T.clouds, 0.035) };
   const near = room.z / 1.045;
   // The sky's photo is a little larger than the frame: `over` is how far it reaches above it. From that edge down it thins out into space.
   const skyZ = 1.2 - 0.1 * ease(f, UP, T.end, EZ.inOut);
@@ -135,33 +133,33 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
   return (
     <AbsoluteFill>
         {f < ALOFT && (
-          <AbsoluteFill style={{ transform: `translate(${sway + giveX}px, ${A * 1.14 + giveY}px)` }}>
-            <Shot photo={v ? FILM.laptop.vert : FILM.laptop.land} fit={v ? 1.15 : 1} focus={[0.5, 0.75]} base={800} layer={2} z={room.z * (1 + 0.06 * Math.sin(Math.PI * rising))} rot={room.rot} at={[cx, H / 2]} look={[room.x, room.y]} screen={<SitePage age={f - B.site} />} />
+          <AbsoluteFill style={{ transform: `translateY(${A * 1.14}px)` }}>
+            <Shot photo={v ? FILM.laptop.vert : FILM.laptop.land} fit={v ? 1.15 : 1} focus={[0.5, 0.75]} base={800} layer={2} z={room.z} at={[cx, H / 2]} look={[room.x, room.y]} screen={<SitePage age={f - B.site} />} />
           </AbsoluteFill>
         )}
         {f >= UP && (
           // The clip hides it above the frame at first; later its spare edge closes the seam.
-          <AbsoluteFill style={{ transform: `translateY(${A - H}px)`, clipPath: `inset(-20% -10% ${-7 * ease(rising, 0.04, 0.3, (t) => t)}% -10%)` }}>
+          <AbsoluteFill style={{ transform: `translateY(${A - H}px)`, clipPath: `inset(-20% -10% ${-7 * ease(rising, 0.04, 0.3, (t) => t) - 3 * ease(rising, 0.7, 0.88, (t) => t)}% -10%)` }}>
             <div style={{ position: "absolute", left: 0, top: -over, width: W, height: H * 1.1 + over, maskImage: fade > 1 ? `linear-gradient(180deg, transparent 0px, rgba(0,0,0,0.35) ${fade * 0.45}px, #000 ${fade}px)` : undefined }}>
               <div style={{ position: "absolute", left: 0, top: over, width: W, height: H }}>
-                <Shot photo={v ? FILM.clouds.vert : FILM.clouds.land} z={skyZ} at={[cx, H * 0.5]} move={[sway + wave(f, 380, 14), 0]} />
+                <Shot photo={v ? FILM.clouds.vert : FILM.clouds.land} z={skyZ} at={[cx, H * 0.5]} />
               </div>
             </div>
           </AbsoluteFill>
         )}
         {f >= UP && f < ALOFT && (
-          <AbsoluteFill style={{ transform: `translate(${sway + giveX}px, ${A * 1.14 + giveY}px)`, opacity: 1 - ease(rising, 0.88, 0.99, (t) => t) }}>
+          <AbsoluteFill style={{ transform: `translateY(${A * 1.14}px)`, opacity: 1 - ease(rising, 0.9, 0.99, (t) => t) }}>
             <Bank W={W} k={v ? 1.1 : 1} gap={A * 0.14} hang={ease(f, UP, UP + 28)} />
           </AbsoluteFill>
         )}
       {/* On the desk: where we are, and what just happened. */}
       {f < T.clouds + 30 && (
-        <AbsoluteFill style={{ transform: `translate(${sway * 1.2 + giveX}px, ${A * 1.3 + giveY}px)` }}>
-          <Pop f={f} at={B.tracker} x={cx} y={v ? 322 : 92} from={0.6} dx={-60} dy={-80} spin={-6} damping={11} drift={1.5}>
+        <AbsoluteFill style={{ transform: `translateY(${A * 1.3}px)` }}>
+          <Pop f={f} at={B.tracker} x={cx} y={v ? 322 : 92} from={0.8} dy={-60} damping={14}>
             <FilmTracker p={step} compact={v} />
           </Pop>
-          <Look x={cx + (room.x - cx) * 1.2} y={H / 2 + (room.y - H / 2) * 1.2} z={near} ax={cx} ay={H / 2} rot={room.rot}>
-            <Pop f={f} at={B.toast} x={v ? 350 : 370} y={v ? 548 : 340} rot={-3} dx={-160} dy={110} spin={-14} from={0.5} damping={10} drift={5}>
+          <Look x={cx + (room.x - cx) * 1.2} y={H / 2 + (room.y - H / 2) * 1.2} z={near} ax={cx} ay={H / 2}>
+            <Pop f={f} at={B.toast} x={v ? 350 : 370} y={v ? 548 : 340} dy={90} from={0.8} damping={14}>
               <Toast w={390}>
                 <div style={{ transform: `rotate(${wave(f - B.toast, 22, 12) * (1 - ease(f, B.toast + 20, B.toast + 44))}deg)` }}>
                   <EmojiSticker name="party-popper" size={56} edge={0} />
@@ -184,7 +182,6 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
           y={r.y}
           size={size * born}
           burn={burn}
-          rot={(1 - born) * -50 + wave(f, 11, 1.6 * coil) + wave(f, 130, 2.5)}
           sx={1 - 0.14 * coil + 0.2 * fly}
           sy={1 + 0.12 * coil - 0.12 * fly}
         />
@@ -192,7 +189,7 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
 
       {/* Above the clouds: the promise, and the four things it covers. */}
       {f >= B.title - 2 && skyO > 0 && (
-        <AbsoluteFill style={{ transformOrigin: `${cx}px ${H * 0.4}px`, transform: `translate(${(sway * 1.3 + wave(f, 360, 6)).toFixed(3)}px, ${(skyUp + 14 - 30 * ease(f, B.title, T.end, EZ.inOut)).toFixed(3)}px) scale(${creep(f, B.title, T.end + 10, 0.045).toFixed(5)}) rotate(${(3 * Math.sin(Math.PI * leaving) + wave(f, 430, 0.3)).toFixed(4)}deg)`, opacity: skyO }}>
+        <AbsoluteFill style={{ transformOrigin: `${cx}px ${H * 0.4}px`, transform: `translateY(${skyUp.toFixed(3)}px) scale(${creep(f, B.title, T.end + 10, 0.045).toFixed(5)})`, opacity: skyO }}>
           <Put x={cx} y={v ? 556 : 322}>
             <Words
               f={f}
@@ -207,9 +204,8 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
           <Put x={cx} y={v ? 878 : 536}>
             <div style={{ display: "grid", gridTemplateColumns: v ? "auto auto" : "auto auto auto auto", gap: v ? 20 : 22 }}>
               {WORK.map((w, i) => {
-                const t = B.pills + i * 7;
-                const p = f < t ? 0 : sp(f, t, 9.5, 180, 0.8);
-                const c = f < t + 7 ? 0 : sp(f, t + 7, 8.5, 200, 0.7);
+                const t = B.pills + i * 5;
+                const c = f < t + 7 ? 0 : sp(f, t + 7, 11, 200, 0.7);
                 return (
                   <div
                     key={w.t}
@@ -225,7 +221,7 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
                       fontWeight: 700,
                       letterSpacing: "-0.025em",
                       opacity: ease(f, t, t + 5, EZ.out),
-                      transform: `translate(${(1 - p) * (i % 2 ? 46 : -46)}px, ${(1 - p) * 70 + wave(f, 200, 4, i * 0.21)}px) rotate(${((1 - p) * (i % 2 ? 14 : -14)).toFixed(3)}deg) scale(${lerp(0.4, 1, p)})`,
+                      transform: `translateY(${((1 - land(f, t, 40)) * 46).toFixed(3)}px)`,
                       willChange: "transform",
                     }}
                   >

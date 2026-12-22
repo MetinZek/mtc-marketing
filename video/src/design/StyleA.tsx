@@ -139,7 +139,7 @@ export const TeamCard: React.FC<{
           const since = age - checksAt[i];
           const c = since >= 0 ? sp(age, checksAt[i], 10, 190, 0.7) : 0;
           const lit = over ? Math.max(over[i], 0.62 * cl(since / 10)) : 0;
-          const nod = over && since >= 0 ? 13 * Math.exp(-since / 10) * Math.sin(since * 0.42) : 0;
+          const swell = over && since >= 0 ? 0.2 * Math.exp(-since / 9) * Math.sin(Math.min(since * 0.24, Math.PI)) : 0;
           return (
             <div
               key={r.label}
@@ -158,7 +158,7 @@ export const TeamCard: React.FC<{
                 willChange: "transform",
               }}
             >
-              <div style={{ transform: nod ? `rotate(${nod.toFixed(3)}deg)` : undefined }}>
+              <div style={{ transform: swell ? `scale(${(1 + swell).toFixed(4)})` : undefined }}>
                 <RoleBadge tone={r.tone} size={52} />
               </div>
               <div style={{ fontSize: 28, fontWeight: 600, letterSpacing: "-0.02em" }}>{r.label}</div>

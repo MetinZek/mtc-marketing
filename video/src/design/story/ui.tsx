@@ -404,6 +404,9 @@ export const Inbox: React.FC<{ age?: number }> = ({ age = DONE }) => (
 
 /* ------------------------------------------------------ 01 · the call */
 
+/** The two tiles of the call share one row. */
+const TILE = { row: 582, h: 196, r: 24 };
+
 /** How loud somebody talking is, 0–1, `t` frames after they start: syllables, words, a breath now and then. */
 export const speech = (t: number) => {
   if (t < 0) return 0;
@@ -413,33 +416,66 @@ export const speech = (t: number) => {
   return cl((0.25 + 0.75 * syllable) * word * breath * cl(t / 8));
 };
 
-/** A voice you can see: outlines of the tile it comes from, running outwards, stronger the louder it was. */
-const VoiceRings: React.FC<{ t: number; size: number; r: number; reach: number }> = ({ t, size, r, reach }) => {
-  const every = 12;
-  const life = 50;
-  const rings: React.ReactNode[] = [];
-  for (let n = Math.max(0, Math.ceil((t - life) / every)); n * every <= t; n++) {
-    const a = (t - n * every) / life;
-    const grow = EZ.out(a) * reach;
-    const loud = speech(n * every + 6);
-    rings.push(
-      <div
-        key={n}
-        style={{
-          position: "absolute",
-          left: -grow,
-          top: -grow,
-          width: size + grow * 2,
-          height: size + grow * 2,
-          borderRadius: r + grow * 0.86,
-          boxSizing: "border-box",
-          border: `${lerp(7, 2.6, a).toFixed(2)}px solid #2f8bff`,
-          opacity: (0.5 + 0.5 * loud) * Math.pow(1 - a, 1.15) * cl(a * 9),
-        }}
-      />,
-    );
-  }
-  return <>{rings}</>;
+/** The outline of a rounded box, walked at an even pace: points, each with its way out. */
+const outline = (w: number, h: number, r: number, n: number) => {
+  const side = [w - 2 * r, h - 2 * r, w - 2 * r, h - 2 * r];
+  const start = [[r, 0], [w, r], [w - r, h], [0, h - r]];
+  const corner = [[w - r, r], [w - r, h - r], [r, h - r], [r, r]];
+  const turn = (Math.PI / 2) * r;
+  const long = 2 * (w + h) - 8 * r + 4 * turn;
+  return Array.from({ length: n }, (_, i) => {
+    let d = (i / n) * long;
+    let k = 0;
+    while (k < 3 && d >= side[k] + turn) d -= side[k++] + turn;
+    const way = (k * Math.PI) / 2;
+    if (d < side[k]) return { x: start[k][0] + Math.cos(way) * d, y: start[k][1] + Math.sin(way) * d, nx: Math.sin(way), ny: -Math.cos(way) };
+    const a = way - Math.PI / 2 + Math.min(1, (d - side[k]) / turn) * (Math.PI / 2);
+    return { x: corner[k][0] + Math.cos(a) * r, y: corner[k][1] + Math.sin(a) * r, nx: Math.cos(a), ny: Math.sin(a) };
+  });
+};
+
+/** The waves a voice sends round an outline: how many fit round it, how fast they run, how high they stand. */
+const WAVES = [
+  { n: 15, run: -0.012, high: 1.15, color: "#8f8dff", o: 0.5 },
+  { n: 22, run: 0.017, high: 0.9, color: "#6cc8ff", o: 0.6 },
+  { n: 18, run: 0.011, high: 0.8, color: "#2f97ff", o: 0.75 },
+];
+
+/**
+ * A voice you can see: small waves of light that stand on the outline of the speaker's
+ * tile and run along it, higher and brighter the louder it gets. The outline stays
+ * clean. `under` is the part that lies behind the tile, the rest goes on top.
+ */
+const VoiceStroke: React.FC<{ t: number; w: number; h: number; r: number; under?: boolean }> = ({ t, w, h, r, under = false }) => {
+  const on = EZ.out(cl(t / 22));
+  const loud = [-6, -3, 0, 3, 6].reduce((k, d) => k + speech(t + d) / 5, 0);
+  const layer = (blur: number, o: number, children: React.ReactNode) => (
+    <svg width={w} height={h} style={{ position: "absolute", left: 0, top: 0, overflow: "visible", opacity: on * o, filter: blur ? `blur(${blur}px)` : undefined }} fill="none">
+      {children}
+    </svg>
+  );
+  if (!under) return layer(0, 1, <rect width={w} height={h} rx={r} stroke="#1f86ff" strokeWidth={3} />);
+  const N = 320;
+  const rim = outline(w, h, r, N);
+  const paths = WAVES.map((l, j) => {
+    const p = rim.map((q, i) => {
+      const u = i / N;
+      // The voice travels round in three swells, with calmer stretches between them.
+      const swell = 0.3 + 0.7 * Math.pow(0.5 + 0.5 * Math.sin(2 * Math.PI * (3 * u - 0.0085 * t + j * 0.11)), 1.3);
+      const d = on * (1.5 + l.high * swell * (3 + 13 * loud) * (0.5 + 0.5 * Math.sin(2 * Math.PI * (l.n * u - l.run * t))));
+      return [q.x + q.nx * d, q.y + q.ny * d];
+    });
+    // Through the middles of the steps, so the line has no corners.
+    const mid = p.map((q, i) => [(q[0] + p[(i + 1) % N][0]) / 2, (q[1] + p[(i + 1) % N][1]) / 2]);
+    return `M${mid[N - 1].map((v) => v.toFixed(2)).join(" ")}${p.map((q, i) => `Q${q[0].toFixed(2)} ${q[1].toFixed(2)} ${mid[i][0].toFixed(2)} ${mid[i][1].toFixed(2)}`).join("")}Z`;
+  });
+  return (
+    <>
+      {layer(13, 0.5 + 0.5 * loud, <rect width={w} height={h} rx={r} stroke="#4aa6ff" strokeWidth={20} />)}
+      {layer(5, 0.5 + 0.5 * loud, paths.map((d, j) => <path key={j} d={d} fill={WAVES[j].color} opacity={0.6} />))}
+      {layer(0.6, 1, paths.map((d, j) => <path key={j} d={d} fill={WAVES[j].color} opacity={WAVES[j].o} />))}
+    </>
+  );
 };
 
 /** Five small bars that move with the voice. */
@@ -451,23 +487,21 @@ const VoiceBars: React.FC<{ t: number }> = ({ t }) => (
   </span>
 );
 
-/** `talk`: frames since this one started to speak. */
-const CallTile: React.FC<{ bg: string; name: string; speaking?: boolean; talk?: number; grow?: number; children: React.ReactNode }> = ({ bg, name, speaking = false, talk, grow = 1, children }) => {
-  const loud = talk === undefined ? 0 : speech(talk);
-  const on = talk === undefined ? 0 : cl(talk / 10);
-  return (
+/** `talk`: frames since this one started to speak. `w`: how wide the tile is right now. */
+const CallTile: React.FC<{ bg: string; name: string; speaking?: boolean; talk?: number; w: number; children: React.ReactNode }> = ({ bg, name, speaking = false, talk, w, children }) => (
+  <div style={{ position: "relative", width: w, height: TILE.h, flexShrink: 0 }}>
+    {talk !== undefined && talk > 0 && <VoiceStroke under t={talk} w={w} h={TILE.h} r={TILE.r} />}
     <div
       style={{
-        flex: `${grow} 1 0`,
-        height: 196,
-        borderRadius: 24,
+        height: "100%",
+        borderRadius: TILE.r,
         background: bg,
         position: "relative",
         overflow: "hidden",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        boxShadow: speaking ? `inset 0 0 0 4px ${K.green}` : on > 0 ? `inset 0 0 0 ${(4 * on + 2.5 * loud).toFixed(2)}px rgba(47,139,255,${(on * (0.7 + 0.3 * loud)).toFixed(3)})` : "none",
+        boxShadow: speaking ? `inset 0 0 0 4px ${K.green}` : talk !== undefined && talk > 0 ? `inset 0 0 34px rgba(61,157,255,${(0.42 * cl(talk / 22)).toFixed(3)})` : "none",
       }}
     >
       {children}
@@ -492,8 +526,9 @@ const CallTile: React.FC<{ bg: string; name: string; speaking?: boolean; talk?: 
         {name}
       </div>
     </div>
-  );
-};
+    {talk !== undefined && talk > 0 && <VoiceStroke t={talk} w={w} h={TILE.h} r={TILE.r} />}
+  </div>
+);
 
 const RoundBtn: React.FC<{ icon: IconT; red?: boolean }> = ({ icon: Ic, red = false }) => (
   <div style={{ width: 58, height: 58, borderRadius: 29, background: red ? "#ff3b30" : K.mist, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -509,52 +544,54 @@ const NoteChip: React.FC<{ t: string }> = ({ t }) => (
 );
 
 /**
- * `notes`: when each note lands. `talk`: when MTC starts to speak; its tile then
- * takes more room (`focus`, 0–1), as the speaker's does in a real call, and the
- * voice runs out from the logo.
+ * `notes`: when each note lands. `talk`: when MTC starts to speak: the outline of its
+ * tile comes alive, and the tile takes more room (`focus`, 0–1), as the speaker's does
+ * in a real call. The logo in it stays still. `hush` (0–1): everything else steps back.
  */
-export const CallCard: React.FC<{ age?: number; notes?: number[]; talk?: number; focus?: number }> = ({ age = DONE, notes = [20, 28, 36], talk, focus = 0 }) => (
-  <Card w={640} pad={22} r={38}>
-    <div style={{ display: "flex", alignItems: "center", height: 40, padding: "0 6px" }}>
-      <div style={{ fontSize: 23, fontWeight: 700, letterSpacing: "-0.02em" }}>Kickoff call</div>
-      <div style={{ flex: 1 }} />
-      <Status fg="#067647" bg="#dcfae6" size={16}>
-        <span style={{ width: 8, height: 8, borderRadius: 4, background: K.green, marginRight: 8 }} />
-        Live · 12:{48 - Math.max(0, 2 - Math.floor(age / 30))}
-      </Status>
-    </div>
-    <div style={{ display: "flex", gap: 14, marginTop: 14 }}>
-      <CallTile bg="linear-gradient(140deg, #fff0d4 0%, #ffdcc8 100%)" name="You" grow={1 - 0.36 * focus}>
-        <div style={{ width: 96, height: 96, borderRadius: 48, background: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: SHADOW.soft, ...pop(age, 6) }}>
-          <User size={48} weight="fill" color="#f0a14e" />
-        </div>
-      </CallTile>
-      <CallTile bg="linear-gradient(140deg, #dfe7ff 0%, #ece0ff 100%)" name="MTC" speaking={talk === undefined} talk={talk === undefined ? undefined : age - talk} grow={1 + 0.36 * focus}>
-        <div style={{ position: "relative" }}>
-          {talk !== undefined && age > talk && <VoiceRings t={age - talk} size={96} r={26} reach={62} />}
-          <div style={{ position: "relative", borderRadius: 26, boxShadow: SHADOW.soft, ...pop(age, 11) }}>
-            <div style={{ transform: talk === undefined ? undefined : `scale(${1 + 0.055 * speech(age - talk)})` }}>
-              <AppIcon size={96} />
+export const CallCard: React.FC<{ age?: number; notes?: number[]; talk?: number; focus?: number; hush?: number }> = ({ age = DONE, notes = [20, 28, 36], talk, focus = 0, hush = 0 }) => {
+  const back: React.CSSProperties = hush > 0 ? { opacity: 1 - 0.62 * hush, filter: `blur(${(2.6 * hush).toFixed(2)}px)` } : {};
+  return (
+    <Card w={640} pad={22} r={38}>
+      <div style={{ display: "flex", alignItems: "center", height: 40, padding: "0 6px", ...back }}>
+        <div style={{ fontSize: 23, fontWeight: 700, letterSpacing: "-0.02em" }}>Kickoff call</div>
+        <div style={{ flex: 1 }} />
+        <Status fg="#067647" bg="#dcfae6" size={16}>
+          <span style={{ width: 8, height: 8, borderRadius: 4, background: K.green, marginRight: 8 }} />
+          Live · 12:{48 - Math.max(0, 2 - Math.floor(age / 30))}
+        </Status>
+      </div>
+      <div style={{ display: "flex", gap: 14, marginTop: 14 }}>
+        <div style={back}>
+          <CallTile bg="linear-gradient(140deg, #fff0d4 0%, #ffdcc8 100%)" name="You" w={(TILE.row / 2) * (1 - 0.36 * focus)}>
+            <div style={{ width: 96, height: 96, borderRadius: 48, background: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: SHADOW.soft, ...pop(age, 6) }}>
+              <User size={48} weight="fill" color="#f0a14e" />
             </div>
+          </CallTile>
+        </div>
+        <CallTile bg="linear-gradient(140deg, #dfe7ff 0%, #ece0ff 100%)" name="MTC" speaking={talk === undefined} talk={talk === undefined ? undefined : age - talk} w={(TILE.row / 2) * (1 + 0.36 * focus)}>
+          <div style={{ borderRadius: 26, boxShadow: SHADOW.soft, ...pop(age, 11) }}>
+            <AppIcon size={96} />
           </div>
+        </CallTile>
+      </div>
+      <div style={back}>
+        <div style={{ marginTop: 18, padding: "0 6px", fontSize: 15, fontWeight: 700, color: K.faint, textTransform: "uppercase", letterSpacing: "0.06em" }}>Notes</div>
+        <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
+          {["Your business", "Your goals", "Your audience"].map((t, i) => (
+            <div key={t} style={pop(age, notes[i], 0.5)}>
+              <NoteChip t={t} />
+            </div>
+          ))}
         </div>
-      </CallTile>
-    </div>
-    <div style={{ marginTop: 18, padding: "0 6px", fontSize: 15, fontWeight: 700, color: K.faint, textTransform: "uppercase", letterSpacing: "0.06em" }}>Notes</div>
-    <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
-      {["Your business", "Your goals", "Your audience"].map((t, i) => (
-        <div key={t} style={pop(age, notes[i], 0.5)}>
-          <NoteChip t={t} />
+        <div style={{ display: "flex", justifyContent: "center", gap: 14, marginTop: 20 }}>
+          <RoundBtn icon={Microphone} />
+          <RoundBtn icon={VideoCamera} />
+          <RoundBtn icon={PhoneDisconnect} red />
         </div>
-      ))}
-    </div>
-    <div style={{ display: "flex", justifyContent: "center", gap: 14, marginTop: 20 }}>
-      <RoundBtn icon={Microphone} />
-      <RoundBtn icon={VideoCamera} />
-      <RoundBtn icon={PhoneDisconnect} red />
-    </div>
-  </Card>
-);
+      </div>
+    </Card>
+  );
+};
 
 /* ------------------------------------------------------ 02 · the plan */
 

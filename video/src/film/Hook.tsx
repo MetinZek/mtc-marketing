@@ -72,7 +72,7 @@ export const Hook: React.FC<{ f: number }> = ({ f }) => {
   const pic = (b: { land: (typeof FILM.room)["land"]; vert: (typeof FILM.room)["vert"] }) => (v ? b.vert : b.land);
   const ts = v ? 56 : 54;
   const w = (s: string, at: number, tight = false) => (
-    <Word f={f} at={at} fresh={K.blue} color={K.ink} style={tight ? { marginLeft: "-0.13em" } : undefined}>
+    <Word f={f} at={at} fresh={K.blue} color={K.ink} tilt={5} style={tight ? { marginLeft: "-0.13em" } : undefined}>
       {s}
     </Word>
   );
@@ -115,7 +115,7 @@ export const Hook: React.FC<{ f: number }> = ({ f }) => {
       </Shot>
       {gone < 1 && (
         <Look x={cam.x} y={cam.y} z={cam.z} ax={cx} ay={H / 2} rot={cam.rot} o={1 - gone}>
-          <Pop f={f} at={0} x={cx} y={v ? 330 : 122} from={0.5} dx={-70} dy={-30} spin={-9}>
+          <Pop f={f} at={0} x={cx} y={v ? 330 : 122} from={0.5} dx={-70} dy={-30} spin={-9} bow={0.3} damping={10.5} drift={3}>
             <Pill size={v ? 28 : 24}>
               <span style={{ display: "inline-block", transform: `rotate(${wave(f, 34, 14) * (1 - ease(f, 50, 80))}deg)`, transformOrigin: "70% 80%" }}>
                 <EmojiSticker name="waving-hand" size={v ? 46 : 40} edge={0} />
@@ -134,7 +134,7 @@ export const Hook: React.FC<{ f: number }> = ({ f }) => {
               ))}
             </div>
           </Put>
-          <Pop f={f} at={LAND[3] + 14} x={v ? 900 : 1500} y={v ? 1010 : 494} rot={10} dx={90} dy={70} spin={-60} damping={8.5}>
+          <Pop f={f} at={LAND[3] + 14} x={v ? 900 : 1500} y={v ? 1010 : 494} rot={10} dx={90} dy={70} spin={-60} bow={0.3} damping={8.5} drift={3}>
             <EmojiSticker name="eyes" size={v ? 128 : 124} />
           </Pop>
         </Look>
