@@ -58,23 +58,25 @@ const Puff: React.FC<{ x: number; y: number; r: number; i: number }> = ({ x, y, 
 /**
  * Soft cloud between the room and the sky, so the climb has no seam. y = 0 is
  * the top edge of the room, `gap` how far above it the sky ends. `hang` (0–1)
- * lets the underside down into view, so it drifts in instead of cutting in.
+ * lets it down into view, so it drifts in instead of cutting in.
  */
 const Bank: React.FC<{ W: number; k: number; gap: number; hang: number }> = ({ W, k, gap, hang }) => {
   const top = -70 * k - gap;
   const under = Math.round((W / k) * 0.0062);
   return (
     <>
-      <div style={{ position: "absolute", left: 0, top, width: W, height: 1 - top, background: "#fbf3f6" }} />
+      <div style={{ position: "absolute", left: 0, top, width: W, height: hang - top, background: "#fbf3f6" }} />
       <div style={{ position: "absolute", left: 0, top: 0, width: W, height: 150 * k, opacity: hang, background: "linear-gradient(180deg, #fbf3f6 0%, rgba(251,243,246,0.8) 30%, rgba(251,243,246,0) 100%)" }} />
       <AbsoluteFill style={{ transform: `translateY(${(hang - 1) * 300 * k}px)` }}>
         {Array.from({ length: under }, (_, i) => (
           <Puff key={i} i={i} x={((i + 0.5 + 0.5 * (((i * 0.618034) % 1) - 0.5)) / under) * W} y={(((i * 0.7548) % 1) * 90 - 20) * k} r={(170 + ((i * 0.57) % 1) * 130) * k} />
         ))}
       </AbsoluteFill>
-      {Array.from({ length: 14 }, (_, i) => (
-        <Puff key={i} i={i} x={((i * 0.381966) % 1) * W * 1.1 - W * 0.05} y={top + (((i * 0.7548) % 1) * 170 - 50) * k} r={(260 + ((i * 0.57) % 1) * 170) * k} />
-      ))}
+      <AbsoluteFill style={{ transform: `translateY(${(hang - 1) * 400 * k}px)` }}>
+        {Array.from({ length: 14 }, (_, i) => (
+          <Puff key={i} i={i} x={((i * 0.381966) % 1) * W * 1.1 - W * 0.05} y={top + (((i * 0.7548) % 1) * 170 - 50) * k} r={(260 + ((i * 0.57) % 1) * 170) * k} />
+        ))}
+      </AbsoluteFill>
     </>
   );
 };
@@ -121,6 +123,9 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
   const base = rig(f, { x: cx, y: H / 2, z: 1.045 }, [{ at: B.near, d: 92, y: H * (v ? 0.52 : 0.485), z: v ? 1.12 : 1.15, swing: [34, -22], roll: 0.7 }]);
   const room = float({ ...base, z: base.z * creep(f, T.launch - 20, T.clouds, 0.035) }, f, W, 0.8);
   const near = room.z / 1.045;
+  // The sky's photo is a little larger than the frame: `over` is how far it reaches above it. From that edge down it thins out into space.
+  const skyZ = 1.2 - 0.1 * ease(f, UP, T.end, EZ.inOut);
+  const over = ((skyZ - 1) / 2) * H;
   const fade = ease(leaving, 0.004, 0.16, (t) => t) * H * 0.5;
   const skyUp = H * 1.5 * leaving;
   const skyO = 1 - ease(leaving, 0.03, 0.24, (t) => t);
@@ -133,20 +138,18 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
           </AbsoluteFill>
         )}
         {f >= UP && (
-          <AbsoluteFill
-            style={{
-              transform: `translateY(${A - H}px)`,
-              // Hidden above the frame at first; later its spare edge closes the seam.
-              clipPath: `inset(-20% -10% ${-7 * ease(rising, 0.04, 0.3, (t) => t)}% -10%)`,
-              maskImage: fade > 1 ? `linear-gradient(180deg, transparent 0px, rgba(0,0,0,0.35) ${fade * 0.45}px, #000 ${fade}px)` : undefined,
-            }}
-          >
-            <Shot photo={v ? FILM.clouds.vert : FILM.clouds.land} z={1.2 - 0.1 * ease(f, UP, T.end, EZ.inOut)} at={[cx, H * 0.5]} move={[sway + wave(f, 380, 14), 0]} />
+          // The clip hides it above the frame at first; later its spare edge closes the seam.
+          <AbsoluteFill style={{ transform: `translateY(${A - H}px)`, clipPath: `inset(-20% -10% ${-7 * ease(rising, 0.04, 0.3, (t) => t)}% -10%)` }}>
+            <div style={{ position: "absolute", left: 0, top: -over, width: W, height: H * 1.1 + over, maskImage: fade > 1 ? `linear-gradient(180deg, transparent 0px, rgba(0,0,0,0.35) ${fade * 0.45}px, #000 ${fade}px)` : undefined }}>
+              <div style={{ position: "absolute", left: 0, top: over, width: W, height: H }}>
+                <Shot photo={v ? FILM.clouds.vert : FILM.clouds.land} z={skyZ} at={[cx, H * 0.5]} move={[sway + wave(f, 380, 14), 0]} />
+              </div>
+            </div>
           </AbsoluteFill>
         )}
         {f >= UP && f < ALOFT && (
           <AbsoluteFill style={{ transform: `translate(${sway}px, ${A * 1.14 + quake}px)`, opacity: 1 - ease(rising, 0.88, 0.99, (t) => t) }}>
-            <Bank W={W} k={v ? 1.1 : 1} gap={A * 0.14} hang={ease(f, UP + 6, T.clouds - 16)} />
+            <Bank W={W} k={v ? 1.1 : 1} gap={A * 0.14} hang={ease(f, UP, UP + 28)} />
           </AbsoluteFill>
         )}
       {/* On the desk: where we are, and what just happened. */}

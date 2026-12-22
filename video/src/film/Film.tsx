@@ -48,7 +48,7 @@ export const Film: React.FC<{ times?: number[] }> = ({ times }) => {
             </AbsoluteFill>
           )}
           {s > 0 && (
-            <AbsoluteFill style={{ transform: `translateX(${((1 - s) * W).toFixed(3)}px)`, maskImage: soft > 0.5 ? `linear-gradient(90deg, transparent 0px, #000 ${soft.toFixed(1)}px)` : undefined }}>
+            <AbsoluteFill style={{ overflow: s < 1 ? "hidden" : undefined, transform: `translateX(${((1 - s) * W).toFixed(3)}px)`, maskImage: soft > 0.5 ? `linear-gradient(90deg, transparent 0px, #000 ${soft.toFixed(1)}px)` : undefined }}>
               <Launch f={f} />
             </AbsoluteFill>
           )}
