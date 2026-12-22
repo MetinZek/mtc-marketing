@@ -132,7 +132,8 @@ const film = async (format, concurrency) => {
       "format=yuv420p",
     ].join(","),
     ...["-r", String(FPS), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"],
-    ...["-c:v", "libx264", "-crf", "16", "-preset", "slow", "-threads", String(concurrency), "-movflags", "+faststart", out],
+    // Level 4.2 is what every phone plays in hardware at 60 fps.
+    ...["-c:v", "libx264", "-crf", "16", "-preset", "slow", "-refs", "4", "-level:v", "4.2", "-threads", String(concurrency), "-movflags", "+faststart", out],
   ]);
   console.log(`${format}: ${out}`);
 };
