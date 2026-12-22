@@ -5,9 +5,11 @@
 //   node scripts/film.mjs --redo=840-920     after an edit: draw only these film frames again
 //
 // A camera's shutter stays open for half of every frame. That half is sampled here: a frame
-// where something moves is drawn three times across it, a fast one six times, and ffmpeg
-// averages the samples. Drawn frames stay in out/film, which is what makes --redo quick.
+// where something moves is drawn three times across it, a fast one six times, one in the
+// middle of a camera rush twelve times, and the samples are averaged. Drawn frames stay in
+// out/film, which is what makes --redo quick.
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { bundle } from "@remotion/bundler";
@@ -15,9 +17,13 @@ import { renderFrames, selectComposition } from "@remotion/renderer";
 
 const BROWSER = "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell";
 const FPS = 60;
-/** Samples ffmpeg averages into one frame; fewer drawn ones are repeated to fill the slots. */
-const SLOTS = 6;
-const SHUTTER = { still: [0], moving: [-0.25, 0, 0.25], fast: [-0.25, -0.15, -0.05, 0.05, 0.15, 0.25] };
+/** When in the open half each kind of frame is drawn. */
+const SHUTTER = {
+  still: [0],
+  moving: [-0.25, 0, 0.25],
+  fast: [-0.25, -0.15, -0.05, 0.05, 0.15, 0.25],
+  rush: Array.from({ length: 12 }, (_, i) => (i - 5.5) / 22),
+};
 
 const arg = (name, fallback) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const formats = arg("ids", "16x9,9x16").split(",");
@@ -67,10 +73,54 @@ const shutters = async (dir, total, landscape) => {
   });
   return range(total).map((n) => {
     const next = step[Math.min(n + 1, total - 1)];
-    // Under a pixel or two a frame, blur is invisible; above some 20, three samples show as steps.
+    // Under a pixel or two a frame, blur is invisible; above some 20 three samples show as steps, above some 60 six do.
     if (Math.max(step[n].change, next.change) < 6) return "still";
-    return Math.max(step[n].pace, next.pace) > 1.6 ? "fast" : "moving";
+    const pace = Math.max(step[n].pace, next.pace);
+    return pace > 4 ? "rush" : pace > 1.6 ? "fast" : "moving";
   });
+};
+
+/** Averages the samples of each frame, `counts[n]` of them for frame n, and encodes the film. */
+const develop = async (roll, counts, width, height, threads, out) => {
+  const size = (width * height * 3) / 2;
+  const read = spawn("ffmpeg", ["-v", "error", "-i", path.join(roll, "%05d.jpeg"), "-f", "rawvideo", "-pix_fmt", "yuvj420p", "-"], { stdio: ["ignore", "pipe", "inherit"] });
+  const write = spawn(
+    "ffmpeg",
+    [
+      ...["-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuvj420p", "-video_size", `${width}x${height}`, "-framerate", String(FPS), "-i", "-"],
+      // Chrome's JPEGs are BT.601; players read HD video as BT.709. These flags keep the brand blue exact.
+      ...["-vf", "scale=in_range=full:out_range=limited:in_color_matrix=bt601:out_color_matrix=bt709:flags=bicubic+accurate_rnd+full_chroma_int+full_chroma_inp,format=yuv420p"],
+      ...["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"],
+      // Level 4.2 is what every phone plays in hardware at 60 fps.
+      ...["-c:v", "libx264", "-crf", "16", "-preset", "slow", "-refs", "4", "-level:v", "4.2", "-threads", String(threads), "-movflags", "+faststart", out],
+    ],
+    { stdio: ["pipe", "inherit", "inherit"] },
+  );
+  const written = once(write, "close");
+  const sum = new Uint16Array(size);
+  let at = 0; // bytes of the current sample taken in
+  let taken = 0; // samples of the current frame
+  let n = 0;
+  for await (const chunk of read.stdout) {
+    for (let i = 0; i < chunk.length; ) {
+      const m = Math.min(chunk.length - i, size - at);
+      for (let j = 0; j < m; j++) sum[at + j] += chunk[i + j];
+      i += m;
+      at += m;
+      if (at < size) continue;
+      at = 0;
+      if (++taken < counts[n]) continue;
+      const frame = Buffer.allocUnsafe(size);
+      for (let j = 0; j < size; j++) frame[j] = (sum[j] + taken / 2) / taken;
+      sum.fill(0);
+      taken = 0;
+      n++;
+      if (!write.stdin.write(frame)) await once(write.stdin, "drain");
+    }
+  }
+  write.stdin.end();
+  const [code] = await written;
+  if (code !== 0 || n !== counts.length) throw new Error(`encoded ${n} of ${counts.length} frames, ffmpeg ended with ${code}`);
 };
 
 console.log("bundling");
@@ -109,32 +159,15 @@ const film = async (format, concurrency) => {
   await draw("frames", range(total));
   const kinds = await shutters(dir, total, width > height);
   const samples = kinds.map((k, n) => SHUTTER[k].map((o) => Math.max(0, n + o)));
-  console.log(`${format}: ${["still", "moving", "fast"].map((k) => `${kinds.filter((x) => x === k).length} ${k}`).join(", ")}`);
+  console.log(`${format}: ${Object.keys(SHUTTER).map((k) => `${kinds.filter((x) => x === k).length} ${k}`).join(", ")}`);
   await draw("samples between frames", [...new Set(samples.flat())].sort((a, b) => a - b));
 
   const roll = path.join(dir, "roll");
   fs.rmSync(roll, { recursive: true, force: true });
   fs.mkdirSync(roll);
-  samples.forEach((s, n) =>
-    range(SLOTS).forEach((j) => fs.symlinkSync(path.join("..", file(s[Math.floor((j * s.length) / SLOTS)])), path.join(roll, `${String(n * SLOTS + j).padStart(5, "0")}.jpeg`))),
-  );
+  samples.flat().forEach((t, i) => fs.symlinkSync(path.join("..", file(t)), path.join(roll, `${String(i).padStart(5, "0")}.jpeg`)));
   const out = `out/mtc-promo-${format}.mp4`;
-  await ffmpeg([
-    "-y",
-    ...["-framerate", String(FPS * SLOTS), "-i", path.join(roll, "%05d.jpeg")],
-    "-vf",
-    [
-      `tmix=frames=${SLOTS}`,
-      `select=eq(mod(n\\,${SLOTS})\\,${SLOTS - 1})`,
-      `setpts=N/(${FPS}*TB)`,
-      // Chrome's JPEGs are BT.601; players read HD video as BT.709. These flags keep the brand blue exact.
-      "scale=in_color_matrix=bt601:out_color_matrix=bt709:flags=bicubic+accurate_rnd+full_chroma_int+full_chroma_inp",
-      "format=yuv420p",
-    ].join(","),
-    ...["-r", String(FPS), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"],
-    // Level 4.2 is what every phone plays in hardware at 60 fps.
-    ...["-c:v", "libx264", "-crf", "16", "-preset", "slow", "-refs", "4", "-level:v", "4.2", "-threads", String(concurrency), "-movflags", "+faststart", out],
-  ]);
+  await develop(roll, samples.map((s) => s.length), width, height, concurrency, out);
   console.log(`${format}: ${out}`);
 };
 

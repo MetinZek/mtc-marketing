@@ -14,9 +14,9 @@ const B = {
   talk: T.discover + 42,
   notes: [T.discover + 90, T.discover + 108, T.discover + 126],
   call: T.discover + 84,
-  come: T.discover + 108,
+  come: T.discover + 102,
   // The plan ticks itself off; the hand does the last line.
-  ticks: [T.define + 14, T.define + 26, T.define + 38, T.define + 74],
+  ticks: [T.define + 18, T.define + 31, T.define + 44, T.define + 67],
   plan: T.define + 50,
   ready: T.create + 40,
   work: T.create + 58,
@@ -131,7 +131,7 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
   // The hand. It holds on to the page it pulls, lets go, and swings round to the next thing to do.
   const grip: Point[] = v
     ? [
-        { x: 830, y: 1300 },
+        { x: 850, y: 1476 },
         { x: 800, y: 1330 },
       ]
     : [
@@ -148,14 +148,17 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
     const k = 2 * 4 * (1 - Math.exp((off - t) / 4));
     return { x: a.x + (a.x - b.x) * k, y: a.y + (a.y - b.y) * k - 26 * ease(t, off, off + 18, EZ.out) };
   };
+  const rest: Point = v ? { x: 800, y: 1640 } : { x: 1130, y: 966 };
   const line = (t: number) => onPage(t, 1, { x: at.x - 260 * at.s, y: at.y + 200 * at.s });
   const post = (t: number) => onPage(t, 2, { x: at.x - 138 * at.s, y: at.y + 152 * at.s });
   const reach = (t: number, a: number, b: number) => ease(t, a, b, HAND);
   const hand = (t: number): Point => {
     if (t < GRAB[0]) return bend(v ? { x: W + 60, y: 1660 } : { x: W + 80, y: 960 }, grip[0], reach(t, B.come, GRAB[0] - 3), 0.24);
-    if (t < TICK + 6) return bend(swipe(0, t), line(t), reach(t, GRAB[0] + HOLD + 5, TICK - 3), v ? 0.3 : -0.34);
-    if (t < GRAB[1]) return bend(line(t), grip[1], reach(t, TICK + 6, GRAB[1] - 2), 0.26);
-    return bend(swipe(1, t), post(t), reach(t, GRAB[1] + HOLD + 5, B.tap - 4), v ? 0.3 : -0.34);
+    if (t < TICK + 6) return bend(swipe(0, t), line(t), reach(t, GRAB[0] + HOLD + 5, TICK - 3), v ? 0.3 : 0.14);
+    if (t < GRAB[1]) return bend(line(t), grip[1], reach(t, TICK + 6, GRAB[1] - 2), v ? 0.26 : -0.2);
+    // Out of the way while the work comes in, and back for the post.
+    const waits = bend(swipe(1, t), rest, reach(t, GRAB[1] + HOLD + 2, B.tap - 62), -0.4);
+    return bend(waits, post(t), reach(t, B.tap - 64, B.tap - 4), v ? 0.3 : 0.24);
   };
   const h = hand(f);
   const drag = (hand(f + 1).x - hand(f - 1).x) / 2;
@@ -164,8 +167,10 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
 
   const starts = [T.discover - 6, T.define - 6, T.create - 6];
   const ink = ["#f59a00", "#12b886", "#ff5b47"];
+  // How far the camera has gone in on what a page shows. Beside it the words leave quicker, as something nearer would.
+  const inn = [ramp(f, B.call, 92) - ramp(f, T.define, SWIPE), ramp(f, B.plan, 82) - ramp(f, T.create, SWIPE), ramp(f, B.work, 88)];
   const words = (i: number) => (
-    <Put x={v ? cx : 140} y={v ? 530 : H / 2 + 26} ax={v ? 0.5 : 0} q={deep ? null : 2}>
+    <Put x={v ? cx : 140 - 170 * inn[i]} y={v ? 530 : H / 2 + 26} ax={v ? 0.5 : 0} q={deep ? null : 2}>
       <div style={{ textAlign: v ? "center" : "left" }}>
         <div style={{ ...TYPE.hero, fontSize: v ? 150 : 156, whiteSpace: "nowrap" }}>
           <Letters f={f} at={starts[i]} text={STEPS[i].title} fresh={ink[i]} color={K.ink} />
@@ -235,7 +240,7 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
     });
   };
 
-  const corner = v ? [{ x: 938, y: 784 }, { x: 944, y: 762 }, { x: 954, y: 744 }] : [{ x: 1786, y: 326 }, { x: 1786, y: 304 }, { x: 1796, y: 292 }];
+  const corner = v ? [{ x: 922, y: 752 }, { x: 898, y: 738 }, { x: 902, y: 730 }] : [{ x: 1804, y: 372 }, { x: 1786, y: 304 }, { x: 1796, y: 292 }];
   const emoji = [T.discover + 26, TICK + 12, B.ready + 38];
 
   const page = (d: number) => {
@@ -274,9 +279,9 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
             </React.Fragment>
           ))}
       </Look>
-      {/* Where we are, always in the same place. */}
-      {shed > 0 && (
-        <AbsoluteFill style={{ opacity: shed }}>
+      {/* Where we are, always in the same place. It clears the way before the camera dives. */}
+      {f < B.dive && (
+        <AbsoluteFill style={{ transform: `translateY(${(-(v ? 440 : 220) * ease(f, B.tap - 16, B.tap + 4, EZ.in)).toFixed(3)}px)` }}>
           <Pop f={f} at={T.discover - 4} x={cx} y={v ? 322 : 92} from={0.6} dx={-60} dy={-70} spin={-6} damping={11} drift={1.5}>
             <FilmTracker p={p} compact={v} />
           </Pop>

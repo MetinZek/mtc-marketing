@@ -88,7 +88,7 @@ export const End: React.FC<{ f: number }> = ({ f }) => {
 
   const cta = v ? { x: cx, y: 906 } : { x: cx - 158, y: 742 };
   // The hand swings in from below, presses, and drifts on.
-  const h = bend({ x: cta.x + (v ? 470 : 760), y: H + (v ? -260 : 90) }, { x: cta.x + (v ? 160 : 122), y: cta.y + 14 }, ease(f, B.hand, B.click - 6, HAND), v ? 0.3 : 0.26);
+  const h = bend({ x: cta.x + (v ? 620 : 760), y: H + (v ? -400 : 90) }, { x: cta.x + (v ? 160 : 122), y: cta.y + 14 }, ease(f, B.hand, B.click - 6, HAND), v ? -0.3 : 0.26);
   const gone = ease(f, B.click + 10, B.click + 90, EZ.inOut);
   // The words float in front of the stars; the last move is a lean towards the button.
   const lean = ramp(f, B.near, 96);
@@ -127,39 +127,39 @@ export const End: React.FC<{ f: number }> = ({ f }) => {
       />
       <FarRocket f={f} W={W} H={H} v={v} />
       <Look x={front.x} y={front.y} z={front.z} ax={cx} ay={H / 2} rot={front.rot}>
-      <Put x={cx} y={v ? 470 : 326}>
-        <Words
-          f={f}
-          at={[B.less, B.more]}
-          every={7}
-          lines={[["Hire", "less."], [{ t: "Grow", c: "#6ea4ff", fresh: "#ffffff" }, { t: "more.", c: "#6ea4ff", fresh: "#ffffff" }]]}
-          color="#ffffff"
-          fresh="#6ea4ff"
-          style={{ ...TYPE.hero, fontSize: v ? 140 : 190 }}
-        />
-      </Put>
-      <Pop f={f} at={B.logo} x={cx} y={v ? 728 : 592} from={0.5} dx={-60} dy={60} spin={-7} damping={10} drift={2}>
-        <Logo h={v ? 72 : 80} white />
-      </Pop>
-      {ring > 0 && (
-        <Put x={cta.x} y={cta.y} s={1 + 0.28 * ring}>
-          <div style={{ width: bw, height: size * 2.7, borderRadius: 999, border: "3px solid #8fb4ff", boxSizing: "border-box", opacity: 0.8 * (1 - ring) }} />
+        <Put x={cx} y={v ? 470 : 326}>
+          <Words
+            f={f}
+            at={[B.less, B.more]}
+            every={7}
+            lines={[["Hire", "less."], [{ t: "Grow", c: "#6ea4ff", fresh: "#ffffff" }, { t: "more.", c: "#6ea4ff", fresh: "#ffffff" }]]}
+            color="#ffffff"
+            fresh="#6ea4ff"
+            style={{ ...TYPE.hero, fontSize: v ? 140 : 190 }}
+          />
         </Put>
-      )}
-      <Pop f={f} at={B.cta} x={cta.x} y={cta.y} from={0.4} dx={90} dy={70} spin={9} damping={9.5} drift={2}>
-        <div style={{ transform: `scale(${press * (1 + 0.025 * near)})` }}>
-          <GlassButton f={f} w={bw} h={Math.round(size * 2.7)} size={size} glow={cl(0.25 + near * 0.2 + (after > 0 ? glow - 0.4 : 0))} touch={{ at: B.click + 2, x: bw / 2 + (v ? 150 : 112) }}>
-            Start a project
-            <div style={{ display: "flex", transform: `translateX(${7 * near + (after > 0 ? 8 * Math.exp(-after / 8) * Math.sin(after * 0.5) : 0)}px)` }}>
-              <ArrowRight size={size} weight="bold" />
-            </div>
-          </GlassButton>
-        </div>
-      </Pop>
-      <Put x={v ? cx : cx + 200} y={v ? 1018 : 742} style={{ opacity: ease(f, B.url, B.url + 14, EZ.out) }}>
-        <div style={{ fontSize: size, fontWeight: 500, color: "rgba(255,255,255,0.86)", letterSpacing: "-0.015em", transform: `translate${v ? "Y" : "X"}(${(1 - sp(f, B.url, 14, 140, 0.8)) * (v ? 22 : -16)}px)` }}>mtcmarketing.co</div>
-      </Put>
-      <Pointer x={h.x + 26 * gone} y={h.y + 34 * gone + wave(f, 150, 2)} s={(v ? 1.5 : 1.5) * lerp(1, 0.88, (1 - press) / 0.08)} rot={-6 + 14 * (1 - ease(f, B.hand, B.click - 10, HAND))} o={f >= B.hand ? 1 : 0} />
+        <Pop f={f} at={B.logo} x={cx} y={v ? 728 : 592} from={0.5} dx={-60} dy={60} spin={-7} damping={10} drift={2}>
+          <Logo h={v ? 72 : 80} white />
+        </Pop>
+        {ring > 0 && (
+          <Put x={cta.x} y={cta.y} s={1 + 0.28 * ring}>
+            <div style={{ width: bw, height: size * 2.7, borderRadius: 999, border: "3px solid #8fb4ff", boxSizing: "border-box", opacity: 0.8 * (1 - ring) }} />
+          </Put>
+        )}
+        <Pop f={f} at={B.cta} x={cta.x} y={cta.y} from={0.4} dx={90} dy={70} spin={9} damping={9.5} drift={2}>
+          <div style={{ transform: `scale(${press * (1 + 0.025 * near)})` }}>
+            <GlassButton f={f} w={bw} h={Math.round(size * 2.7)} size={size} glow={cl(0.25 + near * 0.2 + (after > 0 ? glow - 0.4 : 0))} touch={{ at: B.click + 2, x: bw / 2 + (v ? 150 : 112) }}>
+              Start a project
+              <div style={{ display: "flex", transform: `translateX(${7 * near + (after > 0 ? 8 * Math.exp(-after / 8) * Math.sin(after * 0.5) : 0)}px)` }}>
+                <ArrowRight size={size} weight="bold" />
+              </div>
+            </GlassButton>
+          </div>
+        </Pop>
+        <Put x={v ? cx : cx + 200} y={v ? 1018 : 742} style={{ opacity: ease(f, B.url, B.url + 14, EZ.out) }}>
+          <div style={{ fontSize: size, fontWeight: 500, color: "rgba(255,255,255,0.86)", letterSpacing: "-0.015em", transform: `translate${v ? "Y" : "X"}(${(1 - sp(f, B.url, 14, 140, 0.8)) * (v ? 22 : -16)}px)` }}>mtcmarketing.co</div>
+        </Put>
+        <Pointer x={h.x + 26 * gone} y={h.y + 34 * gone + wave(f, 150, 2)} s={(v ? 1.5 : 1.5) * lerp(1, 0.88, (1 - press) / 0.08)} rot={-6 + 14 * (1 - ease(f, B.hand, B.click - 10, HAND))} o={f >= B.hand ? 1 : 0} />
       </Look>
     </AbsoluteFill>
   );

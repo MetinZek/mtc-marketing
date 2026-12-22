@@ -15,12 +15,12 @@ import { T } from "./time";
 /** Frames of the scene's beats; the camera's are the peaks of its rushes. `picks` is when the finger passes each role. */
 const B = {
   card: T.turn - 4,
-  words: [T.turn + 8, T.turn + 24, T.turn + 32],
-  near: T.turn + 102,
-  hand: T.turn + 82,
-  picks: [T.turn + 140, T.turn + 158, T.turn + 174, T.turn + 189],
-  lean: T.turn + 195,
-  button: T.turn + 211,
+  words: [T.turn + 4, T.turn + 17, T.turn + 24],
+  near: T.turn + 108,
+  hand: T.turn + 86,
+  picks: [T.turn + 144, T.turn + 161, T.turn + 176, T.turn + 190],
+  lean: T.turn + 197,
+  button: T.turn + 212,
   click: T.turn + 233,
   through: T.discover,
 };
@@ -88,9 +88,9 @@ export const Turn: React.FC<{ f: number }> = ({ f }) => {
   const thru = ramp(f, B.through, THROUGH);
   const eye = follow(hand, f, 13);
   const watch = ease(f, B.picks[0] - 16, B.picks[0] + 6);
-  const close = zoom(v ? 1.9 : 2.44, v ? 2.0 : 2.6, leaning) * creep(f, B.near, B.through, 0.05);
+  const close = zoom(v ? 1.76 : 2.44, v ? 1.83 : 2.6, leaning) * creep(f, B.near, B.through, v ? 0.035 : 0.05);
   const aim = {
-    x: lerp(lerp(card.x + (v ? 6 : 24) * card.s, lerp(card.x, eye.x, v ? 0.1 : 0.34), watch), btn.x, leaning),
+    x: lerp(lerp(card.x, lerp(card.x, Math.min(eye.x, pass + 30 * card.s), v ? 0.05 : 0.3), watch), btn.x, leaning),
     y: lerp(lerp(row(0) + 40 * card.s, eye.y + 26 * card.s, watch), btn.y, leaning),
     z: close * zoom(1, 2.1, thru),
   };
@@ -148,7 +148,7 @@ export const Turn: React.FC<{ f: number }> = ({ f }) => {
                 age={f - B.card - 10}
                 w={card.w}
                 over={over}
-                checksAt={B.picks.map((at) => at - B.card - 12)}
+                checksAt={B.picks.map((at) => at - B.card - 18)}
                 press={press}
                 tilt={0}
                 button={

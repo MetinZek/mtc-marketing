@@ -415,8 +415,8 @@ export const speech = (t: number) => {
 
 /** A voice you can see: outlines of the tile it comes from, running outwards, stronger the louder it was. */
 const VoiceRings: React.FC<{ t: number; size: number; r: number; reach: number }> = ({ t, size, r, reach }) => {
-  const every = 11;
-  const life = 46;
+  const every = 12;
+  const life = 50;
   const rings: React.ReactNode[] = [];
   for (let n = Math.max(0, Math.ceil((t - life) / every)); n * every <= t; n++) {
     const a = (t - n * every) / life;
@@ -433,8 +433,8 @@ const VoiceRings: React.FC<{ t: number; size: number; r: number; reach: number }
           height: size + grow * 2,
           borderRadius: r + grow * 0.86,
           boxSizing: "border-box",
-          border: `${lerp(5.5, 2, a).toFixed(2)}px solid #2f8bff`,
-          opacity: (0.35 + 0.65 * loud) * Math.pow(1 - a, 1.35) * cl(a * 9),
+          border: `${lerp(7, 2.6, a).toFixed(2)}px solid #2f8bff`,
+          opacity: (0.5 + 0.5 * loud) * Math.pow(1 - a, 1.15) * cl(a * 9),
         }}
       />,
     );

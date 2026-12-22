@@ -156,17 +156,17 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
             <FilmTracker p={step} compact={v} />
           </Pop>
           <Look x={cx + (room.x - cx) * 1.2} y={H / 2 + (room.y - H / 2) * 1.2} z={near} ax={cx} ay={H / 2} rot={room.rot}>
-          <Pop f={f} at={B.toast} x={v ? 350 : 370} y={v ? 548 : 340} rot={-3} dx={-160} dy={110} spin={-14} from={0.5} damping={10} drift={5}>
-            <Toast w={390}>
-              <div style={{ transform: `rotate(${wave(f - B.toast, 22, 12) * (1 - ease(f, B.toast + 20, B.toast + 44))}deg)` }}>
-                <EmojiSticker name="party-popper" size={56} edge={0} />
-              </div>
-              <div>
-                <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em" }}>You’re live!</div>
-                <div style={{ fontSize: 17, fontWeight: 500, color: K.muted, marginTop: 2 }}>Your new site is out in the world.</div>
-              </div>
-            </Toast>
-          </Pop>
+            <Pop f={f} at={B.toast} x={v ? 350 : 370} y={v ? 548 : 340} rot={-3} dx={-160} dy={110} spin={-14} from={0.5} damping={10} drift={5}>
+              <Toast w={390}>
+                <div style={{ transform: `rotate(${wave(f - B.toast, 22, 12) * (1 - ease(f, B.toast + 20, B.toast + 44))}deg)` }}>
+                  <EmojiSticker name="party-popper" size={56} edge={0} />
+                </div>
+                <div>
+                  <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em" }}>You’re live!</div>
+                  <div style={{ fontSize: 17, fontWeight: 500, color: K.muted, marginTop: 2 }}>Your new site is out in the world.</div>
+                </div>
+              </Toast>
+            </Pop>
           </Look>
         </AbsoluteFill>
       )}

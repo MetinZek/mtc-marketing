@@ -1,4 +1,4 @@
-import React, { useId } from "react";
+import React from "react";
 import { AbsoluteFill, Easing, interpolateColors, useVideoConfig } from "remotion";
 import { Photo, PhotoGround } from "../design/story/photo";
 import { cl, ease, EZ, lerp, sp, wave } from "../hire/kit";
@@ -13,9 +13,6 @@ export { cl, ease, EZ, lerp, sp, spline, wave } from "../hire/kit";
  *  - nothing goes in a straight line: camera, hand and cards all travel on arcs,
  *  - things land with a tilt and swing back; words arrive one by one in an accent colour.
  */
-
-/** Slow start, quick middle, long soft landing: for the small moves inside a scene. */
-export const CAM = Easing.bezier(0.66, 0, 0.16, 1);
 
 /** The camera's speed ramp. At its peak it is eight times quicker than on average. */
 export const RAMP = Easing.bezier(0.84, 0, 0.08, 1);
@@ -42,26 +39,6 @@ export const click = (f: number, at: number, depth = 0.08) => {
 
 /** Speed of a move, in units per frame. */
 export const speed = (fn: (f: number) => number, f: number) => fn(f + 0.5) - fn(f - 0.5);
-
-/** Directional motion blur (px of standard deviation on each axis). */
-export const Smear: React.FC<{ bx?: number; by?: number; children: React.ReactNode }> = ({ bx = 0, by = 0, children }) => {
-  const id = `smear${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const x = Math.min(34, Math.abs(bx));
-  const y = Math.min(34, Math.abs(by));
-  const on = x > 0.5 || y > 0.5;
-  return (
-    <>
-      {on && (
-        <svg width={0} height={0} style={{ position: "absolute" }}>
-          <filter id={id} x="-6%" y="-6%" width="112%" height="112%" colorInterpolationFilters="sRGB">
-            <feGaussianBlur stdDeviation={`${x.toFixed(2)} ${y.toFixed(2)}`} />
-          </filter>
-        </svg>
-      )}
-      <AbsoluteFill style={{ filter: on ? `url(#${id})` : undefined }}>{children}</AbsoluteFill>
-    </>
-  );
-};
 
 /** A camera: frame point (ax, ay) looks at design point (x, y), z times closer. */
 export const Look: React.FC<{ x: number; y: number; z: number; ax: number; ay: number; rot?: number; o?: number; children: React.ReactNode }> = ({ x, y, z, ax, ay, rot = 0, o = 1, children }) => (
@@ -377,9 +354,6 @@ export const Letters: React.FC<{ f: number; at: number; text: string; fresh: str
     })}
   </span>
 );
-
-/** Two rings then the next scene, opening from a point. Returns the CSS clip for the scene. */
-export const iris = (r: number, x: number, y: number) => `circle(${Math.max(0, r).toFixed(1)}px at ${x}px ${y}px)`;
 
 type W = string | { t: string; c?: string; fresh?: string };
 /** Lines of words that land one after another. `at` holds the start of each line, or of the first. */
