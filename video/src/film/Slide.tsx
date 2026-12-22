@@ -1,12 +1,11 @@
 import React from "react";
 import { AbsoluteFill } from "remotion";
 import { useLay } from "../design/story/lay";
-import { ease, EZ, soft } from "./kit";
+import { flick, soft } from "./kit";
 import { T } from "./time";
 
-/** From the phone to the laptop: one plain easy ease, half of it on each side of the cut, 0 → 1. */
-const SLIDE = 60;
-export const slide = (f: number) => ease(f, T.launch - SLIDE / 2, T.launch + SLIDE / 2, EZ.inOut);
+/** From the phone to the laptop: a swipe like the ones between the steps, only a touch quicker, as it has further to go, 0 → 1. */
+export const slide = (f: number) => flick(f, T.launch, 38);
 
 /** How wide the stretch is in which one photo becomes the other, in frame widths. */
 const JOINT = 0.42;
