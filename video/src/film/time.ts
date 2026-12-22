@@ -10,8 +10,8 @@ export const T = {
   hook: 0, //        3.5 s  Need a designer, a developer, ...?
   pain: 210, //      3.5 s  Hiring is a full-time job.
   logo: 420, //      0.75 s MTC, on a hard cut
-  turn: 465, //      1.25 s One team. Four disciplines.
-  team: 540, //      2.5 s  a hard cut to the close-up: the hand picks the team and starts a project
+  turn: 465, //      1.5 s  One team. Four disciplines. The hand comes in
+  team: 555, //      2.25 s it reaches the card, and on that a hard cut to the close-up: it picks the team and starts a project
   discover: 690, //  3.0 s  01, MTC speaks on a call
   define: 870, //    2.5 s  02, the last line of the plan gets its tick
   create: 1020, //   2.5 s  03, four pieces of work are ready

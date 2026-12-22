@@ -5,7 +5,7 @@ import { EmojiName, EmojiSticker } from "../design/parts";
 import { useLay } from "../design/story/lay";
 import { CallCard, PlanCard, STEPS, WorkTile } from "../design/story/ui";
 import { K, TYPE } from "../design/tokens";
-import { bend, cl, click, ease, EZ, flick, HAND, land, lerp, Letters, Look, Point, Pointer, Pop, Put, ramp, rig, Rig, seen, sp, speed, View, wave } from "./kit";
+import { bend, cl, click, creep, ease, EZ, flick, HAND, land, lerp, Letters, Look, Point, Pointer, Pop, Put, ramp, rig, Rig, seen, sp, speed, View, wave } from "./kit";
 import { T } from "./time";
 import { FilmTracker } from "./Tracker";
 
@@ -18,9 +18,7 @@ const B = {
   come: T.discover + 126,
   // The plan ticks itself off, quickly; the hand does the last line.
   ticks: [T.define + 12, T.define + 19, T.define + 26, T.define + 74],
-  plan: T.define + 42,
   ready: T.create + 26,
-  work: T.create + 42,
   tap: T.phone - 44,
   dive: T.phone - 20,
 };
@@ -52,12 +50,13 @@ const vis = (v: boolean) => (v ? { x: 540, y: 1068, s: 1.28 } : { x: 1402, y: 59
 export const macro = (v: boolean) => (v ? { w: 4400, u: 0.691, v: 0.45 } : { w: 4700, u: 0.691, v: 0.36 });
 
 /**
- * The camera: a look at the whole page, a rush to what matters on it, a hold, and out
- * again with the swipe; at the end all the way into the flower on the post. `spot` is where that
+ * The camera of page `i`. Every page has its own, so nothing changes size while they
+ * slide: a page comes in, stays and leaves at one scale. On the first it goes in on the one
+ * who speaks, on the last all the way into the flower on the post. `spot` is where that
  * flower is in the frame and how close to the full macro, so the phone can pick the
  * move up without a jump.
  */
-export const view = (f: number, v: boolean, W: number, H: number) => {
+export const view = (f: number, v: boolean, W: number, H: number, i = 2) => {
   const t = vis(v);
   // The post's photo on its tile (see MiniPost and WorkTile).
   const pw = 290 * 0.94 * t.s;
@@ -67,38 +66,13 @@ export const view = (f: number, v: boolean, W: number, H: number) => {
     y: t.y + (10 + 14 + (12 - 7) * 0.94) * t.s + m.v * pw * (941 / 1672),
     z: m.w / pw,
   };
-  const wide: View = { x: W / 2, y: H / 2, z: v ? 0.985 : 1 };
-  // First the one who speaks, up close; then a list and a set of four, whole.
-  const close: View[] = v
-    ? [
-        { x: 668, y: 1010, z: 1.66 },
-        { x: 540, y: 890, z: 1.2 },
-        { x: 540, y: 890, z: 1.2 },
-      ]
-    : [
-        { x: 1522, y: 540, z: 2 },
-        { x: 1396, y: 556, z: 1.46 },
-        { x: 1396, y: 556, z: 1.46 },
-      ];
+  const still: View = v ? { x: W / 2, y: 890, z: 1.235 } : { x: W / 2, y: H / 2, z: 1.03 };
+  const speaker: View = v ? { x: 668, y: 1010, z: 1.7 } : { x: 1522, y: 540, z: 2.05 };
   const go = ramp(f, B.dive, DIVE);
-  const base = rig(f, wide, [
-    { at: B.call, d: GO_IN, ...close[0] },
-    { at: T.define, by: flick, ...wide },
-    { at: B.plan, d: GO_IN, ...close[1] },
-    { at: T.create, by: flick, ...wide },
-    { at: B.work, d: GO_IN, ...close[2] },
-    { at: B.dive, d: DIVE, ...flower },
-  ]);
-  // While it waits it keeps leaning in, until the next move takes over.
-  const lead = (from: number, to: number, next: number) => 1 + 0.045 * ease(f, from, to, EZ.inOut) * (1 - next);
-  const push =
-    lead(T.discover - 20, B.call, ramp(f, B.call, GO_IN)) *
-    lead(B.call, T.define, flick(f, T.define)) *
-    lead(T.define, B.plan, ramp(f, B.plan, GO_IN)) *
-    lead(B.plan, T.create, flick(f, T.create)) *
-    lead(T.create, B.work, ramp(f, B.work, GO_IN)) *
-    lead(B.work, B.dive, ramp(f, B.dive, DIVE));
-  const cam: Rig = { ...base, z: base.z * push };
+  const base = rig(f, still, i === 0 ? [{ at: B.call, d: GO_IN, ...speaker }] : i === 2 ? [{ at: B.dive, d: DIVE, ...flower }] : []);
+  // Just enough that the picture never freezes.
+  const breath = creep(f, [T.discover, T.define, T.create][i], [T.define, T.create, T.phone][i], 0.008 * (1 - (i === 2 ? go : 0)));
+  const cam: Rig = { ...base, z: base.z * breath };
   return { go, cam, spot: { ...seen(flower, cam, W, H), k: cam.z / flower.z } };
 };
 
@@ -114,10 +88,15 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
   const v1 = speed(pan, f); // pages a frame
   const { cam, go } = view(f, v, W, H);
   const deep = cam.z > 2.4;
+  /** How far page `i` is from its place, in frame pixels. */
+  const shift = (t: number, i: number) => slot(i - pan(t)) * W;
   const shed = 1 - ease(go, 0.05, 0.3, (t) => t); // everything but the post lets go as the camera dives
 
   /** A point of page `i`, seen in the frame at time `t`. */
-  const onPage = (t: number, i: number, q: Point): Point => seen({ x: q.x + slot(i - pan(t)) * W, y: q.y }, view(t, v, W, H).cam, W, H);
+  const onPage = (t: number, i: number, q: Point): Point => {
+    const at = seen(q, view(t, v, W, H, i).cam, W, H);
+    return { x: at.x + shift(t, i), y: at.y };
+  };
   /** The other way round: what the finger touches on a page at rest. */
   const under = (q: Point, c: View): Point => ({ x: c.x + (q.x - W / 2) / c.z, y: c.y + (q.y - H / 2) / c.z });
 
@@ -133,7 +112,7 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
       ];
   const swipe = (n: number, t: number): Point => {
     if (t <= GRAB[n]) return grip[n];
-    const held = under(grip[n], view(GRAB[n], v, W, H).cam);
+    const held = under(grip[n], view(GRAB[n], v, W, H, n).cam);
     const off = GRAB[n] + HOLD;
     if (t <= off) return onPage(t, n, held);
     const a = onPage(off, n, held);
@@ -162,10 +141,10 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
 
   const starts = [T.discover - 6, T.define - 4, T.create - 4];
   const ink = ["#f59a00", "#12b886", "#ff5b47"];
-  // How far the camera has gone in on what a page shows. Beside it the words leave quicker, as something nearer would.
-  const inn = [ramp(f, B.call, GO_IN), ramp(f, B.plan, GO_IN) - flick(f, T.create), ramp(f, B.work, GO_IN)];
+  // How far the camera has gone in on the one who speaks. The words make room, quicker, as something nearer would.
+  const inn = ramp(f, B.call, GO_IN);
   const words = (i: number) => (
-    <Put x={v ? cx : 140 - 170 * inn[i]} y={v ? 530 : H / 2 + 26} ax={v ? 0.5 : 0} q={deep ? null : 2} style={{ opacity: i ? 1 : 1 - ease(inn[0], 0.06, 0.5, (t) => t) }}>
+    <Put x={v ? cx : 140 - (i ? 0 : 170 * inn)} y={v ? 530 : H / 2 + 26} ax={v ? 0.5 : 0} q={deep ? null : 2} style={{ opacity: i ? 1 : 1 - ease(inn, 0.01, 0.16, (t) => t) }}>
       <div style={{ textAlign: v ? "center" : "left" }}>
         <div style={{ ...TYPE.hero, fontSize: v ? 150 : 156, whiteSpace: "nowrap" }}>
           <Letters f={f} at={starts[i]} text={STEPS[i].title} fresh={ink[i]} color={K.ink} />
@@ -195,7 +174,7 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
       return (
         <Put x={at.x + v1 * W * 0.3} y={at.y + (i ? 0 : 170 * (1 - land(f, T.discover - 4, 56)))} s={at.s * (1 - 0.02 * down)}>
           {i === 0 ? (
-            <CallCard age={f - T.discover + 10} talk={B.talk - T.discover + 10} focus={ramp(f, B.call - 2, 54)} hush={ease(f, B.call - 8, B.call + 22) * (1 - flick(f, T.define))} notes={B.notes.map((n) => n - T.discover + 10)} />
+            <CallCard age={f - T.discover + 10} talk={B.talk - T.discover + 10} focus={ramp(f, B.call - 2, 54)} hush={ease(f, B.call - 8, B.call + 22)} notes={B.notes.map((n) => n - T.discover + 10)} />
           ) : (
             <PlanCard age={f - T.define + 12} ticks={B.ticks.map((n) => n - T.define + 12)} />
           )}
@@ -222,7 +201,6 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
   const corner = v ? [{ x: 930, y: 728 }, { x: 902, y: 712 }, { x: 902, y: 730 }] : [{ x: 1804, y: 372 }, { x: 1786, y: 304 }, { x: 1796, y: 292 }];
   const emoji = [T.discover + 18, TICK + 13, B.ready + 28];
 
-  const page = (d: number) => `translateX(${(slot(d) * W).toFixed(3)}px)`;
   const blobs: Blob[] = [0, 1, 2]
     .map((i) => ({ x: at.x + (i - p) * W * 0.45 + wave(f, 300, 24), y: at.y + 10 + wave(f, 380, 18), r: v ? 800 : 840, c: GLOW[i], o: cl(1 - Math.abs(i - p)) * 0.5 }))
     .filter((b) => b.o > 0.01);
@@ -236,13 +214,14 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
           <GlowField blobs={blobs} />
         </AbsoluteFill>
       )}
-      <Look x={cam.x} y={cam.y} z={cam.z} ax={W / 2} ay={H / 2}>
-        {[0, 1, 2]
-          .filter((i) => Math.abs(i - p) < 0.995)
-          .map((i) => (
-            <React.Fragment key={i}>
-              {shed > 0 && <AbsoluteFill style={{ transform: page(i - p), opacity: shed }}>{words(i)}</AbsoluteFill>}
-              <AbsoluteFill style={{ transform: page(i - p) }}>
+      {[0, 1, 2]
+        .filter((i) => Math.abs(i - p) < 0.995)
+        .map((i) => {
+          const c = view(f, v, W, H, i).cam;
+          return (
+            <AbsoluteFill key={i} style={{ transform: `translateX(${shift(f, i).toFixed(3)}px)` }}>
+              <Look x={c.x} y={c.y} z={c.z} ax={W / 2} ay={H / 2}>
+                {shed > 0 && <AbsoluteFill style={{ opacity: shed }}>{words(i)}</AbsoluteFill>}
                 {visual(i)}
                 {shed > 0 && f >= emoji[i] && (
                   <AbsoluteFill style={{ opacity: shed, zIndex: 3 }}>
@@ -251,14 +230,14 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
                     </Pop>
                   </AbsoluteFill>
                 )}
-              </AbsoluteFill>
-            </React.Fragment>
-          ))}
-      </Look>
+              </Look>
+            </AbsoluteFill>
+          );
+        })}
       {/* Where we are, always in the same place. It clears the way before the camera dives. */}
       {f < B.dive && (
         <AbsoluteFill style={{ transform: `translateY(${(-(v ? 440 : 220) * ease(f, B.tap - 16, B.tap + 4, EZ.in)).toFixed(3)}px)` }}>
-          <Pop f={f} at={T.discover - 4} x={cx} y={v ? 322 : 92} from={0.8} dy={-60} damping={14}>
+          <Pop f={f} at={T.discover - 4} x={cx} y={v ? 308 : 92} from={0.8} dy={-60} damping={14}>
             <FilmTracker p={p} compact={v} />
           </Pop>
         </AbsoluteFill>

@@ -5,23 +5,24 @@ import { cl, ease, EZ, lerp, Put, wave } from "./kit";
 export type Spot = { x: number; y: number };
 
 /*
- * The rocket points straight up, and straight up is where it goes. On its sprite, turned
- * upright, the tip of the nose lies 0.58 sizes above the middle, the fins end 0.3 below it
- * and the nozzle 0.37. The little flame painted on under that is cut off: it has its own.
+ * The rocket leans over to the right, as it is painted, and that is the line it flies on:
+ * one step to the side for every step up. The nose always leads. Along that line the tip of
+ * the nose lies 0.58 sizes ahead of the sprite's middle, the nozzle 0.37 behind it. The
+ * little flame painted on behind that is cut off: it has its own.
  */
 const NOZZLE = 0.37;
-/** Where that flame ends while it idles. */
-export const TAIL = 0.6;
 const CORNER = 100 * NOZZLE * Math.SQRT2;
-/** The sprite down to its nozzle. It points up and to the right, so the cut runs across its lower left corner. */
+/** The point `d` ahead of `p` along its nose, or behind it. */
+export const ahead = (p: Spot, d: number): Spot => ({ x: p.x + d * Math.SQRT1_2, y: p.y - d * Math.SQRT1_2 });
+/** The sprite down to its nozzle: the cut runs across its lower left corner. */
 const CUT = `polygon(0 0, 100% 0, 100% 100%, ${100 - CORNER}% 100%, 0 ${CORNER}%)`;
 
 /**
- * Its smoke: soft puffs that stay behind in the air it flew through, one line straight
- * down. `at(f)` is the rocket's middle in the frame, `air(f)` how far the air has slid
- * down past the frame.
+ * Its smoke: soft puffs that stay behind in the air it flew through. `at(f)` is the rocket's
+ * middle in the frame, `air(f)` how far the air has slid past the frame. As long as both run
+ * along its nose, the trail is one straight line.
  */
-export const Smoke: React.FC<{ f: number; from: number; to?: number; lit?: number; size: number; at: (f: number) => Spot; air: (f: number) => number; life?: number }> = ({
+export const Smoke: React.FC<{ f: number; from: number; to?: number; lit?: number; size: number; at: (f: number) => Spot; air: (f: number) => Spot; life?: number }> = ({
   f,
   from,
   to = 1e9,
@@ -33,6 +34,8 @@ export const Smoke: React.FC<{ f: number; from: number; to?: number; lit?: numbe
 }) => {
   const w = size * 0.27;
   const now = air(f);
+  /** Where in the air, not in the frame, it is. */
+  const inAir = (t: number): Spot => ({ x: at(t).x - air(t).x, y: at(t).y - air(t).y });
   const puffs: React.ReactNode[] = [];
   // Two puffs a frame while it burns, more when it is quick, so the line never breaks.
   const S = 8;
@@ -40,17 +43,19 @@ export const Smoke: React.FC<{ f: number; from: number; to?: number; lit?: numbe
     const b = i / S;
     const a = f - b;
     if (a > life) continue;
-    const p = at(b);
-    const gap = Math.abs(at(b + 0.5).y - p.y - air(b + 0.5) + air(b)) / (w * 0.55);
+    const p = inAir(b);
+    const next = inAir(b + 0.5);
+    const gap = Math.hypot(next.x - p.x, next.y - p.y) / (w * 0.55);
     const skip = gap > 2 ? 1 : gap > 1 ? 2 : S / 2;
     if (i % skip) continue;
     // On the desk it billows out to both sides; in flight it trails in a line.
     const pad = 1 - ease(b, lit - 2, lit + 7, (t) => t);
     const puff = EZ.out(cl(a / 30)) * w * 4.4 * pad;
     const turn = i * 0.6;
-    const side = ((i * 0.618034) % 1) * 2 - 1;
-    const x = p.x + side * w * (0.1 + 0.5 * (a / life)) * (1 - pad) + Math.cos(turn) * puff * 1.3;
-    const y = p.y + now - air(b) + size * lerp(0.44, 0.56, pad) + Math.sin(turn) * 0.26 * puff;
+    const side = (((i * 0.618034) % 1) * 2 - 1) * w * (0.1 + 0.5 * (a / life)) * (1 - pad) * Math.SQRT1_2;
+    const out = ahead({ x: p.x + now.x, y: p.y + now.y }, -size * lerp(0.44, 0.52, pad));
+    const x = out.x + side + Math.cos(turn) * puff * 1.3;
+    const y = out.y + side + Math.sin(turn) * 0.26 * puff;
     const r = w * (0.42 + 1.15 * EZ.out(cl(a / life)));
     const o = 0.6 * Math.pow(1 - a / life, 1.6) * ease(b, from - 1, from + 5, (t) => t);
     puffs.push(<circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r={r.toFixed(1)} fill={`url(#puff${i % 3})`} opacity={o.toFixed(3)} />);
@@ -82,7 +87,8 @@ export const Rocket: React.FC<{ f: number; x: number; y: number; size: number; b
   const edge = Math.max(4, size / 26);
   return (
     <Put x={x} y={y} ax={0} ay={0}>
-      <div style={{ position: "relative", width: 0, height: 0, transform: `scale(${wide.toFixed(4)}, ${long.toFixed(4)})` }}>
+      {/* Drawn upright, so that it stretches along its nose, and leant over as a whole. */}
+      <div style={{ position: "relative", width: 0, height: 0, transform: `rotate(45deg) scale(${wide.toFixed(4)}, ${long.toFixed(4)})` }}>
         <svg width={1} height={1} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
           <defs>
             <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
@@ -103,7 +109,7 @@ export const Rocket: React.FC<{ f: number; x: number; y: number; size: number; b
           </g>
         </svg>
         {/* A sticker: a white edge all around, and a soft shadow. */}
-        <div style={{ position: "absolute", left: -size / 2, top: -size / 2, transform: "rotate(-45deg)", filter: `drop-shadow(${edge}px 0 0 #fff) drop-shadow(${-edge}px 0 0 #fff) drop-shadow(0 ${edge}px 0 #fff) drop-shadow(0 ${-edge}px 0 #fff) drop-shadow(${-size * 0.06}px ${size * 0.08}px ${size * 0.1}px rgba(0,0,0,0.2))` }}>
+        <div style={{ position: "absolute", left: -size / 2, top: -size / 2, transform: "rotate(-45deg)", filter: `drop-shadow(${edge}px 0 0 #fff) drop-shadow(${-edge}px 0 0 #fff) drop-shadow(0 ${edge}px 0 #fff) drop-shadow(0 ${-edge}px 0 #fff) drop-shadow(0 ${size * 0.1}px ${size * 0.1}px rgba(0,0,0,0.2))` }}>
           <Img src={staticFile("emoji/rocket.webp")} style={{ display: "block", width: size, height: size, clipPath: CUT }} />
         </div>
       </div>

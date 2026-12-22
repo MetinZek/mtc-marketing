@@ -122,6 +122,13 @@ export const Pointer: React.FC<{ x: number; y: number; s: number; o: number; rot
     </Put>
   );
 
+const FADE = [0, 0.02, 0.1, 0.24, 0.42, 0.61, 0.78, 0.91, 0.98, 1];
+/** Stops for a mask that goes from clear at `a` px to solid at `b` px, without a corner at either end. They come in rising order, whichever is first. */
+export const soft = (a: number, b: number) => {
+  const stops = FADE.map((o, i) => `rgba(0,0,0,${o}) ${lerp(a, b, i / (FADE.length - 1)).toFixed(1)}px`);
+  return (a < b ? stops : stops.reverse()).join(", ");
+};
+
 /** Zoom steps feel even when they are spaced in log space. */
 export const zoom = (a: number, b: number, t: number) => Math.exp(lerp(Math.log(a), Math.log(b), t));
 

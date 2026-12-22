@@ -16,27 +16,30 @@ quarter-second grid, so a track at 120 BPM lines up.
 | --- | --- | --- |
 | `Hook` | 0–3.5 | Four chairs drop into an empty room, one for each role you would have to hire |
 | `Pain` | 3.5–7 | The camera pulls back: the chairs are the picture on a job post with 214 applicants, then "Hiring is a full-time job." All of it begins to shrink, on a photo large enough to keep filling the frame, and a hard cut ends it |
-| `Turn` | 7–11.5 | The MTC logo lands, whole, and at once makes room for "One team. Four disciplines." over the meadow. A hard cut to the close-up: the four roles select themselves as the hand passes over them, and one click on the glass "Start a project" button opens the next scene |
-| `Steps` | 11.5–19.5 | Discover, Define, Create, swiped by the hand. MTC speaks on the call, in small waves of light along the outline of its tile, while the rest of the card steps back. The hand ticks the last line of the plan, then taps the post and the camera dives into its picture |
+| `Turn` | 7–11.5 | The MTC logo lands, whole, and at once makes room for "One team. Four disciplines." over the meadow. The hand comes in and heads for the card, and the moment it is there a hard cut takes us close: the four roles select themselves as it passes over them, and one click on the glass "Start a project" button opens the next scene |
+| `Steps` | 11.5–19.5 | Discover, Define, Create, swiped by the hand, each page at one size. MTC speaks on the call, in small waves of light along the outline of its tile, while the rest of the card steps back. The hand ticks the last line of the plan, then taps the post and the camera dives into its picture |
 | `Phone` | 19.5–23 | Out of the same picture: the post in a real hand, a like, a message |
-| `Launch` | 23–28.5 | The site is live on a laptop. The rocket takes off from the desk, nose up, and the camera follows it through the clouds: "Everything you need. One team." |
+| `Launch` | 23–28.5 | The site is live on a laptop. The rocket comes in from the side, leaning, and flies to the middle; the camera goes with it along the same line, through the clouds: "Everything you need. One team." |
 | `End` | 28.5–32.5 | Space: "Hire less. Grow more.", the logo, "Start a project", mtcmarketing.co |
 
-How it moves, measured on the client's reference film and settled over five rounds of feedback:
+How it moves, measured on the client's reference film and settled over six rounds of feedback:
 
 - The camera moves in speed ramps (`ramp`, `rig`): it stirs, rushes for a few frames, and lands
   long and soft.
 - One thing at a time. What matters (the promise, the button, the voice, the message) has the
   frame to itself for about a second. The rest comes in around the moves, and the logo is brief.
 - What leaves goes quicker than what comes. A swipe (`flick`) clears the page in 13 frames.
+  It is only a swipe: nothing grows or shrinks before, during or after it.
 - A scene changes in the middle of a move, and both sides of the change go the same way. From
-  the whole team to its close-up it is a plain cut.
+  the whole team to its close-up it is a plain cut, and the hand is the reason for it: we see
+  where it is going first, and the cut comes as it gets there.
 - Between two photographs (`Slide`) it is one easy ease, out of focus halfway, with a wide
   stretch where the one fades into the other. No edge shows, and never a bare background.
-- From the logo on, everything goes in a straight line, without a tilt: the camera, the cards,
-  the pages, the rocket and its smoke. Only the hand travels on arcs (`bend`). The client saw
-  arcs on anything else as shaking.
-- The rocket goes where its nose points: straight up, in the middle, and never back down.
+- From the logo on, everything goes in a straight line: the camera, the cards, the pages, the
+  rocket and its smoke. Only the hand travels on arcs (`bend`). The client saw arcs on
+  anything else as shaking.
+- The rocket leans to the right and goes where its nose points, always (`ahead`): in from the
+  corner, to the middle, and off. The camera climbs along that same line, so its smoke does too.
 - The ending has a single move (`ascent`): planet and headline come to their place together and
   stay there. The rest lights up where it stands.
 
@@ -48,7 +51,7 @@ lines text up with whole pixels, and slow moves tick instead of gliding.
 `scripts/film.mjs` renders it with real motion blur: a frame is drawn up to 48 times across
 half of its length, depending on how quick it is, and averaged. `--ids=9x16` renders one format,
 about 15 minutes on four cores. After an edit, `node scripts/film.mjs --redo=840-920` draws only
-those film frames again and keeps the rest from `out/film`. Version 5 has only been checked as
+those film frames again and keeps the rest from `out/film`. Version 6 has only been checked as
 9:16 so far: look at the framing of the 16:9 film before rendering it.
 
 `scripts/voice.py` adds a voiceover: it reads the script in one take, starts each line on its

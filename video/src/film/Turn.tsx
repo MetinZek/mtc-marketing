@@ -15,11 +15,12 @@ import { T } from "./time";
 const B = {
   card: T.turn - 5,
   words: [T.turn + 2, T.turn + 11, T.turn + 15],
-  hand: T.team - 8,
-  picks: [T.team + 17, T.team + 33, T.team + 49, T.team + 65],
-  lean: T.team + 86,
-  button: T.team + 95,
-  click: T.team + 107,
+  // It comes in while we still see the whole team. The cut brings us close just as it reaches the first role.
+  hand: T.team - 58,
+  picks: [T.team + 7, T.team + 24, T.team + 39, T.team + 54],
+  lean: T.team + 73,
+  button: T.team + 82,
+  click: T.team + 94,
   through: T.discover,
 };
 const THROUGH = 68;
@@ -32,9 +33,9 @@ const at = (b: Box): React.CSSProperties => ({ position: "absolute", left: b.x -
 
 /**
  * The turn. On the cut the logo lands the move the desk began, and at once makes room
- * for the team. A second cut, and we are close to the card: the four roles light up as
- * the hand passes them, then the button, and through it. Everything but the hand moves
- * in a straight line.
+ * for the team. The hand comes in, and the moment it is on the card a second cut takes us
+ * close: the four roles light up as it passes them, then the button, and through it.
+ * Everything but the hand moves in a straight line.
  */
 export const Turn: React.FC<{ f: number }> = ({ f }) => {
   const { v, W, H, cx } = useLay();
@@ -56,7 +57,7 @@ export const Turn: React.FC<{ f: number }> = ({ f }) => {
   const pass = card.x + (card.w / 2 - (v ? 176 : 196)) * card.s; // left of the checks, so they stay in sight
   const hand = (t: number) => ({
     x: spline(t, [
-      [B.hand, W + 60],
+      [B.hand, W + 70],
       [B.picks[0] + 2, pass + 34 * card.s],
       [B.picks[1] + 7, pass - 14 * card.s],
       [B.picks[3], pass + 24 * card.s],
@@ -64,8 +65,8 @@ export const Turn: React.FC<{ f: number }> = ({ f }) => {
       [B.through + 40, btn.x + 124 * card.s],
     ]),
     y: spline(t, [
-      [B.hand, row(0) + (v ? 270 : 200)],
-      [B.picks[0] - 5, row(0) + 2],
+      [B.hand, row(0) + (v ? 330 : 240)],
+      [B.picks[0] - 3, row(0) + 3],
       [B.picks[0], row(0) + 5],
       [B.picks[1], row(1) + 5],
       [B.picks[2], row(2) + 5],
@@ -76,7 +77,9 @@ export const Turn: React.FC<{ f: number }> = ({ f }) => {
   });
   const h = hand(f);
   const drag = hand(f + 1).x - hand(f - 1).x;
-  const over = B.picks.map((at, i) => (f < at - 16 ? 0 : ease(1 - Math.abs(h.y - row(i)) / (62 * card.s), 0, 0.5)));
+  // How much it is on each role: near its line, and past the right end of its row.
+  const inside = cl((card.x + (card.w / 2 - 40) * card.s - h.x) / 50);
+  const over = B.picks.map((at, i) => (f < at - 16 ? 0 : inside * ease(1 - Math.abs(h.y - row(i)) / (62 * card.s), 0, 0.5)));
 
   // The whole team first. Up close the camera glides down the list in one slow line while the roles light up, and on to the button.
   const leaning = ramp(f, B.lean, 60);
@@ -138,7 +141,7 @@ export const Turn: React.FC<{ f: number }> = ({ f }) => {
                 age={f - B.card + EARLY}
                 w={card.w}
                 over={over}
-                checksAt={B.picks.map((at) => at - 8 - B.card + EARLY)}
+                checksAt={B.picks.map((at, i) => at - (i ? 8 : 0) - B.card + EARLY)}
                 press={press}
                 tilt={0}
                 button={
@@ -193,9 +196,9 @@ export const Turn: React.FC<{ f: number }> = ({ f }) => {
         <Pointer
           x={h.x}
           y={h.y}
-          s={((v ? 1.9 : 2.1) / tight) * lerp(1, 0.88, (1 - press) / 0.08)}
+          s={(close ? (v ? 1.9 : 2.1) / tight : 1.5) * lerp(1, 0.88, (1 - press) / 0.08)}
           rot={-6 + cl(drag * 0.5, -10, 10)}
-          o={close ? 1 - ease(thru, 0.02, 0.2, (t) => t) : 0}
+          o={f >= B.hand ? 1 - ease(thru, 0.02, 0.2, (t) => t) : 0}
         />
       </Look>
     </AbsoluteFill>

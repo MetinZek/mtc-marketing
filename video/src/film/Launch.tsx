@@ -5,9 +5,9 @@ import { useLay } from "../design/story/lay";
 import { CheckDot, glass, SitePage, Toast } from "../design/story/ui";
 import { K, Tone, TONES, TYPE } from "../design/tokens";
 import { ascent } from "./End";
-import { cl, creep, ease, EZ, land, lerp, Look, Pop, Put, ramp, Rig, rig, seen, Shot, sp, span, wave, Words } from "./kit";
+import { cl, creep, ease, EZ, land, lerp, Look, Pop, Put, ramp, Rig, rig, Shot, soft, sp, span, wave, Words } from "./kit";
 import { FILM } from "./photos";
-import { Rocket, Smoke, Spot, TAIL } from "./Rocket";
+import { ahead, Rocket, Smoke, Spot } from "./Rocket";
 import { slide } from "./Slide";
 import { T } from "./time";
 import { FilmTracker } from "./Tracker";
@@ -24,10 +24,15 @@ const B = {
   fire: T.launch + 142,
   title: T.clouds + 8,
   pills: T.clouds + 38,
-  exit: T.end - 27,
+  exit: T.end - 25,
 };
 const CLIMB = 96;
 const [UP, ALOFT] = span(T.clouds, CLIMB);
+/** How far the camera goes from the room into the sky: this far to the side and this far up, along the rocket's nose. */
+const WAY = 1300;
+/** Over how many pixels the room and the sky fade into the cloud between them. */
+const EDGE = 250;
+const CLOUD = "#fbf3f6";
 
 const WORK: { t: string; tone: Tone }[] = [
   { t: "Brand", tone: "red" },
@@ -54,43 +59,42 @@ const Puff: React.FC<{ x: number; y: number; r: number; i: number }> = ({ x, y, 
 };
 
 /**
- * Soft cloud between the room and the sky, so the climb has no seam. y = 0 is
- * the top edge of the room, `gap` how far above it the sky ends. `hang` (0–1)
- * lets it down into view, so it drifts in instead of cutting in.
+ * The cloud between the room and the sky, so the climb has no seam: puffs along the two edges
+ * of the room that we leave by, its top and its right one, and along the two edges of the sky
+ * that we come in by. x = y = 0 is the room's top left corner.
  */
-const Bank: React.FC<{ W: number; k: number; gap: number; hang: number }> = ({ W, k, gap, hang }) => {
-  const top = -70 * k - gap;
-  const under = Math.round((W / k) * 0.0062);
+const Bank: React.FC<{ W: number; H: number }> = ({ W, H }) => {
+  const near = (i: number, k: number) => ((i * k) % 1) * 2 - 1;
+  const row = (n: number, at: (u: number) => Spot, key: string) =>
+    Array.from({ length: n }, (_, i) => {
+      const p = at((i + 0.5) / n);
+      return <Puff key={key + i} i={i} x={p.x + 90 * near(i, 0.618034)} y={p.y + 90 * near(i, 0.7548)} r={210 + 60 * near(i, 0.57)} />;
+    });
   return (
     <>
-      <div style={{ position: "absolute", left: 0, top, width: W, height: hang - top, background: "#fbf3f6" }} />
-      <div style={{ position: "absolute", left: 0, top: 0, width: W, height: 150 * k, opacity: hang, background: "linear-gradient(180deg, #fbf3f6 0%, rgba(251,243,246,0.8) 30%, rgba(251,243,246,0) 100%)" }} />
-      <AbsoluteFill style={{ transform: `translateY(${(hang - 1) * 300 * k}px)` }}>
-        {Array.from({ length: under }, (_, i) => (
-          <Puff key={i} i={i} x={((i + 0.5 + 0.5 * (((i * 0.618034) % 1) - 0.5)) / under) * W} y={(((i * 0.7548) % 1) * 90 - 20) * k} r={(170 + ((i * 0.57) % 1) * 130) * k} />
-        ))}
-      </AbsoluteFill>
-      <AbsoluteFill style={{ transform: `translateY(${(hang - 1) * 400 * k}px)` }}>
-        {Array.from({ length: 14 }, (_, i) => (
-          <Puff key={i} i={i} x={((i * 0.381966) % 1) * W * 1.1 - W * 0.05} y={top + (((i * 0.7548) % 1) * 170 - 50) * k} r={(260 + ((i * 0.57) % 1) * 170) * k} />
-        ))}
-      </AbsoluteFill>
+      {row(Math.round(W / 130), (u) => ({ x: lerp(-200, W + 200, u), y: -190 }), "top")}
+      {row(Math.round(H / 130), (u) => ({ x: W + 190, y: lerp(-300, H + 200, u) }), "right")}
+      {row(Math.round(H / 130), (u) => ({ x: WAY - 170, y: lerp(-WAY - 200, H - WAY + 200, u) }), "left")}
+      {row(Math.round(W / 130), (u) => ({ x: lerp(WAY - 200, WAY + W + 200, u), y: H - WAY + 170 }), "bottom")}
     </>
   );
 };
 
 /**
- * The site goes live on a real laptop, and the rocket takes the camera with it: straight
- * up, through the cloud into open sky, and on towards space.
+ * The site goes live on a real laptop. The rocket comes in from the side and flies to the
+ * middle, nose first, and the camera goes with it along the same line: past the laptop,
+ * through the cloud, into open sky. Then it is off, still nose first, and we rise to space.
  */
 export const Launch: React.FC<{ f: number }> = ({ f }) => {
   const { v, W, H, cx } = useLay();
   const rising = ramp(f, T.clouds, CLIMB);
   const leaving = ascent(f);
-  // Between the two moves it goes on climbing, slowly.
-  const climb = (t: number) => H * (ramp(t, T.clouds, CLIMB) + 0.05 * ease(t, T.clouds + 14, T.end, EZ.inOut));
+  // Between the two moves it goes on, slowly.
+  const climb = (t: number) => WAY * ramp(t, T.clouds, CLIMB) + 90 * ease(t, T.clouds + 14, T.end, EZ.inOut);
   const leave = (t: number) => H * 1.2 * ascent(t);
-  const A = climb(f) + leave(f);
+  const C = climb(f);
+  /** What the camera leaves behind goes down and to the left. `k`: how near it is. */
+  const behind = (k: number) => `translate(${(-C * k).toFixed(3)}px, ${(C * k).toFixed(3)}px)`;
 
   // The camera in the room: it leans in on the site.
   const inRoom = (t: number): Rig => {
@@ -100,66 +104,84 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
   const room = inRoom(f);
   const near = room.z / 1.045;
 
-  // The rocket hovers over the desk in front of the laptop, crouches and fires. In the frame, too, it only ever goes up:
-  // the camera catches it where it stays through the clouds, and in the end it is off before us.
+  // The rocket. All it does runs along its nose: it comes in from the corner, waits over the desk, crouches, and fires
+  // off to the middle of the frame. There the camera keeps it through the clouds, and in the end it is off before us.
   const size = v ? 228 : 184;
-  const desk = (t: number) => seen({ x: cx, y: H * (v ? 0.795 : 0.9) }, inRoom(t), W, H).y;
-  const berth = v ? 1226 : 820;
+  const middle: Spot = v ? { x: cx, y: 1204 } : { x: cx, y: 806 };
+  const run = v ? 510 : 460;
   const lift = (t: number) => ease(t, B.fire - 1, B.fire + 50, Easing.bezier(0.5, 0, 0.3, 1));
   const at = (t: number): Spot => {
-    const down = 24 * ease(t, B.crouch, B.fire - 3) * (1 - ease(t, B.fire - 1, B.fire + 5, EZ.out));
-    const hover = desk(t) - size * (TAIL + 0.06) + down + wave(t - B.rocket, 70, 5) * (1 - ease(t, B.crouch - 10, B.crouch));
-    const on = 34 * ease(t, T.clouds + 24, T.end, EZ.inOut); // it cruises, a little ahead of the camera
+    const come = -480 * (1 - (t < B.rocket ? 0 : sp(t, B.rocket, 13, 110, 0.9)));
+    const crouch = -30 * ease(t, B.crouch, B.fire - 3) * (1 - ease(t, B.fire - 2, B.fire + 16));
+    const hover = wave(t - B.rocket, 70, 5) * (1 - ease(t, B.crouch - 10, B.crouch));
+    const on = 48 * ease(t, T.clouds + 24, T.end, EZ.inOut); // it cruises, a little ahead of the camera
     const go = 1900 * Math.pow(cl((t - B.exit) / 30), 3);
-    return { x: cx, y: lerp(hover, berth, lift(t)) - on - go };
+    return ahead(middle, -run * (1 - lift(t)) + come + crouch + hover + on + go);
   };
   // The smoke stays where it was let out: over the desk first, then in the wind above the roof.
   const wind = (t: number) => {
     const u = cl((t - T.clouds + 24) / 30);
-    return 16 * (15 * u * u + Math.max(0, t - T.clouds - 6));
+    return 11.5 * (15 * u * u + Math.max(0, t - T.clouds - 6));
   };
-  const air = (t: number) => 1.14 * climb(t) + wind(t) + leave(t);
+  const air = (t: number): Spot => ({ x: -1.14 * climb(t) - wind(t), y: 1.14 * climb(t) + wind(t) + leave(t) });
   const r = at(f);
-  const born = f < B.rocket ? 0 : sp(f, B.rocket, 9.5, 170, 0.8);
-  const coil = ease(f, B.crouch, B.fire - 3) * (1 - ease(f, B.fire - 1, B.fire + 4, EZ.out));
-  const fly = f < B.fire ? 0 : Math.exp(-(f - B.fire) / 11);
+  const coil = ease(f, B.crouch, B.fire - 3) * (1 - ease(f, B.fire - 2, B.fire + 10));
+  const fly = ease(f, B.fire, B.fire + 20) * (1 - ease(f, B.fire + 22, B.fire + 70));
   const burn = lerp(lerp(0.16, 0.42, coil), 1, ease(f, B.fire - 2, B.fire + 3)) - 0.35 * ease(f, T.clouds + 30, T.clouds + 54) + 0.35 * ease(f, B.exit - 4, B.exit + 6);
   // What it does to the desk: a soft shadow under it, and the light of its flame.
-  const off = cl((desk(f) - size * TAIL - r.y) / (size * 1.6));
+  const pad = ahead(middle, -run);
+  const high = cl((pad.y - r.y) / (size * 1.2));
 
   const step = 2 + ramp(f, B.step, 60);
   // The sky's photo is a little larger than the frame: `over` is how far it reaches above it. From that edge down it thins out into space.
-  const skyZ = 1.2 - 0.1 * ease(f, UP, T.end, EZ.inOut);
+  const skyZ = 1.27 - 0.1 * ease(f, UP, T.end, EZ.inOut);
   const over = ((skyZ - 1) / 2) * H;
   const fade = ease(leaving, 0.004, 0.16, (t) => t) * H * 0.5;
   const skyUp = H * 1.5 * leaving;
-  const skyO = 1 - ease(leaving, 0.03, 0.24, (t) => t);
+  const skyO = 1 - ease(leaving, 0.02, 0.17, (t) => t);
 
   return (
     <AbsoluteFill>
-        {f < ALOFT && (
-          <AbsoluteFill style={{ transform: `translateY(${A * 1.14}px)` }}>
-            <Shot photo={v ? FILM.laptop.vert : FILM.laptop.land} fit={v ? 1.15 : 1} focus={[0.5, 0.75]} base={800} layer={2} bleed={slide(f) < 1} z={room.z} at={[cx, H / 2]} look={[room.x, room.y]} screen={<SitePage age={f - B.site} />} />
-          </AbsoluteFill>
-        )}
-        {f >= UP && (
-          // The clip hides it above the frame at first; later its spare edge closes the seam.
-          <AbsoluteFill style={{ transform: `translateY(${A - H}px)`, clipPath: `inset(-20% -10% ${-7 * ease(rising, 0.04, 0.3, (t) => t) - 3 * ease(rising, 0.7, 0.88, (t) => t)}% -10%)` }}>
-            <div style={{ position: "absolute", left: 0, top: -over, width: W, height: H * 1.1 + over, maskImage: fade > 1 ? `linear-gradient(180deg, transparent 0px, rgba(0,0,0,0.35) ${fade * 0.45}px, #000 ${fade}px)` : undefined }}>
-              <div style={{ position: "absolute", left: 0, top: over, width: W, height: H }}>
-                <Shot photo={v ? FILM.clouds.vert : FILM.clouds.land} z={skyZ} at={[cx, H * 0.5]} />
-              </div>
+      {f >= UP && f < ALOFT && <AbsoluteFill style={{ background: CLOUD }} />}
+      {f < ALOFT && (
+        <AbsoluteFill style={{ transform: behind(1.14) }}>
+          {/* It fades out past its top and its right edge, out of sight until the camera goes that way. */}
+          <div style={{ position: "absolute", left: 0, top: -EDGE, width: W + EDGE, height: H + EDGE, ...(f >= UP && { maskImage: `linear-gradient(180deg, ${soft(0, EDGE)}), linear-gradient(90deg, ${soft(W + EDGE, W)})`, maskComposite: "intersect", maskRepeat: "no-repeat" }) }}>
+            <div style={{ position: "absolute", left: 0, top: EDGE, width: W, height: H }}>
+              <Shot photo={v ? FILM.laptop.vert : FILM.laptop.land} fit={v ? 1.15 : 1} focus={[0.5, 0.75]} base={800} layer={2} bleed={slide(f) < 1 || f >= UP} z={room.z} at={[cx, H / 2]} look={[room.x, room.y]} screen={<SitePage age={f - B.site} />} />
             </div>
-          </AbsoluteFill>
-        )}
-        {f >= UP && f < ALOFT && (
-          <AbsoluteFill style={{ transform: `translateY(${A * 1.14}px)`, opacity: 1 - ease(rising, 0.9, 0.99, (t) => t) }}>
-            <Bank W={W} k={v ? 1.1 : 1} gap={A * 0.14} hang={ease(f, UP, UP + 28)} />
-          </AbsoluteFill>
-        )}
+          </div>
+        </AbsoluteFill>
+      )}
+      {f >= UP && (
+        <AbsoluteFill style={{ transform: `translate(${(WAY - C).toFixed(3)}px, ${(C - WAY + leave(f)).toFixed(3)}px)` }}>
+          {/* It fades in past its left and its bottom edge; on the way to space it thins out from the top. */}
+          <div
+            style={{
+              position: "absolute",
+              left: -EDGE,
+              top: -over,
+              width: W + EDGE * 2,
+              height: over + H + EDGE,
+              maskImage: f < ALOFT ? `linear-gradient(90deg, ${soft(0, EDGE)}), linear-gradient(180deg, ${soft(over + H + EDGE * 0.9, over + H)})` : fade > 1 ? `linear-gradient(180deg, transparent 0px, rgba(0,0,0,0.35) ${fade * 0.45}px, #000 ${fade}px)` : undefined,
+              maskComposite: "intersect",
+              maskRepeat: "no-repeat",
+            }}
+          >
+            <div style={{ position: "absolute", left: EDGE, top: over, width: W, height: H }}>
+              <Shot photo={v ? FILM.clouds.vert : FILM.clouds.land} z={skyZ} at={[cx, H * 0.5]} bleed />
+            </div>
+          </div>
+        </AbsoluteFill>
+      )}
+      {f >= UP && f < ALOFT && (
+        <AbsoluteFill style={{ transform: behind(1), opacity: ease(rising, 0, 0.03, (t) => t) * (1 - ease(rising, 0.93, 0.995, (t) => t)) }}>
+          <Bank W={W} H={H} />
+        </AbsoluteFill>
+      )}
       {/* On the desk: where we are, and what just happened. */}
       {f < T.clouds + 30 && (
-        <AbsoluteFill style={{ transform: `translateY(${A * 1.3}px)` }}>
+        <AbsoluteFill style={{ transform: behind(1.3) }}>
           <Pop f={f} at={B.tracker} x={cx} y={v ? 322 : 92} from={0.8} dy={-60} damping={14}>
             <FilmTracker p={step} compact={v} />
           </Pop>
@@ -231,10 +253,10 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
         </AbsoluteFill>
       )}
 
-      {born > 0 && f < T.clouds + 10 && (
-        <div style={{ position: "absolute", left: cx, top: desk(f), width: 0, height: 0, transform: `translateY(${A * 1.14}px)` }}>
-          <div style={{ position: "absolute", left: -size * 0.62, top: -size * 0.13, width: size * 1.24, height: size * 0.26, background: "radial-gradient(closest-side, rgba(52,22,4,0.62), rgba(52,22,4,0))", opacity: born * (1 - off), transform: `scale(${born * (1 + 0.5 * off)})` }} />
-          <div style={{ position: "absolute", left: -size * 1.7, top: -size * 0.5, width: size * 3.4, height: size, background: "radial-gradient(closest-side, rgba(255,190,110,0.9), rgba(255,140,70,0.35) 45%, rgba(255,120,60,0))", mixBlendMode: "screen", opacity: cl(burn - 0.1) * (1 - 0.7 * off) }} />
+      {f >= B.rocket && f < T.clouds + 10 && (
+        <div style={{ position: "absolute", left: r.x, top: pad.y, width: 0, height: 0, transform: `translateY(${(C * 1.14).toFixed(3)}px)` }}>
+          <div style={{ position: "absolute", left: -size * 0.72, top: size * 0.5, width: size * 1.3, height: size * 0.26, background: "radial-gradient(closest-side, rgba(52,22,4,0.6), rgba(52,22,4,0))", opacity: 1 - high, transform: `scale(${1 + 0.4 * high})` }} />
+          <div style={{ position: "absolute", left: -size * 2, top: -size * 0.1, width: size * 3, height: size * 1.1, background: "radial-gradient(closest-side, rgba(255,190,110,0.9), rgba(255,140,70,0.35) 45%, rgba(255,120,60,0))", mixBlendMode: "screen", opacity: cl(burn - 0.1) * (1 - high) }} />
         </div>
       )}
       {f >= B.fire - 6 && (
@@ -243,7 +265,7 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
           <Smoke f={f} from={B.fire - 6} lit={B.fire} size={size} at={at} air={air} />
         </AbsoluteFill>
       )}
-      {born > 0 && r.y > -size && <Rocket f={f} x={r.x} y={r.y} size={size * born} burn={burn} long={1 - 0.14 * coil + 0.2 * fly} wide={1 + 0.12 * coil - 0.12 * fly} />}
+      {f >= B.rocket && r.x < W + size && <Rocket f={f} x={r.x} y={r.y} size={size} burn={burn} long={1 - 0.14 * coil + 0.2 * fly} wide={1 + 0.12 * coil - 0.12 * fly} />}
     </AbsoluteFill>
   );
 };
