@@ -32,6 +32,12 @@ several times across half a frame and averaged. A full run takes about 15 minute
 cores. After an edit, `node scripts/film.mjs --redo=840-920` draws only those film frames
 again and keeps the rest from `out/film`.
 
+`scripts/voice.py` adds a voiceover: it reads the script in one take, starts each line on its
+scene and writes `out/mtc-promo-<format>-<voice>.mp4` next to the silent films in under a
+minute, without touching the picture. The words, their start times and the two voices (a
+woman, `heart`, and a man, `michael`) are at the top of the file. The voices are computer
+generated, by Kokoro (Apache 2.0, free for commercial work).
+
 The four chairs are cut out of the client's photo, each with its shadow, by
 `python3 scripts/chairs.py <folder with the photos>` (needs Pillow and NumPy).
 
