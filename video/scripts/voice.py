@@ -27,6 +27,11 @@ VOICES = {"heart": "af_heart", "michael": "am_michael"}
 # Below the voice's own speed: calm.
 TEMPO = {"heart": 0.9, "michael": 0.95}
 
+# Every voice comes with 510 readings, from lively to calm. This one is calm, and its lines come
+# down at the end. A line that does not is taken from another reading.
+READING = 330
+RETAKE = {("michael", "Grow more."): 90}
+
 # What brings each voice close to a warm, natural tone: centre in Hz, width in octaves, dB.
 TONE = {
     "heart": [(210, 0.8, -1.5), (480, 1.6, 2.5), (1000, 0.9, -2.5), (4600, 1, -1), (9500, 1.6, -5)],
@@ -93,7 +98,7 @@ def rms(a, step):
     return np.sqrt((a[: n * step].reshape(n, step) ** 2).mean(1))
 
 
-def read(kokoro, voice):
+def read(kokoro, voice, reading=READING):
     """One take of the whole script, as (line, sound) with each sound starting on its first letter."""
     said = [kokoro.tokenizer.phonemize(words) + " " for _, words in LINES]
     sounds = "".join(said).rstrip()
@@ -103,7 +108,7 @@ def read(kokoro, voice):
         None,
         {
             "input_ids": np.array([[0, *ids, 0]], np.int64),
-            "style": kokoro.voices[VOICES[voice]][len(ids) - 1].astype(np.float32),
+            "style": kokoro.voices[VOICES[voice]][reading].astype(np.float32),
             "speed": np.array([TEMPO[voice]], np.float32),
         },
     )
@@ -195,7 +200,12 @@ def main():
     for name in names:
         track = np.zeros(SECONDS * SR, np.float32)
         free = 0.0
-        for (at, words), (s, lead, long) in zip(LINES, read(kokoro, name)):
+        lines = read(kokoro, name)
+        for (who, words), reading in RETAKE.items():
+            if who == name:
+                i = [w for _, w in LINES].index(words)
+                lines[i] = read(kokoro, name, reading)[i]
+        for (at, words), (s, lead, long) in zip(LINES, lines):
             at = max(at, free + GAP)
             i = round(at * SR) - lead
             i, s = max(i, 0), s[max(-i, 0) :]
