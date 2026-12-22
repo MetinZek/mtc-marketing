@@ -91,8 +91,8 @@ export const Hook: React.FC<{ f: number }> = ({ f }) => {
         [w("and a ", LAND[3] - 19), role(3, 4), w("?", LAND[3] + 6, true)],
       ];
 
-  // The camera swings along from chair to chair and backs off as the row fills up. Each landing knocks it a little.
-  const hit = LAND.reduce((k, at) => k + (f < at ? 0 : 5 * Math.exp(-(f - at) / 5) * Math.sin((f - at) * 0.95)), 0);
+  // The camera swings along from chair to chair and backs off as the row fills up. Each landing gives it a small, soft dip.
+  const hit = LAND.reduce((k, at) => k + (f < at ? 0 : 4.5 * Math.exp(-(f - at) / 9) * Math.sin((f - at) * 0.42)), 0);
   const base = rig(f, { x: cx - W * 0.05, y: H / 2 + (v ? 0.022 : 0.014) * H, z: v ? 1.18 : 1.145 }, [
     { at: LAND[1] - 6, d: 84, x: cx - W * 0.014, z: v ? 1.15 : 1.125, swing: [0, -26], roll: 0.5 },
     { at: LAND[2] - 6, d: 84, x: cx + W * 0.03, z: v ? 1.115 : 1.1, swing: [0, 24], roll: -0.5 },

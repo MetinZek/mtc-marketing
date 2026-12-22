@@ -93,7 +93,9 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
   const fall = (t: number) => H * (ramp(t, T.clouds, CLIMB) + 1.2 * ramp(t, T.end, LEAVE)) + H * 0.05 * ease(t, T.clouds + 14, T.end, EZ.inOut);
   const A = fall(f);
   const sway = W * (0.026 * Math.sin(Math.PI * rising) - 0.022 * Math.sin(Math.PI * leaving));
-  const quake = f < B.fire ? 0 : 5 * Math.exp(-(f - B.fire) / 9) * Math.sin((f - B.fire) * 1.9);
+  // The rocket pushes off: the desk gives way once, on a small round path, and comes back. No rattle.
+  const give = (t: number) => (t < B.fire ? 0 : 9 * Math.exp(-(t - B.fire) / 10) * Math.sin((t - B.fire) * 0.3));
+  const [giveX, giveY] = [0.4 * give(f - 3), give(f)];
 
   // Rocket: hover, crouch, fire, let the camera catch up, cruise, go.
   const size = v ? 172 : 196;
@@ -133,7 +135,7 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
   return (
     <AbsoluteFill>
         {f < ALOFT && (
-          <AbsoluteFill style={{ transform: `translate(${quake * 0.6 + sway}px, ${A * 1.14 + quake}px)` }}>
+          <AbsoluteFill style={{ transform: `translate(${sway + giveX}px, ${A * 1.14 + giveY}px)` }}>
             <Shot photo={v ? FILM.laptop.vert : FILM.laptop.land} fit={v ? 1.15 : 1} focus={[0.5, 0.75]} base={800} layer={2} z={room.z * (1 + 0.06 * Math.sin(Math.PI * rising))} rot={room.rot} at={[cx, H / 2]} look={[room.x, room.y]} screen={<SitePage age={f - B.site} />} />
           </AbsoluteFill>
         )}
@@ -148,13 +150,13 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
           </AbsoluteFill>
         )}
         {f >= UP && f < ALOFT && (
-          <AbsoluteFill style={{ transform: `translate(${sway}px, ${A * 1.14 + quake}px)`, opacity: 1 - ease(rising, 0.88, 0.99, (t) => t) }}>
+          <AbsoluteFill style={{ transform: `translate(${sway + giveX}px, ${A * 1.14 + giveY}px)`, opacity: 1 - ease(rising, 0.88, 0.99, (t) => t) }}>
             <Bank W={W} k={v ? 1.1 : 1} gap={A * 0.14} hang={ease(f, UP, UP + 28)} />
           </AbsoluteFill>
         )}
       {/* On the desk: where we are, and what just happened. */}
       {f < T.clouds + 30 && (
-        <AbsoluteFill style={{ transform: `translate(${sway * 1.2}px, ${A * 1.3 + quake}px)` }}>
+        <AbsoluteFill style={{ transform: `translate(${sway * 1.2 + giveX}px, ${A * 1.3 + giveY}px)` }}>
           <Pop f={f} at={B.tracker} x={cx} y={v ? 322 : 92} from={0.6} dx={-60} dy={-80} spin={-6} damping={11} drift={1.5}>
             <FilmTracker p={step} compact={v} />
           </Pop>
