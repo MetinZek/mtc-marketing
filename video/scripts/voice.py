@@ -20,7 +20,7 @@ import numpy as np
 
 OUT = Path(__file__).resolve().parent.parent / "out"
 MODEL = OUT / "voice/model"
-SECONDS, SR, FRAME = 37.5, 24000, 600
+SECONDS, SR, FRAME = 32.5, 24000, 600
 
 VOICES = {"heart": "af_heart", "michael": "am_michael"}
 
@@ -44,19 +44,19 @@ LINES = [
     (1.90, "a social media manager,"),
     (3.40, "and a video editor?"),
     (4.75, "Hiring is a full-time job."),
-    (7.12, "Meet MTC."),
-    (8.60, "One team."),
-    (9.40, "Four disciplines."),
-    (14.75, "We get to know your business."),
-    (18.30, "We set the direction."),
-    (21.25, "And we create everything."),
-    (24.95, "Your posts start conversations."),
-    (28.00, "Your site goes live."),
-    (30.65, "Everything you need."),
-    (31.80, "One team."),
-    (33.30, "Hire less."),
-    (34.20, "Grow more."),
-    (35.05, "With MTC."),
+    (7.08, "Meet MTC."),
+    (8.05, "One team."),
+    (8.75, "Four disciplines."),
+    (12.05, "We get to know your business."),
+    (14.75, "We set the direction."),
+    (17.25, "And we create everything."),
+    (20.45, "Your posts start conversations."),
+    (23.60, "Your site goes live."),
+    (26.15, "Everything you need."),
+    (27.30, "One team."),
+    (28.75, "Hire less."),
+    (29.60, "Grow more."),
+    (30.40, "With MTC."),
 ]
 GAP = 0.15  # the least between two of them: a slower voice starts a little later
 

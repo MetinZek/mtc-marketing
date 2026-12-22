@@ -6,6 +6,7 @@ import { PhonePost, Toast } from "../design/story/ui";
 import { K } from "../design/tokens";
 import { creep, dolly, ease, EZ, lerp, Look, Pop, ramp, Shot, wave, zoom } from "./kit";
 import { FILM } from "./photos";
+import { slide } from "./Slide";
 import { macro, MATCH, view } from "./Steps";
 import { T } from "./time";
 
@@ -15,10 +16,6 @@ const POST = { w: 390, x: -402, y: 192.25, photo: 840 };
 const B = { tag: T.phone + 50, like: T.phone + 74, star: T.phone + 82, message: T.phone + 106, near: T.phone + 118 };
 /** Out of the flower: a ramp that gets going sooner, so the picture never stands still in there. */
 const OUT = Easing.bezier(0.62, 0, 0.08, 1);
-const WHIP = 76;
-
-/** The pan from the phone to the laptop, quickest on the cut: 0 → 1. */
-export const swing = (f: number) => ramp(f, T.launch, WHIP);
 
 /** The post again, now in a real hand: out of the flower, a like, a message. */
 export const Phone: React.FC<{ f: number }> = ({ f }) => {
@@ -53,7 +50,7 @@ export const Phone: React.FC<{ f: number }> = ({ f }) => {
   return (
     <AbsoluteFill style={{ opacity: ease(f, MATCH - 3, MATCH + 3, (t) => t) }}>
       <Look x={cam.x} y={cam.y} z={cam.z} ax={spot.x} ay={spot.y} rot={cam.rot}>
-        <Shot photo={photo} fit={fit} focus={focus} base={POST.w} layer={out > 0.985 ? 2 : null} screen={<PhonePost like={like} copy={ease(out, 0.2, 0.6, (t) => t)} />} />
+        <Shot photo={photo} fit={fit} focus={focus} base={POST.w} layer={out > 0.985 ? 2 : null} bleed={slide(f) > 0} screen={<PhonePost like={like} copy={ease(out, 0.2, 0.6, (t) => t)} />} />
       </Look>
       {/* Nearer to us than the phone, so it moves a little more. */}
       <Look x={W / 2 + (cam.x - W / 2) * 1.12} y={H / 2 + (cam.y - H / 2) * 1.12} z={slow} ax={W / 2} ay={H / 2}>

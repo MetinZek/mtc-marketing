@@ -9,6 +9,7 @@ export { cl, ease, EZ, lerp, sp, spline, wave } from "../hire/kit";
  * The film's motion language, measured on the client's reference frame by frame:
  *  - the camera moves in speed ramps: it stirs, rushes for a few frames, lands long and soft,
  *  - a scene changes in the middle of a rush, and both sides of the change go the same way,
+ *    or on a hard cut from the whole thing to a close-up of it,
  *  - between two rushes one thing has the frame to itself, and the camera only leans in on it, slowly,
  *  - everything goes in a straight line and stays level; only the hand travels on arcs,
  *  - words arrive one by one in an accent colour.
@@ -23,6 +24,9 @@ const RUSH = 0.468; // where in the ramp that peak is
 export const ramp = (f: number, at: number, d = 104) => ease(f, at - d * RUSH, at + d * (1 - RUSH), RAMP);
 /** The frames on which that ramp stirs and comes to rest. */
 export const span = (at: number, d = 104): [number, number] => [Math.floor(at - d * RUSH), Math.ceil(at + d * (1 - RUSH))];
+
+/** A swipe: off at once, so what was there is gone in a third of a second, and a soft landing for what comes in, 0 → 1. Quickest on frame `at`. */
+export const flick = (f: number, at: number, d = 44) => ease(f, at - d * 0.32, at + d * 0.68, Easing.bezier(0.5, 0, 0.1, 1));
 
 /** How a hand travels: off slowly, quick on the way, settling a touch past the spot. */
 export const HAND = Easing.bezier(0.55, 0, 0.16, 1.18);
@@ -131,11 +135,11 @@ export const dolly = (a: View, b: View, t: number): View => {
 };
 
 /**
- * One move of the camera: a ramp to the next framing. `swing` is how far it swings
- * out on the way, in frame pixels; `roll` how far it leans over while it does, in
- * degrees; `rot` turns it for good.
+ * One move of the camera: a ramp to the next framing, or a move of its own kind
+ * (`by`). `swing` is how far it swings out on the way, in frame pixels; `roll` how
+ * far it leans over while it does, in degrees; `rot` turns it for good.
  */
-export type Move = Partial<View> & { at: number; d?: number; swing?: [number, number]; roll?: number; rot?: number };
+export type Move = Partial<View> & { at: number; d?: number; by?: typeof ramp; swing?: [number, number]; roll?: number; rot?: number };
 
 /** A camera that flows through its moves. They overlap: each stirs while the one before is still landing. */
 export const rig = (f: number, from: View, moves: Move[]): Rig => {
@@ -147,7 +151,7 @@ export const rig = (f: number, from: View, moves: Move[]): Rig => {
   let sy = 0;
   for (const m of moves) {
     const b = { x: m.x ?? a.x, y: m.y ?? a.y, z: m.z ?? a.z };
-    const t = ramp(f, m.at, m.d);
+    const t = (m.by ?? ramp)(f, m.at, m.d);
     const arc = Math.sin(Math.PI * t);
     const now = dolly(a, b, t);
     cam.x += now.x - a.x;
@@ -213,7 +217,7 @@ export const Window: React.FC<{ box: Box; s: number; bg?: string; children: Reac
   );
 };
 
-/** A full-bleed photo under a camera of its own. */
+/** A full-bleed photo under a camera of its own. `bleed` lets it go on past the frame, mirrored at its edges, for a pan that shows them. */
 export const Shot: React.FC<{
   photo: Photo;
   z?: number;
@@ -227,9 +231,10 @@ export const Shot: React.FC<{
   fit?: number;
   focus?: [number, number];
   layer?: number | null;
+  bleed?: boolean;
   screen?: React.ReactNode;
   children?: React.ReactNode;
-}> = ({ photo, z = 1, at = [0, 0], look = at, move = [0, 0], rot = 0, blur = 0, o = 1, base, fit, focus, layer, screen, children }) => (
+}> = ({ photo, z = 1, at = [0, 0], look = at, move = [0, 0], rot = 0, blur = 0, o = 1, base, fit, focus, layer, bleed, screen, children }) => (
   <AbsoluteFill
     style={{
       transformOrigin: "0 0",
@@ -238,7 +243,7 @@ export const Shot: React.FC<{
       opacity: o,
     }}
   >
-    <PhotoGround bg="transparent" photo={photo} zoom={fit} focus={focus} base={base} layer={layer} screen={screen}>
+    <PhotoGround bg="transparent" photo={photo} zoom={fit} focus={focus} base={base} layer={layer} bleed={bleed} screen={screen}>
       {children}
     </PhotoGround>
   </AbsoluteFill>

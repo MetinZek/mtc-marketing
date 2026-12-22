@@ -48,18 +48,22 @@ export const PhotoGround: React.FC<{
   base?: number;
   layer?: number | null;
   bg?: string;
+  bleed?: boolean;
   screen?: React.ReactNode;
   children?: React.ReactNode;
-}> = ({ photo, zoom = 1, focus = [0.5, 0.5], blur = 0, shade, base = 800, layer = null, bg = K.ink, screen, children }) => {
+}> = ({ photo, zoom = 1, focus = [0.5, 0.5], blur = 0, shade, base = 800, layer = null, bg = K.ink, bleed = false, screen, children }) => {
   const { W, H } = useLay();
   const k = Math.max(W / photo.w, H / photo.h) * zoom;
   const left = (W - photo.w * k) * focus[0];
   const top = (H - photo.h * k) * focus[1];
   const s = photo.screen;
   return (
-    <AbsoluteFill style={{ background: bg, overflow: "hidden", fontFamily: INTER, color: K.ink }}>
+    <AbsoluteFill style={{ background: bg, overflow: bleed ? undefined : "hidden", fontFamily: INTER, color: K.ink }}>
       <div style={{ position: "absolute", left, top, width: photo.w * k, height: photo.h * k }}>
-        <Img src={staticFile(photo.src)} style={{ display: "block", width: "100%", height: "100%", filter: blur ? `blur(${blur}px)` : undefined, transform: blur ? "scale(1.02)" : undefined }} />
+        {bleed &&
+          // Mirrored at its left and right edge, for a pan that goes past them.
+          [-1, 1].map((side) => <Img key={side} src={staticFile(photo.src)} style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", transform: `translateX(${side * 99.9}%) scaleX(-1)` }} />)}
+        <Img src={staticFile(photo.src)} style={{ display: "block", position: bleed ? "relative" : undefined, width: "100%", height: "100%", filter: blur ? `blur(${blur}px)` : undefined, transform: blur ? "scale(1.02)" : undefined }} />
         {s && screen && (
           // A dark plate a hair wider than the glass: the photographed screen is white, and would show as a bright line along the soft edge.
           <div style={{ position: "absolute", left: s.x * k - EDGE, top: s.y * k - EDGE, width: s.w * k + EDGE * 2, height: s.h * k + EDGE * 2, borderRadius: s.r * k + EDGE, background: BEZEL, transform: `rotate(${s.rot ?? 0}deg)` }} />

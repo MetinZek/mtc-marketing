@@ -5,39 +5,39 @@ import { EmojiName, EmojiSticker } from "../design/parts";
 import { useLay } from "../design/story/lay";
 import { CallCard, PlanCard, STEPS, WorkTile } from "../design/story/ui";
 import { K, TYPE } from "../design/tokens";
-import { bend, cl, click, ease, EZ, HAND, land, lerp, Letters, Look, Point, Pointer, Pop, Put, ramp, rig, Rig, seen, sp, span, speed, View, wave } from "./kit";
+import { bend, cl, click, ease, EZ, flick, HAND, land, lerp, Letters, Look, Point, Pointer, Pop, Put, ramp, rig, Rig, seen, sp, speed, View, wave } from "./kit";
 import { T } from "./time";
 import { FilmTracker } from "./Tracker";
 
-/** Frames of the beats; the camera's are the peaks of its rushes. */
+/** Frames of the beats; the camera's are the peaks of its moves. */
 const B = {
   // The notes are there before the camera goes in on the one who speaks; from then on only the voice moves.
-  notes: [T.discover + 30, T.discover + 37, T.discover + 44],
-  call: T.discover + 70,
-  talk: T.discover + 62,
-  come: T.discover + 146,
+  notes: [T.discover + 22, T.discover + 28, T.discover + 34],
+  call: T.discover + 60,
+  talk: T.discover + 53,
+  come: T.discover + 126,
   // The plan ticks itself off, quickly; the hand does the last line.
-  ticks: [T.define + 14, T.define + 22, T.define + 30, T.define + 86],
-  plan: T.define + 48,
-  ready: T.create + 30,
-  work: T.create + 48,
+  ticks: [T.define + 12, T.define + 19, T.define + 26, T.define + 74],
+  plan: T.define + 42,
+  ready: T.create + 26,
+  work: T.create + 42,
   tap: T.phone - 44,
   dive: T.phone - 20,
 };
 const TICK = B.ticks[3];
-const SWIPE = 76;
+const GO_IN = 62;
 const DIVE = 62;
 /** From here the frame is all flower; the phone takes over inside it. */
 export const MATCH = T.phone + 2;
 
-/** The hand takes hold of the page as the ramp stirs, and lets go just before the rush. */
-const GRAB = [span(T.define, SWIPE)[0], span(T.create, SWIPE)[0]];
-const HOLD = 32;
+/** The hand takes hold of the page as it starts to go, pulls, and lets go at full speed. */
+const GRAB = [T.define - 14, T.create - 14];
+const HOLD = 11;
 
 /** Which step is in front: 0, 1, 2. */
-const pan = (f: number) => ramp(f, T.define, SWIPE) + ramp(f, T.create, SWIPE);
-/** The pages lie side by side, this far apart. */
-const PAGE = 1.07;
+const pan = (f: number) => flick(f, T.define) + flick(f, T.create);
+/** Where a page is, `d` pages from the one in front, in frame widths. What leaves goes quicker than what comes. */
+const slot = (d: number) => (d < 0 ? 1.35 * d : d) * 1.07;
 
 const GLOW = [C.peach, C.mint, C.pink];
 const EMOJI: EmojiName[] = ["light-bulb", "bullseye", "artist-palette"];
@@ -82,16 +82,22 @@ export const view = (f: number, v: boolean, W: number, H: number) => {
       ];
   const go = ramp(f, B.dive, DIVE);
   const base = rig(f, wide, [
-    { at: B.call, d: 80, ...close[0] },
-    { at: T.define, d: SWIPE, ...wide },
-    { at: B.plan, d: 72, ...close[1] },
-    { at: T.create, d: SWIPE, ...wide },
-    { at: B.work, d: 72, ...close[2] },
+    { at: B.call, d: GO_IN, ...close[0] },
+    { at: T.define, by: flick, ...wide },
+    { at: B.plan, d: GO_IN, ...close[1] },
+    { at: T.create, by: flick, ...wide },
+    { at: B.work, d: GO_IN, ...close[2] },
     { at: B.dive, d: DIVE, ...flower },
   ]);
-  // While it waits it keeps leaning in, until the next rush takes over.
-  const lead = (from: number, to: number, d: number) => 1 + 0.045 * ease(f, from, to, EZ.inOut) * (1 - ramp(f, to, d));
-  const push = lead(T.discover - 20, B.call, 80) * lead(B.call, T.define, SWIPE) * lead(T.define, B.plan, 72) * lead(B.plan, T.create, SWIPE) * lead(T.create, B.work, 72) * lead(B.work, B.dive, DIVE);
+  // While it waits it keeps leaning in, until the next move takes over.
+  const lead = (from: number, to: number, next: number) => 1 + 0.045 * ease(f, from, to, EZ.inOut) * (1 - next);
+  const push =
+    lead(T.discover - 20, B.call, ramp(f, B.call, GO_IN)) *
+    lead(B.call, T.define, flick(f, T.define)) *
+    lead(T.define, B.plan, ramp(f, B.plan, GO_IN)) *
+    lead(B.plan, T.create, flick(f, T.create)) *
+    lead(T.create, B.work, ramp(f, B.work, GO_IN)) *
+    lead(B.work, B.dive, ramp(f, B.dive, DIVE));
   const cam: Rig = { ...base, z: base.z * push };
   return { go, cam, spot: { ...seen(flower, cam, W, H), k: cam.z / flower.z } };
 };
@@ -111,7 +117,7 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
   const shed = 1 - ease(go, 0.05, 0.3, (t) => t); // everything but the post lets go as the camera dives
 
   /** A point of page `i`, seen in the frame at time `t`. */
-  const onPage = (t: number, i: number, q: Point): Point => seen({ x: q.x + (i - pan(t)) * PAGE * W, y: q.y }, view(t, v, W, H).cam, W, H);
+  const onPage = (t: number, i: number, q: Point): Point => seen({ x: q.x + slot(i - pan(t)) * W, y: q.y }, view(t, v, W, H).cam, W, H);
   /** The other way round: what the finger touches on a page at rest. */
   const under = (q: Point, c: View): Point => ({ x: c.x + (q.x - W / 2) / c.z, y: c.y + (q.y - H / 2) / c.z });
 
@@ -141,13 +147,13 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
   const post = (t: number) => onPage(t, 2, { x: at.x - 138 * at.s, y: at.y + 152 * at.s });
   const reach = (t: number, a: number, b: number) => ease(t, a, b, HAND);
   const hand = (t: number): Point => {
-    if (t < GRAB[0]) return bend(v ? { x: W + 60, y: 1660 } : { x: W + 80, y: 960 }, grip[0], reach(t, B.come, GRAB[0] - 3), 0.24);
+    if (t < GRAB[0]) return bend(v ? { x: W + 60, y: 1660 } : { x: W + 80, y: 960 }, grip[0], reach(t, B.come, GRAB[0] - 2), 0.24);
     // Out of the way while the plan ticks itself off, and up for its last line.
-    if (t < TICK + 6) return bend(bend(swipe(0, t), aside, reach(t, GRAB[0] + HOLD + 2, TICK - 48), -0.3), line(t), reach(t, TICK - 50, TICK - 3), 0.34);
-    if (t < GRAB[1]) return bend(line(t), grip[1], reach(t, TICK + 6, GRAB[1] - 2), v ? 0.26 : -0.2);
+    if (t < TICK + 8) return bend(bend(swipe(0, t), aside, reach(t, GRAB[0] + HOLD + 2, TICK - 38), -0.3), line(t), reach(t, TICK - 40, TICK - 3), 0.34);
+    if (t < GRAB[1]) return bend(line(t), grip[1], reach(t, TICK + 8, GRAB[1] - 4), v ? 0.26 : -0.2);
     // Out of the way while the work comes in, and back for the post.
-    const waits = bend(swipe(1, t), rest, reach(t, GRAB[1] + HOLD + 2, B.tap - 52), -0.4);
-    return bend(waits, post(t), reach(t, B.tap - 54, B.tap - 2), v ? 0.3 : 0.24);
+    const waits = bend(swipe(1, t), rest, reach(t, GRAB[1] + HOLD + 2, B.tap - 40), -0.4);
+    return bend(waits, post(t), reach(t, B.tap - 42, B.tap - 2), v ? 0.3 : 0.24);
   };
   const h = hand(f);
   const drag = (hand(f + 1).x - hand(f - 1).x) / 2;
@@ -157,7 +163,7 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
   const starts = [T.discover - 6, T.define - 4, T.create - 4];
   const ink = ["#f59a00", "#12b886", "#ff5b47"];
   // How far the camera has gone in on what a page shows. Beside it the words leave quicker, as something nearer would.
-  const inn = [ramp(f, B.call, 80), ramp(f, B.plan, 72) - ramp(f, T.create, SWIPE), ramp(f, B.work, 72)];
+  const inn = [ramp(f, B.call, GO_IN), ramp(f, B.plan, GO_IN) - flick(f, T.create), ramp(f, B.work, GO_IN)];
   const words = (i: number) => (
     <Put x={v ? cx : 140 - 170 * inn[i]} y={v ? 530 : H / 2 + 26} ax={v ? 0.5 : 0} q={deep ? null : 2} style={{ opacity: i ? 1 : 1 - ease(inn[0], 0.06, 0.5, (t) => t) }}>
       <div style={{ textAlign: v ? "center" : "left" }}>
@@ -189,7 +195,7 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
       return (
         <Put x={at.x + v1 * W * 0.3} y={at.y + (i ? 0 : 170 * (1 - land(f, T.discover - 4, 56)))} s={at.s * (1 - 0.02 * down)}>
           {i === 0 ? (
-            <CallCard age={f - T.discover + 10} talk={B.talk - T.discover + 10} focus={ramp(f, B.call - 2, 64)} hush={ease(f, B.call - 8, B.call + 26) * (1 - ramp(f, T.define, SWIPE))} notes={B.notes.map((n) => n - T.discover + 10)} />
+            <CallCard age={f - T.discover + 10} talk={B.talk - T.discover + 10} focus={ramp(f, B.call - 2, 54)} hush={ease(f, B.call - 8, B.call + 22) * (1 - flick(f, T.define))} notes={B.notes.map((n) => n - T.discover + 10)} />
           ) : (
             <PlanCard age={f - T.define + 12} ticks={B.ticks.map((n) => n - T.define + 12)} />
           )}
@@ -197,7 +203,7 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
       );
     return [0, 1, 2, 3].map((n) => {
       const main = n === 2;
-      const ready = B.ready + n * 9;
+      const ready = B.ready + n * 7;
       return (
         <Put
           key={n}
@@ -214,9 +220,9 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
   };
 
   const corner = v ? [{ x: 930, y: 728 }, { x: 902, y: 712 }, { x: 902, y: 730 }] : [{ x: 1804, y: 372 }, { x: 1786, y: 304 }, { x: 1796, y: 292 }];
-  const emoji = [T.discover + 24, TICK + 14, B.ready + 34];
+  const emoji = [T.discover + 18, TICK + 13, B.ready + 28];
 
-  const page = (d: number) => `translateX(${(d * PAGE * W).toFixed(3)}px)`;
+  const page = (d: number) => `translateX(${(slot(d) * W).toFixed(3)}px)`;
   const blobs: Blob[] = [0, 1, 2]
     .map((i) => ({ x: at.x + (i - p) * W * 0.45 + wave(f, 300, 24), y: at.y + 10 + wave(f, 380, 18), r: v ? 800 : 840, c: GLOW[i], o: cl(1 - Math.abs(i - p)) * 0.5 }))
     .filter((b) => b.o > 0.01);
