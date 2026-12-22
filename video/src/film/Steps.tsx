@@ -25,7 +25,7 @@ const GLOW = [C.peach, C.mint, C.pink];
  */
 export const Steps: React.FC<{ f: number }> = ({ f }) => {
   const { v, W, H, cx } = useLay();
-  const at = v ? { x: 540, y: 962, s: 0.95 } : { x: 1345, y: 596, s: 1.08 };
+  const at = v ? { x: 540, y: 1068, s: 1.28 } : { x: 1402, y: 596, s: 1.2 };
   const p = pan(f);
   const v1 = speed(pan, f); // pages a frame
 
@@ -42,8 +42,8 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
   const near = cam.z > 1.6;
 
   // The hand: twice across, then one tap.
-  const s = v ? 1.3 : 1.45;
-  const grip = v ? { x: 792, y: 1090 } : { x: 1560, y: 716 };
+  const s = 1.5;
+  const grip = { x: at.x + 262 * at.s, y: at.y + 122 * at.s };
   const from = v ? { x: 250, y: 900 } : { x: 300, y: 470 };
   const spot = { x: pic.x + 40 * at.s, y: pic.y + 26 * at.s };
   const press = click(f, B.tap);
@@ -123,16 +123,16 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
           .map((i) => (
             <React.Fragment key={i}>
               <AbsoluteFill style={{ transform: `translateX(${page(i)}px)` }}>
-                <Put x={v ? cx : 150} y={v ? 500 : H / 2 + 26} ax={v ? 0.5 : 0} q={near ? null : 2}>
+                <Put x={v ? cx : 140} y={v ? 530 : H / 2 + 26} ax={v ? 0.5 : 0} q={near ? null : 2}>
                   <div style={{ textAlign: v ? "center" : "left" }}>
-                    <div style={{ ...TYPE.hero, fontSize: v ? 142 : 156, whiteSpace: "nowrap" }}>{STEPS[i].title}</div>
-                    <div style={{ marginTop: v ? 24 : 30, fontSize: v ? 38 : 40, fontWeight: 500, color: K.muted, letterSpacing: "-0.02em", whiteSpace: "nowrap" }}>{STEPS[i].line}</div>
+                    <div style={{ ...TYPE.hero, fontSize: v ? 150 : 156, whiteSpace: "nowrap" }}>{STEPS[i].title}</div>
+                    <div style={{ marginTop: v ? 24 : 30, fontSize: v ? 42 : 40, fontWeight: 500, color: K.muted, letterSpacing: "-0.02em", whiteSpace: "nowrap" }}>{STEPS[i].line}</div>
                   </div>
                 </Put>
               </AbsoluteFill>
               <AbsoluteFill style={{ transform: `translateX(${page(i)}px)` }}>
                 {i < 2 ? (
-                  <Put x={at.x + v1 * W * 1.2} y={at.y + wave(f, 280, 3, i * 0.3)} rot={v1 * 52} s={(v ? 0.94 : 1.08) * held}>
+                  <Put x={at.x + v1 * W * 1.2} y={at.y + wave(f, 280, 3, i * 0.3)} rot={v1 * 52} s={at.s * held}>
                     {visual(i)}
                   </Put>
                 ) : (
@@ -142,7 +142,7 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
             </React.Fragment>
           ))}
         {/* Where we are, always in the same place. */}
-        <Put x={cx} y={v ? 322 : 104} q={near ? null : 2}>
+        <Put x={cx} y={v ? 340 : 104} q={near ? null : 2}>
           <FilmTracker p={p} compact={v} />
         </Put>
         <Pointer x={hand.x} y={hand.y} s={hand.s} o={hand.o} hold={hand.down} />

@@ -6,7 +6,7 @@ the frame number.
 
 ## The promo film (`src/film`)
 
-The hiring story, animated: 24 seconds, no sound yet. Cuts and accents sit on a half-second
+The hiring story, animated: 40 seconds, no sound yet. Cuts and accents sit on a half-second
 grid, so a track at 120 BPM lines up.
 
 - `MTC-Film-16x9`: 1920 × 1080, 60 fps
@@ -14,27 +14,31 @@ grid, so a track at 120 BPM lines up.
 
 | Scene | Seconds | What happens |
 | --- | --- | --- |
-| `Hook` | 0–3 | Four chairs drop into an empty room, one for each role you would have to hire |
-| `Pain` | 3–6 | The job post counts to 214 applicants, then "Hiring is a full-time job." |
-| `Turn` | 6–10 | Four strokes in the role colours build the MTC icon, the icon unfolds into the project card over the meadow, "Start a project" is clicked and floods the frame |
-| `Steps` | 10–14.5 | Discover, Define, Create, with a whip pan between them, then a dive into the post |
-| `Phone` | 14.5–16.5 | Out of the same flower: the post in a real hand, a like, a message |
-| `Launch` | 16.5–20.5 | The site is live on a laptop, the rocket pulls the camera through the clouds, "Everything you need. One team." |
-| `End` | 20.5–24 | Space: "Hire less. Grow more.", the logo, "Start a project", mtcmarketing.co |
+| `Hook` | 0–4.5 | Four chairs drop into an empty room, one for each role you would have to hire |
+| `Pain` | 4.5–9 | The camera pulls back: the chairs are the picture on a job post with 214 applicants, then "Hiring is a full-time job." |
+| `Turn` | 9–16.5 | The desk goes away and the MTC logo lands, whole. "One team. Four disciplines." over the meadow, the hand picks the team and the camera follows it down to the glass "Start a project" button, which opens into the next scene |
+| `Steps` | 16.5–25.5 | Discover, Define, Create: one card a page, swiped by the hand. It taps the post and the camera goes into its picture |
+| `Phone` | 25.5–29 | The post in a real hand, a like, a message, one more swipe |
+| `Launch` | 29–35 | The site is live on a laptop, the rocket pulls the camera through the clouds, "Everything you need. One team." |
+| `End` | 35–40 | Space: "Hire less. Grow more.", the logo, "Start a project", mtcmarketing.co |
+
+Every cut keeps the direction of the move before it: back, back, in, in, sideways, up. Two
+shots that meet always scale the same way.
 
 Scene starts live in `time.ts` and each scene's beats in its own `B`. `kit.tsx` holds the
-motion language (bounce, click, whip pan, camera) and `photos.ts` the client's photographs.
+motion language (bounce, click, swipe, camera), `Glass.tsx` the glass button and `photos.ts` the client's photographs.
 Moving pieces go through `Put` or `Pop`, which give each one its own layer: without it Chrome
 lines text up with whole pixels, and slow moves tick instead of gliding.
 
 `scripts/film.mjs` renders it with real motion blur: frames where something moves are drawn
-several times across half a frame and averaged. A full run takes about 15 minutes on four
+several times across half a frame and averaged. A full run takes about 20 minutes on four
 cores. After an edit, `node scripts/film.mjs --redo=840-920` draws only those film frames
 again and keeps the rest from `out/film`.
 
 `scripts/voice.py` adds a voiceover: it reads the script in one take, starts each line on its
-scene and writes `out/mtc-promo-<format>-<voice>.mp4` next to the silent films in under a
-minute, without touching the picture. The words, their start times and the two voices (a
+scene, mixes it (tone, softer S sounds, even level, a little room) and writes
+`out/mtc-promo-<format>-<voice>.mp4` next to the silent films in about a minute, without
+touching the picture. The words, their start times and the two voices (a
 woman, `heart`, and a man, `michael`) are at the top of the file. The voices are computer
 generated, by Kokoro (Apache 2.0, free for commercial work).
 
