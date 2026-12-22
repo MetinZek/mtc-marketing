@@ -12,6 +12,10 @@ quarter-second grid, so a track at 120 BPM lines up.
 - `MTC-Film-16x9`: 1920 × 1080, 60 fps
 - `MTC-Film-9x16`: 1080 × 1920, 60 fps
 
+Both have the same scenes, on the same clock. `useLay` tells a scene which one it is in, and
+every place that depends on it reads `v ? tall : wide`: change one side and the other film
+stays as it is.
+
 | Scene | Seconds | What happens |
 | --- | --- | --- |
 | `Hook` | 0–3.5 | Four chairs drop into an empty room, one for each role you would have to hire |
@@ -22,7 +26,7 @@ quarter-second grid, so a track at 120 BPM lines up.
 | `Launch` | 23–28.5 | The site is live on a laptop. The rocket comes in from the side, leaning, and flies to the middle; the camera goes with it along the same line, through the clouds: "Everything you need. One team." Then it turns its nose up and flies straight up into space |
 | `End` | 28.5–32.5 | Space: "Hire less. Grow more.", the logo, "Start a project", mtcmarketing.co |
 
-How it moves, measured on the client's reference film and settled over seven rounds of feedback:
+How it moves, measured on the client's reference film and settled over eight rounds of feedback:
 
 - The camera moves in speed ramps (`ramp`, `rig`): it stirs, rushes for a few frames, and lands
   long and soft.
@@ -40,8 +44,9 @@ How it moves, measured on the client's reference film and settled over seven rou
   rocket and its smoke. Only the hand travels on arcs (`bend`). The client saw arcs on
   anything else as shaking.
 - The rocket goes where its nose points, always (`ahead`). It flies in leaning to the right,
-  from the corner to the middle, and the camera climbs along that same line. Before we leave
-  for space it turns its nose up (`lean`), and off it goes, straight up.
+  from the corner to the middle, and the camera climbs along that same line (`line`, a flatter
+  one in the wide film). Before we leave for space it turns its nose up (`lean`), and off it
+  goes, straight up.
 - The ending has a single move (`ascent`): planet and headline come to their place together and
   stay there. The rest lights up where it stands.
 
@@ -53,8 +58,7 @@ lines text up with whole pixels, and slow moves tick instead of gliding.
 `scripts/film.mjs` renders it with real motion blur: a frame is drawn up to 48 times across
 half of its length, depending on how quick it is, and averaged. `--ids=9x16` renders one format,
 about 15 minutes on four cores. After an edit, `node scripts/film.mjs --redo=840-920` draws only
-those film frames again and keeps the rest from `out/film`. Version 7 has only been checked as
-9:16 so far: look at the framing of the 16:9 film before rendering it.
+those film frames again and keeps the rest from `out/film`.
 
 `scripts/voice.py` adds a voiceover: it reads the script in one take, starts each line on its
 scene, mixes it (tone, softer S sounds, even level, a little room) and writes

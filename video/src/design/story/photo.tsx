@@ -31,6 +31,8 @@ export const usePhoto = (name: PhotoName): Photo | null => {
 /** The black frame around both photographed screens. */
 const BEZEL = "#0d0b0b";
 const EDGE = 1.5;
+/** The eight places around a photo, counted in photos, where its mirror images go. */
+const AROUND = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => [x, y])).filter(([x, y]) => x !== 0 || y !== 0);
 
 /**
  * A full-bleed photo. `zoom` pushes in around `focus` (0–1 of the photo).
@@ -61,8 +63,14 @@ export const PhotoGround: React.FC<{
     <AbsoluteFill style={{ background: bg, overflow: bleed ? undefined : "hidden", fontFamily: INTER, color: K.ink }}>
       <div style={{ position: "absolute", left, top, width: photo.w * k, height: photo.h * k }}>
         {bleed &&
-          // Mirrored at its left and right edge, for a pan that goes past them.
-          [-1, 1].map((side) => <Img key={side} src={staticFile(photo.src)} style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", transform: `translateX(${side * 99.9}%) scaleX(-1)` }} />)}
+          // Mirrored all around, for a pan that goes past its edges.
+          AROUND.map(([x, y]) => (
+            <Img
+              key={`${x} ${y}`}
+              src={staticFile(photo.src)}
+              style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", transform: `translate(${x * 99.9}%, ${y * 99.9}%) scale(${x ? -1 : 1}, ${y ? -1 : 1})` }}
+            />
+          ))}
         <Img src={staticFile(photo.src)} style={{ display: "block", position: bleed ? "relative" : undefined, width: "100%", height: "100%", filter: blur ? `blur(${blur}px)` : undefined, transform: blur ? "scale(1.02)" : undefined }} />
         {s && screen && (
           // A dark plate a hair wider than the glass: the photographed screen is white, and would show as a bright line along the soft edge.

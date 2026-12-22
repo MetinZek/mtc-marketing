@@ -4,8 +4,8 @@ import { useLay } from "../design/story/lay";
 import { flick, soft } from "./kit";
 import { T } from "./time";
 
-/** From the phone to the laptop: a swipe like the ones between the steps, only a touch quicker, as it has further to go, 0 → 1. */
-export const slide = (f: number) => flick(f, T.launch, 38);
+/** From the phone to the laptop: a swipe like the ones between the steps, 0 → 1. */
+export const slide = (f: number) => flick(f, T.launch, 46);
 
 /** How wide the stretch is in which one photo becomes the other, in frame widths. */
 const JOINT = 0.42;

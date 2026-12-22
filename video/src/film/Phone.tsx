@@ -42,8 +42,8 @@ export const Phone: React.FC<{ f: number }> = ({ f }) => {
   const { spot } = view(f, v, W, H);
   // Then it goes in on the message that comes in, and stays there.
   const near = ramp(f, B.near, 72);
-  const slow = creep(f, MATCH + 40, T.launch + 30, 0.04) * zoom(1, v ? 1.1 : 1.15, near);
-  const [dx, dy] = [W * (v ? 0.03 : 0.07) * near, H * (v ? 0.04 : 0.04) * near];
+  const slow = creep(f, MATCH + 40, T.launch + 30, 0.04) * zoom(1, 1.1, near);
+  const [dx, dy] = [W * (v ? 0.03 : 0.045) * near, H * 0.04 * near];
   const cam = { x: back.x + dx, y: back.y + dy, z: back.z * slow * spot.k, rot: -(s.rot ?? 0) * (1 - out) };
   const like = f - B.like;
 

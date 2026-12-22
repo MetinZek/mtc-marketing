@@ -120,18 +120,18 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
     const k = 2 * 4 * (1 - Math.exp((off - t) / 4));
     return { x: a.x + (a.x - b.x) * k, y: a.y + (a.y - b.y) * k - 26 * ease(t, off, off + 18, EZ.out) };
   };
-  const aside: Point = v ? { x: 330, y: 1690 } : { x: 900, y: 960 };
-  const rest: Point = v ? { x: 800, y: 1640 } : { x: 1130, y: 966 };
+  const aside: Point = v ? { x: 330, y: 1690 } : { x: 900, y: 900 };
+  const rest: Point = v ? { x: 800, y: 1640 } : { x: 1130, y: 940 };
   const line = (t: number) => onPage(t, 1, { x: at.x - 260 * at.s, y: at.y + 200 * at.s });
   const post = (t: number) => onPage(t, 2, { x: at.x - 138 * at.s, y: at.y + 152 * at.s });
   const reach = (t: number, a: number, b: number) => ease(t, a, b, HAND);
   const hand = (t: number): Point => {
     if (t < GRAB[0]) return bend(v ? { x: W + 60, y: 1660 } : { x: W + 80, y: 960 }, grip[0], reach(t, B.come, GRAB[0] - 2), 0.24);
     // Out of the way while the plan ticks itself off, and up for its last line.
-    if (t < TICK + 8) return bend(bend(swipe(0, t), aside, reach(t, GRAB[0] + HOLD + 2, TICK - 38), -0.3), line(t), reach(t, TICK - 40, TICK - 3), 0.34);
+    if (t < TICK + 8) return bend(bend(swipe(0, t), aside, reach(t, GRAB[0] + HOLD + 2, TICK - 38), v ? -0.3 : -0.08), line(t), reach(t, TICK - 40, TICK - 3), 0.34);
     if (t < GRAB[1]) return bend(line(t), grip[1], reach(t, TICK + 8, GRAB[1] - 4), v ? 0.26 : -0.2);
     // Out of the way while the work comes in, and back for the post.
-    const waits = bend(swipe(1, t), rest, reach(t, GRAB[1] + HOLD + 2, B.tap - 40), -0.4);
+    const waits = bend(swipe(1, t), rest, reach(t, GRAB[1] + HOLD + 2, B.tap - 40), v ? -0.4 : -0.1);
     return bend(waits, post(t), reach(t, B.tap - 42, B.tap - 2), v ? 0.3 : 0.24);
   };
   const h = hand(f);

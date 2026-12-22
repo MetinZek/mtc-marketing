@@ -58,6 +58,8 @@ export const Turn: React.FC<{ f: number }> = ({ f }) => {
   const hand = (t: number) => ({
     x: spline(t, [
       [B.hand, W + 70],
+      // In a wide frame the card is close to the edge: up beside it first, then in.
+      ...(v ? [] : [[B.picks[0] - 20, card.x + (card.w / 2 + 40) * card.s] as [number, number]]),
       [B.picks[0] + 2, pass + 34 * card.s],
       [B.picks[1] + 7, pass - 14 * card.s],
       [B.picks[3], pass + 24 * card.s],
@@ -65,7 +67,7 @@ export const Turn: React.FC<{ f: number }> = ({ f }) => {
       [B.through + 40, btn.x + 124 * card.s],
     ]),
     y: spline(t, [
-      [B.hand, row(0) + (v ? 330 : 240)],
+      [B.hand, row(0) + (v ? 330 : 600)],
       [B.picks[0] - 3, row(0) + 3],
       [B.picks[0], row(0) + 5],
       [B.picks[1], row(1) + 5],
@@ -85,11 +87,11 @@ export const Turn: React.FC<{ f: number }> = ({ f }) => {
   const leaning = ramp(f, B.lean, 60);
   const thru = ramp(f, B.through, THROUGH);
   const glide = ease(f, T.team - 20, B.picks[3] + 14, EZ.inOut);
-  const tight = zoom(v ? 1.76 : 2.44, v ? 1.95 : 2.7, leaning) * creep(f, T.team, B.through, 0.035);
+  const tight = zoom(v ? 1.76 : 1.7, v ? 1.95 : 2.3, leaning) * creep(f, T.team, B.through, 0.035);
   const cam: Rig = close
     ? {
         x: card.x,
-        y: lerp(v ? lerp(card.y + 48, card.y + 96, glide) : lerp(row(0) + 50 * card.s, row(3) - 20 * card.s, glide), btn.y, leaning),
+        y: lerp(v ? lerp(card.y + 48, card.y + 96, glide) : lerp(card.y - 88, card.y - 52, glide), btn.y, leaning),
         z: tight * zoom(1, 2.1, thru),
         rot: 0,
       }
@@ -196,7 +198,7 @@ export const Turn: React.FC<{ f: number }> = ({ f }) => {
         <Pointer
           x={h.x}
           y={h.y}
-          s={(close ? (v ? 1.9 : 2.1) / tight : 1.5) * lerp(1, 0.88, (1 - press) / 0.08)}
+          s={(close ? 1.9 / tight : 1.5) * lerp(1, 0.88, (1 - press) / 0.08)}
           rot={-6 + cl(drag * 0.5, -10, 10)}
           o={f >= B.hand ? 1 - ease(thru, 0.02, 0.2, (t) => t) : 0}
         />
