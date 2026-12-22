@@ -69,7 +69,7 @@ export const Phone: React.FC<{ f: number }> = ({ f }) => {
       </Look>
       {/* Nearer to us than the phone, so it moves a little more. */}
       <Look x={W / 2 + (cam.x - W / 2) * 1.12} y={H / 2 + (cam.y - H / 2) * 1.12} z={slow * (1 + tap * 0.016)} ax={W / 2} ay={H / 2} rot={cam.rot}>
-        <Pop f={f} at={B.tag} x={v ? 200 : 520} y={v ? 1050 : 306} rot={-5} s={v ? 0.86 : 1} dx={-140} dy={80} spin={-30} damping={9.5} drift={5}>
+        <Pop f={f} at={B.tag} x={v ? 244 : 520} y={v ? 1050 : 306} rot={-5} s={v ? 0.86 : 1} dx={-140} dy={80} spin={-30} damping={9.5} drift={5}>
           <Sticker tone="green" size={v ? 38 : 46} shine={lerp(60, 10, ease(f, B.tag, B.tag + 45, EZ.out)) + wave(f, 260, 3)}>
             Social media
           </Sticker>

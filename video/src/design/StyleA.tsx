@@ -147,7 +147,8 @@ export const TeamCard: React.FC<{
                 height: 88,
                 borderRadius: 22,
                 background: interpolateColors(lit, [0, 1], [K.mist, "#dfecff"]),
-                boxShadow: lit > 0 ? `inset 0 0 0 2.5px rgba(41,140,255,${(0.85 * lit).toFixed(3)})` : undefined,
+                // The invisible outer line keeps the row's edge inside its own layer: right on the layer's rim it would step when the card turns.
+                boxShadow: `0 0 0 4px rgba(255,255,255,0)${lit > 0 ? `, inset 0 0 0 2.5px rgba(41,140,255,${(0.85 * lit).toFixed(3)})` : ""}`,
                 display: "flex",
                 alignItems: "center",
                 padding: "0 22px",
