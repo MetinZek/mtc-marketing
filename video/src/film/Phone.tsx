@@ -9,7 +9,7 @@ import { FILM } from "./photos";
 import { T } from "./time";
 
 /** The post gets a like, then a message; then the hand moves on. */
-const B = { like: T.phone + 62, message: T.phone + 92, grab: T.launch - HALFWAY };
+const B = { like: T.phone + 68, message: T.phone + 98, grab: T.launch - HALFWAY };
 
 /** From the phone to the laptop, pulled along by the hand: 0 → 1. */
 export const swing = (f: number) => swiped(f, B.grab);
@@ -32,7 +32,7 @@ export const Phone: React.FC<{ f: number }> = ({ f }) => {
         layer={2}
         screen={<PhonePost like={like} />}
       />
-      <Look x={W / 2} y={H / 2} z={slow * (1 + tap * 0.012)} ax={W / 2} ay={H / 2}>
+      <Look x={W / 2} y={H / 2} z={slow * (1 + tap * 0.012)} ax={W / 2} ay={H / 2} o={1 - ease(swing(f), 0.2, 0.62)}>
         <Pop f={f} at={B.message} x={v ? 700 : 1470} y={v ? 1130 : 610} rot={2} s={v ? 1.06 : 1.24} dy={70} from={0.6} damping={13}>
           <Toast w={420}>
             <div style={{ transform: `rotate(${wave(f - B.message - 6, 30, 16) * (1 - ease(f, B.message + 26, B.message + 54))}deg)`, transformOrigin: "70% 80%" }}>
@@ -54,5 +54,5 @@ export const Sweep: React.FC<{ f: number }> = ({ f }) => {
   const { v, W } = useLay();
   const h = swiper(f, B.grab, W, v ? { x: 220, y: 620 } : { x: 320, y: 420 });
   const at = v ? { x: 800, y: 1330 } : { x: 1420, y: 800 };
-  return <Pointer x={at.x + h.x} y={at.y + h.y} s={(v ? 1.35 : 1.5) * h.s} o={h.o} />;
+  return <Pointer x={at.x + h.x} y={at.y + h.y} s={(v ? 1.35 : 1.5) * h.s} o={h.o} hold={h.down} white />;
 };

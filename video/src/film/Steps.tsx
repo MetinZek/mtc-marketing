@@ -4,14 +4,14 @@ import { Blob, GlowField, PASTEL as C } from "../design/glow";
 import { useLay } from "../design/story/lay";
 import { CallCard, MINI, PlanCard, STEPS, WorkTile } from "../design/story/ui";
 import { K, TYPE } from "../design/tokens";
-import { CAM, cl, click, dolly, ease, EZ, HALFWAY, lerp, Look, Pointer, Put, sp, speed, spline, swiped, swiper, wave, zoom } from "./kit";
+import { cl, click, dolly, ease, EZ, GLIDE, HALFWAY, lerp, Look, Pointer, Put, sp, speed, spline, swiped, swiper, wave, zoom } from "./kit";
 import { Phone } from "./Phone";
 import { T } from "./time";
 import { FilmTracker } from "./Tracker";
 
 /** When the hand takes hold of each page, and when it opens the post. */
 const GRAB = [T.define - HALFWAY, T.create - HALFWAY];
-const B = { tap: T.phone - 46, go: T.phone - 38, full: T.phone + 20 };
+const B = { tap: T.phone - 46, go: T.phone - 38, full: T.phone + 38 };
 export const STEPS_OUT = B.full;
 
 /** Which step is in front: 0, 1, 2, pulled along by the hand. */
@@ -34,17 +34,17 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
   const inner = (tw - 28) / MINI.w;
   const tile = { x: at.x - 165 * at.s, y: at.y + 135.6 * at.s };
   const pic = { x: tile.x, y: tile.y - 27 * at.s, w: MINI.w * inner * at.s };
-  const go = ease(f, B.go, B.full, CAM);
+  const go = ease(f, B.go, B.full, GLIDE);
   const cam = dolly({ x: W / 2, y: H / 2, z: 1 }, { x: pic.x, y: pic.y, z: W / pic.w }, go);
   const open = zoom(MINI.h, (MINI.w * H) / W, go);
   const k = Math.max(MINI.w / W, open / H);
   const seat = lerp(v ? 905 : H / 2, H / 2, go);
-  const near = go > 0.02;
+  const near = cam.z > 1.6;
 
   // The hand: twice across, then one tap.
   const s = v ? 1.3 : 1.45;
   const grip = v ? { x: 792, y: 1090 } : { x: 1560, y: 716 };
-  const from = v ? { x: 240, y: 640 } : { x: 300, y: 470 };
+  const from = v ? { x: 250, y: 900 } : { x: 300, y: 470 };
   const spot = { x: pic.x + 40 * at.s, y: pic.y + 26 * at.s };
   const press = click(f, B.tap);
   const hand = (() => {
@@ -54,11 +54,11 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
       return { x: grip.x + h.x, y: grip.y + h.y, s: s * h.s, o: h.o, down: h.down };
     }
     const key = (a: number, b: number): [number, number][] => [
-      [B.tap - 50, a],
+      [B.tap - 56, a],
       [B.tap - 6, b],
       [B.full, b],
     ];
-    return { x: spline(f, key(spot.x + from.x + 90, spot.x)), y: spline(f, key(spot.y + from.y, spot.y)), s: s * lerp(1, 0.88, (1 - press) / 0.08), o: f < B.tap - 50 ? 0 : 1 - ease(f, B.go + 2, B.go + 14), down: 0 };
+    return { x: spline(f, key(spot.x + from.x + 90, spot.x)), y: spline(f, key(spot.y + from.y, spot.y)), s: s * lerp(1, 0.88, (1 - press) / 0.08), o: f < B.tap - 56 ? 0 : 1 - ease(f, B.go + 2, B.go + 14), down: 0 };
   })();
   const held = 1 - 0.018 * hand.down;
 
@@ -94,7 +94,7 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
           pictureH={open}
           picture={
             post ? (
-              <div style={{ position: "absolute", inset: 0, borderRadius: MINI.r * (1 - ease(go, 0.5, 1, (t) => t)), overflow: "hidden", background: K.ink }}>
+              <div style={{ position: "absolute", inset: 0, borderRadius: MINI.r * (1 - ease(go, 0.5, 1, (t) => t)), overflow: "hidden" }}>
                 <div style={{ position: "absolute", left: 0, top: 0, width: W, height: H, transformOrigin: "0 0", transform: `translate(${MINI.w / 2 - (W / 2) * k}px, ${open / 2 - seat * k}px) scale(${k})` }}>
                   <Phone f={f} />
                 </div>
@@ -145,7 +145,7 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
         <Put x={cx} y={v ? 322 : 104} q={near ? null : 2}>
           <FilmTracker p={p} compact={v} />
         </Put>
-        <Pointer x={hand.x} y={hand.y} s={hand.s} o={hand.o} />
+        <Pointer x={hand.x} y={hand.y} s={hand.s} o={hand.o} hold={hand.down} />
       </Look>
     </AbsoluteFill>
   );

@@ -16,8 +16,8 @@ export { cl, ease, EZ, lerp, sp, spline, wave } from "../hire/kit";
 /** Slow start, quick middle, long soft landing: every camera move. */
 export const CAM = Easing.bezier(0.66, 0, 0.16, 1);
 
-/** Accelerates away: the second half of the move happens after the cut. */
-export const LEAVE = (t: number) => t * t * t;
+/** The same, calmer: for the deep moves, into something and through it. */
+export const GLIDE = Easing.bezier(0.5, 0, 0.25, 1);
 
 /** 1 → 0.92 → 1.02 → 1: the reference's click. */
 export const click = (f: number, at: number, depth = 0.08) => {
@@ -89,11 +89,27 @@ export const Put: React.FC<{
   </div>
 );
 
-/** The pointing hand, its fingertip on (x, y). */
-export const Pointer: React.FC<{ x: number; y: number; s: number; o: number; rot?: number }> = ({ x, y, s, o, rot = -6 }) =>
+/** The pointing hand, its fingertip on (x, y). `hold` (0–1) shows the spot it is holding on to, in white over a photo. */
+export const Pointer: React.FC<{ x: number; y: number; s: number; o: number; rot?: number; hold?: number; white?: boolean }> = ({ x, y, s, o, rot = -6, hold = 0, white = false }) =>
   o <= 0.002 ? null : (
     <Put x={x} y={y} s={s} rot={rot} ax={0} ay={0} style={{ opacity: o }}>
       <div style={{ width: 1, height: 1, position: "relative" }}>
+        {hold > 0 && (
+          <div
+            style={{
+              position: "absolute",
+              left: -27,
+              top: -25,
+              width: 54,
+              height: 54,
+              borderRadius: "50%",
+              background: white ? "rgba(255,255,255,0.4)" : "rgba(74,158,255,0.28)",
+              boxShadow: white ? "inset 0 0 0 2px rgba(255,255,255,0.85)" : "inset 0 0 0 2px rgba(74,158,255,0.55)",
+              opacity: hold,
+              transform: `scale(${lerp(0.35, 1, hold)})`,
+            }}
+          />
+        )}
         <svg width={66} height={72} viewBox="0 0 33 36" style={{ position: "absolute", left: -24.6, top: -4, overflow: "visible", filter: "drop-shadow(0 6px 9px rgba(10,20,50,0.26))" }}>
           <path
             d="M12.3 2C13.9 2 15.1 3.3 15.1 4.9V13C15.3 11.4 16.4 10.4 17.8 10.4C19.3 10.4 20.4 11.5 20.4 13V13.9C20.7 12.5 21.7 11.6 23 11.6C24.5 11.6 25.6 12.7 25.6 14.2V15.2C25.9 14.1 26.8 13.4 27.9 13.4C29.4 13.4 30.5 14.6 30.5 16.1V22.6C30.5 28.6 26.3 32.8 20.5 32.8H18.3C15 32.8 12.6 31.5 10.7 28.9L4.1 20.1C3.1 18.8 3.4 17 4.7 16.1C5.9 15.3 7.5 15.5 8.5 16.6L9.5 17.7V4.9C9.5 3.3 10.7 2 12.3 2Z"
@@ -185,11 +201,11 @@ export const HALFWAY = 27;
  */
 export const swiper = (f: number, grab: number, W: number, from: Point) => {
   const t = f - grab;
-  const come = 1 - ease(f, grab - 50, grab - 6, EZ.soft);
+  const come = 1 - ease(f, grab - 56, grab - 6, EZ.soft);
   const out = Math.max(0, t - DRAG);
   const gone = t < DRAG ? swiped(f, grab) : REACH + PULL * 5 * (1 - Math.exp(-out / 5));
   const down = ease(f, grab - 7, grab - 1) * (1 - ease(f, grab + DRAG - 1, grab + DRAG + 7));
-  return { x: come * from.x - gone * W, y: come * from.y - 26 * ease(out, 0, 16, EZ.out), s: 1 - 0.12 * down, down, o: f < grab - 50 ? 0 : 1 - ease(out, 3, 15) };
+  return { x: come * from.x - gone * W, y: come * from.y - 26 * ease(out, 0, 16, EZ.out), s: 1 - 0.12 * down, down, o: f < grab - 56 ? 0 : 1 - ease(out, 3, 15) };
 };
 
 /** A full-bleed photo under a camera of its own. */
@@ -216,7 +232,7 @@ export const Shot: React.FC<{
       opacity: o,
     }}
   >
-    <PhotoGround photo={photo} zoom={fit} focus={focus} base={base} layer={layer} screen={screen}>
+    <PhotoGround bg="transparent" photo={photo} zoom={fit} focus={focus} base={base} layer={layer} screen={screen}>
       {children}
     </PhotoGround>
   </AbsoluteFill>

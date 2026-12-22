@@ -5,7 +5,7 @@ import { EmojiSticker, Logo } from "../design/parts";
 import { useLay } from "../design/story/lay";
 import { K, TYPE } from "../design/tokens";
 import { cursor } from "../hire/kit";
-import { CAM, cl, click, ease, EZ, lerp, Pointer, Pop, Put, Shot, sp, wave, Words } from "./kit";
+import { cl, click, ease, EZ, GLIDE, lerp, Pointer, Pop, Put, Shot, sp, wave, Words } from "./kit";
 import { GlassButton } from "./Glass";
 import { FILM } from "./photos";
 import { T } from "./time";
@@ -36,16 +36,30 @@ const FarRocket: React.FC<{ f: number; W: number; H: number; v: boolean }> = ({ 
   const q = pt(Math.min(1, t + 0.01));
   const ang = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI + 45;
   const size = lerp(v ? 40 : 46, v ? 96 : 104, t);
+  // Its trail: one ribbon, wide at the rocket and thinning out behind it.
+  const N = 40;
+  const long = Math.min(0.4, t);
+  const edge = Array.from({ length: N + 1 }, (_, i) => {
+    const u = t - (i / N) * long;
+    const [m, n] = [pt(Math.max(0, u - 0.004)), pt(u + 0.004)];
+    const d = Math.hypot(n.x - m.x, n.y - m.y) || 1;
+    const w = size * 0.085 * (1 - i / N) ** 0.8;
+    const c = pt(u);
+    return { l: `${(c.x - ((n.y - m.y) / d) * w).toFixed(2)} ${(c.y + ((n.x - m.x) / d) * w).toFixed(2)}`, r: `${(c.x + ((n.y - m.y) / d) * w).toFixed(2)} ${(c.y - ((n.x - m.x) / d) * w).toFixed(2)}` };
+  });
+  const end = pt(t - long);
   return (
     <>
-      <svg width={1} height={1} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
-        {Array.from({ length: 60 }, (_, i) => {
-          const u = t - 0.012 - (i / 60) * 0.42;
-          if (u <= 0) return null;
-          const s = pt(u);
-          const k = 1 - i / 60;
-          return <circle key={i} cx={s.x} cy={s.y} r={size * 0.09 * k + 1} fill={i < 7 ? "#ffd59a" : "#dfe8ff"} opacity={0.5 * k * k * (1 - ease(t, 0.8, 1))} />;
-        })}
+      <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "visible", opacity: 1 - ease(t, 0.8, 1), filter: "blur(1.2px)" }}>
+        <defs>
+          <linearGradient id="trail" gradientUnits="userSpaceOnUse" x1={p.x} y1={p.y} x2={end.x} y2={end.y}>
+            <stop offset="0" stopColor="#ffce8a" stopOpacity="0.9" />
+            <stop offset="0.16" stopColor="#ffe9cf" stopOpacity="0.62" />
+            <stop offset="0.4" stopColor="#dfe8ff" stopOpacity="0.3" />
+            <stop offset="1" stopColor="#dfe8ff" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={`M${edge.map((e) => e.l).join("L")}L${edge.map((e) => e.r).reverse().join("L")}Z`} fill="url(#trail)" />
       </svg>
       <Put x={p.x} y={p.y} rot={ang} style={{ opacity: ease(f, B.far, B.far + 6) }}>
         <EmojiSticker name="rocket" size={size} edge={2} />
@@ -58,7 +72,7 @@ const FarRocket: React.FC<{ f: number; W: number; H: number; v: boolean }> = ({ 
 export const End: React.FC<{ f: number }> = ({ f }) => {
   const { v, W, H, cx } = useLay();
   const photo = v ? FILM.earth.vert : FILM.earth.land;
-  const rise = ease(f, B.rise, B.rise + 104, CAM);
+  const rise = ease(f, B.rise, B.rise + 104, GLIDE);
   const z = lerp(2.1, 1.035, rise) - 0.03 * ease(f, B.rise + 80, T.total, (t) => t);
   // The horizon, and the sun on it: low in the frame in the end, higher and closer before.
   const line = H * (v ? 0.765 : 0.788);

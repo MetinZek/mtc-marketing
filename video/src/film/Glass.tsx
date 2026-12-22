@@ -34,55 +34,72 @@ export const GlassFace: React.FC<{ f: number; h: number; r: number; o?: number }
   </div>
 );
 
-/** `glow` (0–1) is how much of its light falls around it; `touch` is where and when a finger came down on it. */
-export const GlassButton: React.FC<{
-  f: number;
-  w: number;
-  h: number;
-  size: number;
-  glow?: number;
-  label?: number;
-  touch?: { at: number; x: number };
-  children: React.ReactNode;
-}> = ({ f, w, h, size, glow = 0, label = 1, touch, children }) => {
+/** The light a piece of glass `h` tall throws around it, more of it as `glow` goes 0 → 1. Lies right under the glass. */
+export const GlassLight: React.FC<{ h: number; r: number; glow: number }> = ({ h, r, glow }) => (
+  <>
+    <div style={{ position: "absolute", left: h * 0.14, right: h * 0.14, top: h * 0.36, bottom: -h * 0.17, borderRadius: r, background: `rgba(58,150,255,${lerp(0.6, 0.9, glow)})`, filter: `blur(${h * 0.19}px)` }} />
+    {glow > 0 && <div style={{ position: "absolute", inset: -h * 0.04, borderRadius: r, background: `rgba(104,182,255,${0.7 * glow})`, filter: `blur(${h * lerp(0.2, 0.52, glow)}px)` }} />}
+    <div style={{ position: "absolute", inset: 0, borderRadius: r, boxShadow: `0 ${h * 0.02}px ${h * 0.05}px rgba(30,110,255,0.22)` }} />
+  </>
+);
+
+/** The words on it. */
+export const GlassLabel: React.FC<{ size: number; o?: number; children: React.ReactNode }> = ({ size, o = 1, children }) => (
+  <div
+    style={{
+      position: "absolute",
+      inset: 0,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: size * 0.45,
+      fontFamily: INTER,
+      fontSize: size,
+      fontWeight: 700,
+      letterSpacing: "-0.02em",
+      whiteSpace: "nowrap",
+      color: "#ffffff",
+      textShadow: "0 1px 3px rgba(12,76,205,0.42)",
+      opacity: o,
+    }}
+  >
+    {children}
+  </div>
+);
+
+/** `touch`: when a finger came down on it, and how far from its left edge. A ring of light runs out from there. */
+export const GlassButton: React.FC<{ f: number; w: number; h: number; size: number; glow?: number; touch?: { at: number; x: number }; children: React.ReactNode }> = ({
+  f,
+  w,
+  h,
+  size,
+  glow = 0,
+  touch,
+  children,
+}) => {
   const t = touch ? f - touch.at : -1;
-  const spread = lerp(h * 0.4, w * 1.15, ease(t, 0, 34, EZ.out));
+  const spread = lerp(h * 0.4, w * 1.1, ease(t, 0, 30, EZ.out));
   return (
-    <div
-      style={{
-        position: "relative",
-        width: w,
-        height: h,
-        borderRadius: h / 2,
-        boxShadow: `0 ${h * 0.02}px ${h * 0.05}px rgba(30,110,255,0.22), 0 ${h * 0.24}px ${h * 0.46}px -${h * 0.14}px rgba(58,150,255,${lerp(0.55, 0.85, glow)}), 0 0 ${h * lerp(0.2, 1.2, glow)}px rgba(110,186,255,${0.8 * glow})`,
-      }}
-    >
+    <div style={{ position: "relative", width: w, height: h }}>
+      <GlassLight h={h} r={h / 2} glow={glow} />
       <GlassFace f={f} h={h} r={h / 2} />
-      {touch && t > 0 && t < 40 && (
+      {touch && t > 0 && t < 26 && (
         <div style={{ position: "absolute", inset: 0, borderRadius: h / 2, overflow: "hidden" }}>
-          <div style={{ position: "absolute", left: touch.x - spread, top: h * 0.6 - spread, width: spread * 2, height: spread * 2, borderRadius: "50%", background: "radial-gradient(closest-side, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.18) 55%, rgba(255,255,255,0.6) 88%, rgba(255,255,255,0) 100%)", opacity: 1 - ease(t, 10, 38) }} />
+          <div
+            style={{
+              position: "absolute",
+              left: touch.x - spread,
+              top: h * 0.6 - spread,
+              width: spread * 2,
+              height: spread * 2,
+              borderRadius: "50%",
+              background: "radial-gradient(closest-side, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.2) 55%, rgba(255,255,255,0.62) 88%, rgba(255,255,255,0) 100%)",
+              opacity: 1 - ease(t, 4, 18),
+            }}
+          />
         </div>
       )}
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: size * 0.45,
-          fontFamily: INTER,
-          fontSize: size,
-          fontWeight: 700,
-          letterSpacing: "-0.02em",
-          whiteSpace: "nowrap",
-          color: "#ffffff",
-          textShadow: "0 1px 3px rgba(12,76,205,0.42)",
-          opacity: label,
-        }}
-      >
-        {children}
-      </div>
+      <GlassLabel size={size}>{children}</GlassLabel>
     </div>
   );
 };

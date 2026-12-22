@@ -35,7 +35,8 @@ const EDGE = 1.5;
 /**
  * A full-bleed photo. `zoom` pushes in around `focus` (0–1 of the photo).
  * `base` is the width the screen content is designed at; it is scaled to fit.
- * `layer` draws that content on its own layer, that many times larger, so the
+ * `bg` lies under the photo; it can show as a thin dark line where a shot is cut
+ * to a rounded shape. `layer` draws the screen's content on its own layer, that many times larger, so the
  * text on the screen glides with a slow camera instead of ticking by pixels.
  */
 export const PhotoGround: React.FC<{
@@ -46,16 +47,17 @@ export const PhotoGround: React.FC<{
   shade?: string;
   base?: number;
   layer?: number | null;
+  bg?: string;
   screen?: React.ReactNode;
   children?: React.ReactNode;
-}> = ({ photo, zoom = 1, focus = [0.5, 0.5], blur = 0, shade, base = 800, layer = null, screen, children }) => {
+}> = ({ photo, zoom = 1, focus = [0.5, 0.5], blur = 0, shade, base = 800, layer = null, bg = K.ink, screen, children }) => {
   const { W, H } = useLay();
   const k = Math.max(W / photo.w, H / photo.h) * zoom;
   const left = (W - photo.w * k) * focus[0];
   const top = (H - photo.h * k) * focus[1];
   const s = photo.screen;
   return (
-    <AbsoluteFill style={{ background: K.ink, overflow: "hidden", fontFamily: INTER, color: K.ink }}>
+    <AbsoluteFill style={{ background: bg, overflow: "hidden", fontFamily: INTER, color: K.ink }}>
       <div style={{ position: "absolute", left, top, width: photo.w * k, height: photo.h * k }}>
         <Img src={staticFile(photo.src)} style={{ display: "block", width: "100%", height: "100%", filter: blur ? `blur(${blur}px)` : undefined, transform: blur ? "scale(1.02)" : undefined }} />
         {s && screen && (

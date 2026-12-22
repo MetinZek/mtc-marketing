@@ -79,14 +79,14 @@ export const Hook: React.FC<{ f: number }> = ({ f }) => {
   const role = (i: number, rot: number) => <Role f={f} i={i} size={ts} rot={rot} />;
   const lines: React.ReactNode[][] = v
     ? [
-        [w("Need a ", 14), role(0, -4), w(",", 50, true)],
+        [w("Need a ", 9), role(0, -4), w(",", 50, true)],
         [w("a ", 78), role(1, 3), w(",", 101, true)],
         [w("a ", 129), role(2, -3)],
         [w("manager ", 156), w("and a", 180)],
         [role(3, 4), w("?", 211, true)],
       ]
     : [
-        [w("Need a ", 14), role(0, -4), w(",", 50, true), w(" a ", 78), role(1, 3), w(",", 101, true)],
+        [w("Need a ", 9), role(0, -4), w(",", 50, true), w(" a ", 78), role(1, 3), w(",", 101, true)],
         [w("a ", 129), role(2, -3), w(" manager", 156)],
         [w("and a ", 180), role(3, 4), w("?", 211, true)],
       ];
@@ -109,7 +109,7 @@ export const Hook: React.FC<{ f: number }> = ({ f }) => {
       </Shot>
       {gone < 1 && (
         <Look x={cx} y={H / 2} z={z} ax={cx} ay={H / 2} o={1 - gone}>
-          <Pop f={f} at={3} x={cx} y={v ? 330 : 88} from={0.5} dy={-30}>
+          <Pop f={f} at={0} x={cx} y={v ? 330 : 88} from={0.5} dy={-30}>
             <Pill size={v ? 28 : 24}>
               <span style={{ display: "inline-block", transform: `rotate(${wave(f, 34, 14) * (1 - ease(f, 60, 90))}deg)`, transformOrigin: "70% 80%" }}>
                 <EmojiSticker name="waving-hand" size={v ? 46 : 40} edge={0} />

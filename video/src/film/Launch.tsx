@@ -4,7 +4,7 @@ import { EmojiSticker } from "../design/parts";
 import { useLay } from "../design/story/lay";
 import { CheckDot, glass, SitePage, Toast } from "../design/story/ui";
 import { K, Tone, TONES, TYPE } from "../design/tokens";
-import { CAM, cl, ease, EZ, lerp, Pop, Put, Shot, Smear, sp, speed, wave, Words } from "./kit";
+import { CAM, cl, ease, EZ, GLIDE, lerp, Pop, Put, Shot, Smear, sp, speed, wave, Words } from "./kit";
 import { FILM } from "./photos";
 import { Rocket, Smoke, Spot } from "./Rocket";
 import { T } from "./time";
@@ -20,15 +20,15 @@ const B = {
   crouch: T.launch + 124,
   fire: T.launch + 148,
   up: T.launch + 151,
-  cruise: T.clouds + 26,
-  title: T.clouds + 24,
-  pills: T.clouds + 58,
+  cruise: T.clouds + 42,
+  title: T.clouds + 32,
+  pills: T.clouds + 66,
   exit: T.end - 42,
   leave: T.end - 34,
 };
 /** Frame at which space starts to show above the clouds. */
 export const CLOUDS_PART = B.leave - 4;
-export const CLOUDS_GONE = B.leave + 62;
+export const CLOUDS_GONE = B.leave + 72;
 
 const WORK: { t: string; tone: Tone }[] = [
   { t: "Brand", tone: "red" },
@@ -84,8 +84,8 @@ const Bank: React.FC<{ W: number; k: number; gap: number; hang: number }> = ({ W
  */
 export const Launch: React.FC<{ f: number }> = ({ f }) => {
   const { v, W, H, cx } = useLay();
-  const climb = (t: number) => H * ease(t, B.up, B.cruise + 2, CAM);
-  const away = (t: number) => H * 1.2 * ease(t, B.leave, CLOUDS_GONE, CAM);
+  const climb = (t: number) => H * ease(t, B.up, B.cruise + 2, GLIDE);
+  const away = (t: number) => H * 1.2 * ease(t, B.leave, CLOUDS_GONE, GLIDE);
   const fall = (t: number) => climb(t) + away(t);
   const A = fall(f);
   const quake = f < B.fire ? 0 : 5 * Math.exp(-(f - B.fire) / 9) * Math.sin((f - B.fire) * 1.9);
@@ -97,7 +97,7 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
   const at = (t: number): Spot => {
     const down = ease(t, B.crouch, B.fire - 3) * (1 - ease(t, B.fire - 1, B.fire + 5, EZ.out)) * 40;
     const shoot = ease(t, B.fire - 1, B.fire + 18, EZ.out);
-    const settle = ease(t, B.up + 3, B.cruise + 6, CAM); // never faster than the sky: it keeps climbing
+    const settle = ease(t, B.up + 3, B.cruise + 6, GLIDE); // never faster than the sky: it keeps climbing
     const go = Math.pow(cl((t - B.exit) / 30), 3);
     const bob = ease(t, B.cruise, B.cruise + 20);
     return {
@@ -117,7 +117,7 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
   const push = 1.01 + 0.04 * ease(f, T.launch - 30, B.up + 10, (t) => t);
   const fade = ease(f, B.leave - 4, B.leave + 28) * H * 0.5;
   const skyUp = away(f) * 1.25;
-  const skyO = 1 - ease(f, B.leave + 8, B.leave + 30);
+  const skyO = 1 - ease(f, B.leave + 4, B.leave + 21);
 
   return (
     <AbsoluteFill>
@@ -140,7 +140,7 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
           </AbsoluteFill>
         )}
         {f >= B.up - 8 && f < B.cruise + 4 && (
-          <AbsoluteFill style={{ transform: `translateY(${A * 1.14 + quake}px)`, opacity: 1 - ease(f, B.up + 36, B.cruise + 3) }}>
+          <AbsoluteFill style={{ transform: `translateY(${A * 1.14 + quake}px)`, opacity: 1 - ease(f, B.up + 42, B.cruise + 3) }}>
             <Bank W={W} k={v ? 1.1 : 1} gap={A * 0.14} hang={ease(f, B.up - 8, B.up + 15)} />
           </AbsoluteFill>
         )}
