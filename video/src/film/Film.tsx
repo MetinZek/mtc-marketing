@@ -17,9 +17,13 @@ import { Turn } from "./Turn";
  * The hiring story, animated: one shot after another on the clock in time.ts.
  * Shots overlap where one hands over to the next (a circle opening, a whip pan,
  * a shared close-up), so the camera never seems to stop.
+ *
+ * `times` lists the moments to draw, one per rendered frame, when they are not
+ * simply 0, 1, 2…: scripts/film.mjs samples between frames for its motion blur.
  */
-export const Film: React.FC = () => {
-  const f = useCurrentFrame();
+export const Film: React.FC<{ times?: number[] }> = ({ times }) => {
+  const n = useCurrentFrame();
+  const f = times ? times[n] : n;
   const { W } = useLay();
   const s = swing(f);
   return (

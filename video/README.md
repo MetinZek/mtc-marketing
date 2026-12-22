@@ -27,6 +27,11 @@ motion language (bounce, click, whip pan, camera) and `photos.ts` the client's p
 Moving pieces go through `Put` or `Pop`, which give each one its own layer: without it Chrome
 lines text up with whole pixels, and slow moves tick instead of gliding.
 
+`scripts/film.mjs` renders it with real motion blur: frames where something moves are drawn
+several times across half a frame and averaged. A full run takes about 15 minutes on four
+cores. After an edit, `node scripts/film.mjs --redo=840-920` draws only those film frames
+again and keeps the rest from `out/film`.
+
 The four chairs are cut out of the client's photo, each with its shadow, by
 `python3 scripts/chairs.py <folder with the photos>` (needs Pillow and NumPy).
 
@@ -82,8 +87,7 @@ Print are left out on purpose. Copy and timings live in `src/launch/config.ts`.
 cd video
 npm install
 npm run studio                    # live preview in the browser
-npm run render:film:landscape     # out/mtc-promo-16x9.mp4
-npm run render:film:vertical      # out/mtc-promo-9x16.mp4
+npm run render:film               # out/mtc-promo-16x9.mp4 and out/mtc-promo-9x16.mp4
 npm run render:landscape          # out/mtc-hire-16x9.mp4
 npm run render:vertical           # out/mtc-hire-9x16.mp4
 npm run render:launch:landscape   # out/mtc-launch-16x9.mp4
@@ -91,7 +95,7 @@ npm run render:launch:vertical    # out/mtc-launch-9x16.mp4
 node scripts/stills.mjs           # key-frame stills with the safe-zone overlay, in out/stills
 ```
 
-The render scripts render clean 60 fps frames, then ffmpeg adds motion blur by blending
-each frame with the previous one (`tmix`), so ffmpeg must be installed. Stills have no
+The older films render clean 60 fps frames, then ffmpeg adds motion blur by blending each
+frame with the previous one (`tmix`). Every render needs ffmpeg installed. Stills have no
 blur. `remotion.config.ts` points Remotion at this machine's Chromium. On another machine,
 delete the `setBrowserExecutable` line and Remotion downloads its own browser.

@@ -74,6 +74,19 @@ def heal(ratio: np.ndarray, known: np.ndarray) -> np.ndarray:
     return out
 
 
+def across(im: np.ndarray, hole: np.ndarray, reach: int = 4) -> np.ndarray:
+    """Fill each gap row by row from the pixels on either side of it."""
+    out = im.copy()
+    for y in range(im.shape[0]):
+        edge = np.flatnonzero(np.diff(np.concatenate([[0], hole[y].astype(int), [0]])))
+        for p, q in zip(edge[::2], edge[1::2]):
+            left = im[y, max(0, p - reach) : p].mean(0) if p > 0 else im[y, q : q + reach].mean(0)
+            right = im[y, q : q + reach].mean(0) if q < im.shape[1] else left
+            t = ((np.arange(p, q) + 0.5 - p) / (q - p))[:, None]
+            out[y, p:q] = left * (1 - t) + right * t
+    return out
+
+
 def lift(im: Image.Image, cut: int = 148, floor: int = 1445) -> Image.Image:
     """9:16: less empty wall and a deeper floor, so the chairs clear Instagram's caption."""
     w, h = im.size
@@ -174,10 +187,17 @@ def build(photo: Image.Image, fmt: str, floor: np.ndarray) -> None:
         yy = np.minimum(np.arange(hh), np.arange(hh)[::-1])
         xx = np.minimum(np.arange(ww), np.arange(ww)[::-1]) if c < im.shape[1] else np.arange(ww)
         feather = smooth(yy, 0, 14)[:, None] * smooth(xx, 0, m)[None]
-        wide_hole = np.asarray(A.filter(ImageFilter.MaxFilter(9))).astype(np.float64) / 255
+        # The hole is the chair and its black feet, a few pixels wider than what is painted, so no rim leaks in.
+        feet = np.zeros_like(alpha)
+        feet[kf:] = (crop[kf:].max(2) < 100) * (blur1(blur1(alpha, 9).T, 9).T[kf:] > 0.02)
+        gone = Image.fromarray((np.maximum(alpha * body, feet) * 255).astype(np.uint8))
+        wide_hole = np.asarray(gone.filter(ImageFilter.MaxFilter(15))).astype(np.float64) / 255
         shade = heal(crop / np.maximum(back, 1), wide_hole < 0.02)
-        hole = np.asarray(A.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(1.6))).astype(np.float64)[..., None] / 255
-        bare = np.clip(crop * (1 - hole) + back * shade * hole, 0, 255)
+        hole = np.asarray(gone.filter(ImageFilter.MaxFilter(11)).filter(ImageFilter.GaussianBlur(1.8))).astype(np.float64)[..., None] / 255
+        # Skirting and planks run sideways, so below the wall they are carried across the legs instead.
+        down = smooth(np.arange(hh), k - 6, k)[:, None, None]
+        patch = back * shade * (1 - down) + across(crop, wide_hole >= 0.02) * down
+        bare = np.clip(crop * (1 - hole) + patch * hole, 0, 255)
         sh = Image.fromarray(bare.astype(np.uint8))
         sh.putalpha(Image.fromarray((feather * 255).astype(np.uint8)))
         sh.save(OUT / f"chair-{fmt}-{i}-shadow.png")

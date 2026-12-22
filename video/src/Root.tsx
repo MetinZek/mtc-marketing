@@ -10,11 +10,13 @@ import { Story } from "./design/story/Story";
 import { Film } from "./film/Film";
 import { T } from "./film/time";
 
+const filmLength = ({ props }: { props: { times?: number[] } }) => ({ durationInFrames: props.times?.length ?? T.total });
+
 export const Root: React.FC = () => (
   <>
     {/* The promo film: the approved storyboard, animated on the client's photos. */}
-    <Composition id="MTC-Film-16x9" component={Film} durationInFrames={T.total} fps={60} width={1920} height={1080} />
-    <Composition id="MTC-Film-9x16" component={Film} durationInFrames={T.total} fps={60} width={1080} height={1920} />
+    <Composition id="MTC-Film-16x9" component={Film} calculateMetadata={filmLength} durationInFrames={T.total} fps={60} width={1920} height={1080} />
+    <Composition id="MTC-Film-9x16" component={Film} calculateMetadata={filmLength} durationInFrames={T.total} fps={60} width={1080} height={1920} />
     {/* Design boards: each frame is one designed key frame (16:9) to approve before animating. */}
     <Composition id="Story-16x9" component={Story} durationInFrames={10} fps={60} width={1920} height={1080} />
     <Composition id="Story-9x16" component={Story} durationInFrames={10} fps={60} width={1080} height={1920} />
