@@ -40,7 +40,7 @@ lines text up with whole pixels, and slow moves tick instead of gliding.
 
 `scripts/film.mjs` renders it with real motion blur: a frame is drawn up to 48 times across
 half of its length, depending on how quick it is, and averaged. `--ids=9x16` renders one format,
-about 20 minutes on four cores. After an edit, `node scripts/film.mjs --redo=840-920` draws only
+about 15 minutes on four cores. After an edit, `node scripts/film.mjs --redo=840-920` draws only
 those film frames again and keeps the rest from `out/film`.
 
 `scripts/voice.py` adds a voiceover: it reads the script in one take, starts each line on its

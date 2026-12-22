@@ -307,29 +307,22 @@ export const Word: React.FC<{ f: number; at: number; fresh?: string; color?: str
   );
 };
 
-/** One big word, letter by letter: each slides up into place. */
-export const Letters: React.FC<{ f: number; at: number; text: string; fresh: string; color: string; every?: number }> = ({ f, at, text, fresh, color, every = 1.4 }) => (
-  <span style={{ display: "inline-block", whiteSpace: "pre" }}>
-    {text.split("").map((ch, i) => {
-      const t = at + i * every;
-      const p = f < t ? 0 : sp(f, t, 13, 150, 0.8);
-      return (
-        <span
-          key={i}
-          style={{
-            display: "inline-block",
-            opacity: ease(f, t, t + 6, EZ.out),
-            transform: `translateY(${((1 - p) * 0.62).toFixed(4)}em)`,
-            willChange: "transform",
-            color: interpolateColors(cl((f - t - 9) / 16), [0, 1], [fresh, color]),
-          }}
-        >
-          {ch}
-        </span>
-      );
-    })}
-  </span>
-);
+/** One big word: it slides straight up as a whole, and its letters light up one after another. */
+export const Letters: React.FC<{ f: number; at: number; text: string; fresh: string; color: string; every?: number }> = ({ f, at, text, fresh, color, every = 1.4 }) => {
+  const p = f < at ? 0 : sp(f, at, 13, 150, 0.8);
+  return (
+    <span style={{ display: "inline-block", whiteSpace: "pre", transform: `translateY(${((1 - p) * 0.62).toFixed(4)}em)`, willChange: "transform" }}>
+      {text.split("").map((ch, i) => {
+        const t = at + i * every;
+        return (
+          <span key={i} style={{ display: "inline-block", opacity: ease(f, t, t + 6, EZ.out), color: interpolateColors(cl((f - t - 9) / 16), [0, 1], [fresh, color]) }}>
+            {ch}
+          </span>
+        );
+      })}
+    </span>
+  );
+};
 
 type W = string | { t: string; c?: string; fresh?: string };
 /** Lines of words that land one after another. `at` holds the start of each line, or of the first. */
