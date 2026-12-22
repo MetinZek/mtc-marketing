@@ -290,10 +290,14 @@ const PEOPLE = [
   { t: "AK", bg: "#e8dcff" },
 ];
 
-export const JobPost: React.FC<{ age?: number }> = ({ age = DONE }) => {
-  const n = Math.round(lerp(12, 214, ease(age, 4, 54, EZ.out)));
+/** The picture at the top of a job post: its size, its corner, and how far its centre sits above the card's (at any height). */
+export const COVER = { w: 472, h: 200, r: 24, dy: -137 };
+
+/** With a `cover` the post swaps its progress bar for a picture, `coverH` tall. */
+export const JobPost: React.FC<{ age?: number; cover?: React.ReactNode; coverH?: number }> = ({ age = DONE, cover, coverH = COVER.h }) => {
+  const n = Math.round(lerp(cover ? 102 : 12, 214, ease(age, 4, 54, EZ.out)));
   return (
-    <Card w={500} pad={30} r={36}>
+    <Card w={500} pad={30} r={36} style={cover ? { height: 302 + coverH, paddingTop: 38 + coverH } : undefined}>
       <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <IconTile icon={Briefcase} bg="#ffe9e4" fg={K.red} size={60} />
         <div>
@@ -313,15 +317,18 @@ export const JobPost: React.FC<{ age?: number }> = ({ age = DONE }) => {
         ))}
         <div style={{ marginLeft: 14, fontSize: 20, fontWeight: 600, color: K.muted, opacity: ease(age, 34, 44, EZ.out) }}>+{Math.max(0, n - 5)} more</div>
       </div>
-      <div style={{ marginTop: 26 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 18, fontWeight: 600, color: K.muted }}>
-          <span>Reviewed</span>
-          <span>12 of {n}</span>
+      {!cover && (
+        <div style={{ marginTop: 26 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 18, fontWeight: 600, color: K.muted }}>
+            <span>Reviewed</span>
+            <span>12 of {n}</span>
+          </div>
+          <div style={{ height: 10, borderRadius: 5, background: K.mist, marginTop: 10, overflow: "hidden" }}>
+            <div style={{ width: `${(12 / n) * 100}%`, height: "100%", background: K.red, borderRadius: 5 }} />
+          </div>
         </div>
-        <div style={{ height: 10, borderRadius: 5, background: K.mist, marginTop: 10, overflow: "hidden" }}>
-          <div style={{ width: `${(12 / n) * 100}%`, height: "100%", background: K.red, borderRadius: 5 }} />
-        </div>
-      </div>
+      )}
+      {cover}
       <div style={{ position: "absolute", right: -24, top: -24, ...pop(age, 56, 0) }}>
         <Badge n="99+" />
       </div>
@@ -447,7 +454,8 @@ const NoteChip: React.FC<{ t: string }> = ({ t }) => (
   </div>
 );
 
-export const CallCard: React.FC<{ age?: number }> = ({ age = DONE }) => (
+/** `notes`: when each note lands. */
+export const CallCard: React.FC<{ age?: number; notes?: number[] }> = ({ age = DONE, notes = [20, 28, 36] }) => (
   <Card w={640} pad={22} r={38}>
     <div style={{ display: "flex", alignItems: "center", height: 40, padding: "0 6px" }}>
       <div style={{ fontSize: 23, fontWeight: 700, letterSpacing: "-0.02em" }}>Kickoff call</div>
@@ -472,7 +480,7 @@ export const CallCard: React.FC<{ age?: number }> = ({ age = DONE }) => (
     <div style={{ marginTop: 18, padding: "0 6px", fontSize: 15, fontWeight: 700, color: K.faint, textTransform: "uppercase", letterSpacing: "0.06em" }}>Notes</div>
     <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
       {["Your business", "Your goals", "Your audience"].map((t, i) => (
-        <div key={t} style={pop(age, 20 + i * 8, 0.5)}>
+        <div key={t} style={pop(age, notes[i], 0.5)}>
           <NoteChip t={t} />
         </div>
       ))}
@@ -494,13 +502,13 @@ const PLAN = [
   { t: "Content plan", done: false },
 ];
 
-/** `lastAt`: when the last step gets ticked (by the hand); the plan is approved right after. */
-export const PlanCard: React.FC<{ age?: number; lastAt?: number }> = ({ age = DONE, lastAt }) => (
+/** `ticks`: when each line gets done; the plan is approved right after the last. Left out, the last one is still open. */
+export const PlanCard: React.FC<{ age?: number; ticks?: number[] }> = ({ age = DONE, ticks }) => (
   <Card w={640} pad={26} r={38}>
     <div style={{ display: "flex", alignItems: "center", height: 44 }}>
       <div style={{ fontSize: 25, fontWeight: 700, letterSpacing: "-0.02em" }}>Project plan</div>
       <div style={{ flex: 1 }} />
-      <div style={lastAt === undefined ? undefined : pop(age, lastAt + 8, 0)}>
+      <div style={ticks && pop(age, ticks[ticks.length - 1] + 10, 0)}>
         <Status fg="#067647" bg="#dcfae6" size={16}>
           <Check size={16} weight="bold" style={{ marginRight: 6 }} />
           Approved
@@ -533,7 +541,7 @@ export const PlanCard: React.FC<{ age?: number; lastAt?: number }> = ({ age = DO
     </div>
     <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 20 }}>
       {PLAN.map((p, i) => {
-        const at = p.done ? 12 + i * 7 : (lastAt ?? DONE + 1);
+        const at = ticks ? ticks[i] : p.done ? 12 + i * 7 : DONE + 1;
         const done = age >= at;
         const c = done ? sp(age, at, 10, 190, 0.7) : 0;
         return (
@@ -595,8 +603,10 @@ export const BrandMark: React.FC<{ size: number }> = ({ size }) => (
   </div>
 );
 
-const MW = 300;
-const MH = 180;
+/** The size every mini is drawn at. */
+export const MINI = { w: 300, h: 180, r: 18 };
+const MW = MINI.w;
+const MH = MINI.h;
 
 export const MiniBrand: React.FC = () => (
   <div style={{ width: MW, height: MH, borderRadius: 18, background: "linear-gradient(140deg, #fff3ea 0%, #ffdcc4 100%)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 }}>
@@ -696,23 +706,28 @@ export const MINIS: { key: string; label: string; tone: Tone; Mini: React.FC }[]
   { key: "video", label: "Video", tone: "amber", Mini: MiniVideo },
 ];
 
-/** One piece of work on a card: the mini, its name, and its state. */
-/** `p` (0–1) is how far a piece still in the making has got; at 1 it flips to Ready. */
-export const WorkTile: React.FC<{ i: number; w: number; state: "done" | "making"; p?: number; readyAge?: number; flat?: boolean }> = ({
+/**
+ * One piece of work on a card: the mini, its name, and its state. `p` (0–1) is how
+ * far a piece still in the making has got; at 1 it flips to Ready. A `picture`
+ * (drawn at 300 wide, `pictureH` tall) takes the mini's place.
+ */
+export const WorkTile: React.FC<{ i: number; w: number; state: "done" | "making"; p?: number; readyAge?: number; flat?: boolean; picture?: React.ReactNode; pictureH?: number }> = ({
   i,
   w,
   state,
   p = 0.7,
   readyAge = DONE,
   flat = false,
+  picture,
+  pictureH = MH,
 }) => {
   const m = MINIS[i];
   const inner = w - 28;
   const s = inner / MW;
   return (
     <Card w={w} pad={14} r={28} style={flat ? { boxShadow: "none" } : undefined}>
-      <Scaled s={s} w={MW} h={MH}>
-        <m.Mini />
+      <Scaled s={s} w={MW} h={picture ? pictureH : MH}>
+        {picture ?? <m.Mini />}
       </Scaled>
       <div style={{ display: "flex", alignItems: "center", gap: 10, height: 44, marginTop: 10, padding: "0 4px" }}>
         <span style={{ width: 12, height: 12, borderRadius: 6, backgroundImage: TONES[m.tone].base }} />

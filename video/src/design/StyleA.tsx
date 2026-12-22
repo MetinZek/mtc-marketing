@@ -83,7 +83,8 @@ export const TeamCard: React.FC<{
   label?: number;
   icon?: number;
   flat?: boolean;
-}> = ({ age = 9999, checksAt = [26, 38, 50, 62], press = 1, tilt = 0, label = 1, icon = 1, flat = false }) => {
+  button?: React.ReactNode;
+}> = ({ age = 9999, checksAt = [26, 38, 50, 62], press = 1, tilt = 0, label = 1, icon = 1, flat = false, button }) => {
   const ready = checksAt.filter((at) => age >= at).length;
   const last = checksAt.filter((at) => age >= at).pop() ?? -99;
   const bump = 1 + 0.09 * (1 - cl((age - last) / 14)) * (ready ? 1 : 0);
@@ -176,23 +177,30 @@ export const TeamCard: React.FC<{
       <div
         style={{
           marginTop: 30,
-          height: 84,
-          borderRadius: 22,
-          background: K.blue,
-          color: "#fff",
-          fontSize: 30,
-          fontWeight: 600,
-          letterSpacing: "-0.02em",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          boxShadow: flat ? "none" : "0 18px 34px -16px rgba(11,69,255,0.7)",
           opacity: ease(age, 22, 34, EZ.out),
           transform: `translateY(${(1 - sp(age, 22, 14, 150, 0.8)) * 30}px) scale(${press}) rotate(${tilt}deg)`,
           willChange: "transform",
         }}
       >
-        <span style={{ opacity: label }}>Start a project</span>
+        {button ?? (
+          <div
+            style={{
+              height: 84,
+              borderRadius: 22,
+              background: K.blue,
+              color: "#fff",
+              fontSize: 30,
+              fontWeight: 600,
+              letterSpacing: "-0.02em",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              boxShadow: flat ? "none" : "0 18px 34px -16px rgba(11,69,255,0.7)",
+            }}
+          >
+            <span style={{ opacity: label }}>Start a project</span>
+          </div>
+        )}
       </div>
     </div>
   );

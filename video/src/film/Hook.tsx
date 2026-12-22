@@ -4,13 +4,13 @@ import { EmojiSticker } from "../design/parts";
 import { useLay } from "../design/story/lay";
 import { Pill, Tag } from "../design/story/ui";
 import { K, ROLES } from "../design/tokens";
-import { cl, ease, EZ, LEAVE, lerp, Look, Pop, Put, Shot, sp, wave, Word, zoom } from "./kit";
+import { cl, ease, EZ, lerp, Look, Pop, Put, Shot, sp, wave, Word } from "./kit";
 import { CHAIRS, FILM } from "./photos";
 import { T } from "./time";
 
 /** Four chairs to fill: each one lands on its own role. */
-const LAND = [30, 60, 90, 120];
-const FALL = 20;
+const LAND = [45, 96, 147, 204];
+const FALL = 22;
 
 /** Free fall, two small bounces, and the squash that sells the weight. */
 const drop = (f: number, land: number, from: number) => {
@@ -79,32 +79,25 @@ export const Hook: React.FC<{ f: number }> = ({ f }) => {
   const role = (i: number, rot: number) => <Role f={f} i={i} size={ts} rot={rot} />;
   const lines: React.ReactNode[][] = v
     ? [
-        [w("Need a ", 5), role(0, -4), w(",", 34, true)],
-        [w("a ", 46), role(1, 3), w(",", 64, true)],
-        [w("a ", 76), role(2, -3)],
-        [w("manager ", 96), w("and a", 103)],
-        [role(3, 4), w("?", 126, true)],
+        [w("Need a ", 14), role(0, -4), w(",", 50, true)],
+        [w("a ", 78), role(1, 3), w(",", 101, true)],
+        [w("a ", 129), role(2, -3)],
+        [w("manager ", 156), w("and a", 180)],
+        [role(3, 4), w("?", 211, true)],
       ]
     : [
-        [w("Need a ", 5), role(0, -4), w(",", 34, true), w(" a ", 46), role(1, 3), w(",", 64, true)],
-        [w("a ", 76), role(2, -3), w(" manager", 96)],
-        [w("and a ", 103), role(3, 4), w("?", 126, true)],
+        [w("Need a ", 14), role(0, -4), w(",", 50, true), w(" a ", 78), role(1, 3), w(",", 101, true)],
+        [w("a ", 129), role(2, -3), w(" manager", 156)],
+        [w("and a ", 180), role(3, 4), w("?", 211, true)],
       ];
 
-  // The camera leans in all the way, then dives through "Designer" into its job post.
-  const tag = v ? { x: 660, y: 520 } : { x: 890, y: 208 };
-  const back = ease(f, T.pain - 26, T.pain - 16) * 0.02;
-  const go = LEAVE(cl((f - (T.pain - 18)) / 18));
-  const z = (1 + 0.035 * ease(f, 0, 170, (t) => t) - back) * zoom(1, 3.4, go);
-  const at: [number, number] = [W / 2, v ? 700 : H / 2];
-  const x = lerp(at[0], tag.x, Math.min(1, go * 2.2));
-  const y = lerp(at[1], tag.y, Math.min(1, go * 2.2));
-  const blur = go * 16;
-  const rest = ease(f, 146, 158);
-  const pz = 1.004 + (z - 1) * 0.45;
+  // The camera is already on its way back, slowly; the words let go once it picks up.
+  const z = 1.004 + 0.04 * (1 - ease(f, 0, T.pain - 20, (t) => t));
+  const gone = ease(f, T.pain - 20, T.pain + 6);
+  const rest = ease(f, LAND[3] + 26, LAND[3] + 38);
   return (
-    <AbsoluteFill style={{ filter: blur > 0.4 ? `blur(${blur.toFixed(2)}px)` : undefined }}>
-      <Shot photo={pic(FILM.room)} z={pz} at={[cx, H * 0.72]}>
+    <AbsoluteFill>
+      <Shot photo={pic(FILM.room)} z={z} at={[cx, H / 2]}>
         {rest < 1 && [0, 1, 2, 3].map((i) => <Chair key={i} f={f} i={i} shadow />)}
         {rest < 1 && [0, 1, 2, 3].map((i) => <Chair key={i} f={f} i={i} />)}
         {/* Once everything is still, the untouched photo takes over. */}
@@ -114,30 +107,32 @@ export const Hook: React.FC<{ f: number }> = ({ f }) => {
           </AbsoluteFill>
         )}
       </Shot>
-      <Look x={x} y={y} z={z} ax={at[0]} ay={at[1]}>
-        <Pop f={f} at={1} x={cx} y={v ? 330 : 88} from={0.5} dy={-30}>
-          <Pill size={v ? 28 : 24}>
-            <span style={{ display: "inline-block", transform: `rotate(${wave(f, 34, 14) * (1 - ease(f, 60, 90))}deg)`, transformOrigin: "70% 80%" }}>
-              <EmojiSticker name="waving-hand" size={v ? 46 : 40} edge={0} />
-            </span>
-            Quick question
-          </Pill>
-        </Pop>
-        <Put x={cx} y={v ? 756 : 326}>
-          <div style={{ fontSize: 96, fontWeight: 700, letterSpacing: "-0.04em", lineHeight: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: v ? 26 : 22 }}>
-            {lines.map((ln, i) => (
-              <div key={i} style={{ display: "flex", alignItems: "center", whiteSpace: "pre" }}>
-                {ln.map((n, j) => (
-                  <React.Fragment key={j}>{n}</React.Fragment>
-                ))}
-              </div>
-            ))}
-          </div>
-        </Put>
-        <Pop f={f} at={134} x={v ? 900 : 1500} y={v ? 1010 : 462} rot={10} spin={-40}>
-          <EmojiSticker name="eyes" size={v ? 128 : 124} />
-        </Pop>
-      </Look>
+      {gone < 1 && (
+        <Look x={cx} y={H / 2} z={z} ax={cx} ay={H / 2} o={1 - gone}>
+          <Pop f={f} at={3} x={cx} y={v ? 330 : 88} from={0.5} dy={-30}>
+            <Pill size={v ? 28 : 24}>
+              <span style={{ display: "inline-block", transform: `rotate(${wave(f, 34, 14) * (1 - ease(f, 60, 90))}deg)`, transformOrigin: "70% 80%" }}>
+                <EmojiSticker name="waving-hand" size={v ? 46 : 40} edge={0} />
+              </span>
+              Quick question
+            </Pill>
+          </Pop>
+          <Put x={cx} y={v ? 756 : 326}>
+            <div style={{ fontSize: 96, fontWeight: 700, letterSpacing: "-0.04em", lineHeight: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: v ? 26 : 22 }}>
+              {lines.map((ln, i) => (
+                <div key={i} style={{ display: "flex", alignItems: "center", whiteSpace: "pre" }}>
+                  {ln.map((n, j) => (
+                    <React.Fragment key={j}>{n}</React.Fragment>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </Put>
+          <Pop f={f} at={222} x={v ? 900 : 1500} y={v ? 1010 : 462} rot={10} spin={-40}>
+            <EmojiSticker name="eyes" size={v ? 128 : 124} />
+          </Pop>
+        </Look>
+      )}
     </AbsoluteFill>
   );
 };

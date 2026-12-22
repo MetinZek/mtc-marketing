@@ -1,10 +1,9 @@
 import React, { useId } from "react";
-import { AbsoluteFill, Easing, interpolateColors } from "remotion";
-import { Hand } from "../design/parts";
+import { AbsoluteFill, Easing, interpolateColors, useVideoConfig } from "remotion";
 import { Photo, PhotoGround } from "../design/story/photo";
 import { cl, ease, EZ, lerp, sp, wave } from "../hire/kit";
 
-export { cl, ease, EZ, lerp, sp, wave } from "../hire/kit";
+export { cl, ease, EZ, lerp, sp, spline, wave } from "../hire/kit";
 
 /*
  * The film's motion language, taken from the client's reference:
@@ -91,11 +90,20 @@ export const Put: React.FC<{
 );
 
 /** The pointing hand, its fingertip on (x, y). */
-export const Pointer: React.FC<{ x: number; y: number; s: number; o: number }> = ({ x, y, s, o }) =>
+export const Pointer: React.FC<{ x: number; y: number; s: number; o: number; rot?: number }> = ({ x, y, s, o, rot = -6 }) =>
   o <= 0.002 ? null : (
-    <Put x={x} y={y} s={s} ax={0} ay={0} style={{ opacity: o }}>
+    <Put x={x} y={y} s={s} rot={rot} ax={0} ay={0} style={{ opacity: o }}>
       <div style={{ width: 1, height: 1, position: "relative" }}>
-        <Hand x={0} y={0} />
+        <svg width={66} height={72} viewBox="0 0 33 36" style={{ position: "absolute", left: -24.6, top: -4, overflow: "visible", filter: "drop-shadow(0 6px 9px rgba(10,20,50,0.26))" }}>
+          <path
+            d="M12.3 2C13.9 2 15.1 3.3 15.1 4.9V13C15.3 11.4 16.4 10.4 17.8 10.4C19.3 10.4 20.4 11.5 20.4 13V13.9C20.7 12.5 21.7 11.6 23 11.6C24.5 11.6 25.6 12.7 25.6 14.2V15.2C25.9 14.1 26.8 13.4 27.9 13.4C29.4 13.4 30.5 14.6 30.5 16.1V22.6C30.5 28.6 26.3 32.8 20.5 32.8H18.3C15 32.8 12.6 31.5 10.7 28.9L4.1 20.1C3.1 18.8 3.4 17 4.7 16.1C5.9 15.3 7.5 15.5 8.5 16.6L9.5 17.7V4.9C9.5 3.3 10.7 2 12.3 2Z"
+            fill="#ffffff"
+            stroke="#101114"
+            strokeWidth={1.55}
+            strokeLinejoin="round"
+          />
+          <path d="M15.1 13V18.6M20.4 13.9V18.8M25.6 15.2V19.2" stroke="#101114" strokeWidth={1.4} strokeLinecap="round" />
+        </svg>
       </div>
     </Put>
   );
@@ -103,12 +111,85 @@ export const Pointer: React.FC<{ x: number; y: number; s: number; o: number }> =
 /** Zoom steps feel even when they are spaced in log space. */
 export const zoom = (a: number, b: number, t: number) => Math.exp(lerp(Math.log(a), Math.log(b), t));
 
-type View = { x: number; y: number; z: number };
+export type View = { x: number; y: number; z: number };
 /** From one framing to another in a straight line, however deep the zoom. */
 export const dolly = (a: View, b: View, t: number): View => {
   const z = zoom(a.z, b.z, t);
   const u = Math.abs(a.z - b.z) < 1e-6 ? t : (1 / a.z - 1 / z) / (1 / a.z - 1 / b.z);
   return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z };
+};
+
+type Point = { x: number; y: number };
+/** Watches a moving point the way a camera operator does: a little late, and smoother. */
+export const follow = (at: (f: number) => Point, f: number, lag = 10): Point => {
+  let x = 0;
+  let y = 0;
+  let sum = 0;
+  for (let d = 0; d < lag * 4; d++) {
+    const w = (d + 0.5) * Math.exp((-2 * d) / lag);
+    const p = at(f - d);
+    x += p.x * w;
+    y += p.y * w;
+    sum += w;
+  }
+  return { x: x / sum, y: y / sum };
+};
+
+/** A rounded box in the frame: its centre, its size, its corner. */
+export type Box = { x: number; y: number; w: number; h: number; r: number };
+export const mixBox = (a: Box, b: Box, t: number): Box => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: zoom(a.w, b.w, t), h: zoom(a.h, b.h, t), r: lerp(a.r, b.r, t) });
+
+/**
+ * A whole shot seen through a rounded window. The shot is drawn `s` times its size
+ * around the window's centre, so it goes away and comes closer together with it.
+ */
+export const Window: React.FC<{ box: Box; s: number; o?: number; blur?: number; bg?: string; children: React.ReactNode }> = ({ box, s, o = 1, blur = 0, bg, children }) => {
+  const { width: W, height: H } = useVideoConfig();
+  const l = box.x - box.w / 2;
+  const t = box.y - box.h / 2;
+  return (
+    <AbsoluteFill
+      style={{
+        background: bg,
+        opacity: o,
+        clipPath: `inset(${t.toFixed(2)}px ${(W - l - box.w).toFixed(2)}px ${(H - t - box.h).toFixed(2)}px ${l.toFixed(2)}px round ${Math.max(0, box.r).toFixed(2)}px)`,
+      }}
+    >
+      <AbsoluteFill
+        style={{ transformOrigin: "0 0", transform: `translate(${(box.x - (W / 2) * s).toFixed(3)}px, ${(box.y - (H / 2) * s).toFixed(3)}px) scale(${s.toFixed(5)})`, filter: blur > 0.3 ? `blur(${(blur / s).toFixed(2)}px)` : undefined }}
+      >
+        {children}
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+/** A page pulled aside by the hand: `REACH` of its width with the finger, the rest on its own. */
+const REACH = 0.42;
+const DRAG = 24;
+const COAST = 42;
+const PULL = (2 * REACH) / DRAG; // the speed at which the finger lets go
+/** How far the page has gone, 0 → 1. It is halfway 27 frames after the grab. */
+export const swiped = (f: number, grab: number) => {
+  const t = f - grab;
+  if (t <= 0) return 0;
+  if (t < DRAG) return REACH * (t / DRAG) ** 2;
+  const u = Math.min(1, (t - DRAG) / COAST);
+  return (2 * u ** 3 - 3 * u ** 2 + 1) * REACH + (u ** 3 - 2 * u ** 2 + u) * COAST * PULL + (3 * u ** 2 - 2 * u ** 3);
+};
+export const HALFWAY = 27;
+
+/**
+ * The hand that does it, in page widths and frames: comes in from (fx, fy) away,
+ * presses, takes the page along and lifts off.
+ */
+export const swiper = (f: number, grab: number, W: number, from: Point) => {
+  const t = f - grab;
+  const come = 1 - ease(f, grab - 50, grab - 6, EZ.soft);
+  const out = Math.max(0, t - DRAG);
+  const gone = t < DRAG ? swiped(f, grab) : REACH + PULL * 5 * (1 - Math.exp(-out / 5));
+  const down = ease(f, grab - 7, grab - 1) * (1 - ease(f, grab + DRAG - 1, grab + DRAG + 7));
+  return { x: come * from.x - gone * W, y: come * from.y - 26 * ease(out, 0, 16, EZ.out), s: 1 - 0.12 * down, down, o: f < grab - 50 ? 0 : 1 - ease(out, 3, 15) };
 };
 
 /** A full-bleed photo under a camera of its own. */

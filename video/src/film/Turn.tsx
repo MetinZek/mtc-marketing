@@ -1,255 +1,193 @@
 import React from "react";
 import { AbsoluteFill } from "remotion";
-import { AppIcon, EmojiSticker, Logo, Sticker } from "../design/parts";
+import { GlowField, PASTEL as C } from "../design/glow";
+import { Logo } from "../design/parts";
 import { useLay } from "../design/story/lay";
 import { TeamCard } from "../design/StyleA";
-import { K, ROLES, TONES, TYPE } from "../design/tokens";
-import { cursor, M_PIECES, M_R } from "../hire/kit";
-import { CAM, click, dolly, ease, EZ, lerp, Look, Pointer, Pop, Put, Shot, sp, wave, Words, zoom } from "./kit";
+import { K, TYPE } from "../design/tokens";
+import { Box, CAM, click, dolly, ease, EZ, follow, lerp, Look, mixBox, Pointer, Put, Shot, sp, spline, wave, Window, Words, zoom } from "./kit";
+import { GlassButton, GlassFace } from "./Glass";
+import { Pain } from "./Pain";
 import { FILM } from "./photos";
+import { Steps } from "./Steps";
 import { T } from "./time";
 
-/** The official icon's own blue, and where its M sits (icon pixels, 1024 square). */
-const ICON_BLUE = "#209afd";
-const M_OFF = { x: -20.75, y: 0.5 };
+/** Frames of the scene's beats. `picks` is when the finger passes each role. */
+const B = {
+  away: T.logo - 30,
+  still: T.logo + 44,
+  move: T.turn - 4,
+  land: T.turn + 58,
+  card: T.turn + 36,
+  hand: T.turn + 108,
+  near: T.turn + 128,
+  picks: [T.turn + 170, T.turn + 196, T.turn + 222, T.turn + 248],
+  button: T.turn + 282,
+  click: T.turn + 316,
+  through: T.turn + 326,
+  open: T.turn + 388,
+};
+export const TURN_IN = B.away;
+export const TURN_OUT = B.open;
 
-/** Where each role flies in from: offset, spin, size. */
-const FROM = [
-  { x: -1300, y: 420, r: -210, s: 1.9 },
-  { x: -280, y: -1000, r: 240, s: 1.7 },
-  { x: 420, y: 1050, r: -250, s: 1.8 },
-  { x: 1320, y: -360, r: 220, s: 2 },
-];
-
-/** Frames of the scene's beats. */
-const B = { iris: 347, fly: 354, lock: 385, tile: 396, move: 416, land: 443, card: 432, hand: 508, click: 552, flood: 562, open: 588 };
-
+/**
+ * The turn. The desk drops away behind the logo, the logo makes room for the
+ * team, and the camera goes along with the hand: down the four roles, onto the
+ * button, and through it.
+ */
 export const Turn: React.FC<{ f: number }> = ({ f }) => {
   const { v, W, H, cx } = useLay();
   const mid = v ? 758 : H / 2;
-  const S = v ? 500 : 470;
   const card = v ? { x: 540, y: 902, s: 0.88 } : { x: 1400, y: 540, s: 1 };
-  const icon = { x: card.x - 288 * card.s, y: card.y - 282.5 * card.s, size: 64 * card.s };
+  const row = (i: number) => card.y + (-149 + i * 102) * card.s;
   const btn = { x: card.x, y: card.y + 273 * card.s, w: 640 * card.s, h: 84 * card.s };
 
-  // The camera drifts in, then leans on the button as it is pressed.
-  const push = 1 + 0.03 * ease(f, 440, 560, (t) => t);
-  const dive = ease(f, B.click + 6, B.open + 4, CAM);
-  const cam = dolly({ x: W / 2, y: H / 2, z: push }, { x: btn.x, y: btn.y, z: 1.9 }, dive);
+  // The desk gets smaller and smaller, and is gone.
+  const away = ease(f, B.away, B.still, CAM);
+  const k = zoom(1, 0.24, away);
 
-  // White calm opens out of the mess.
-  const R = Math.hypot(W, H) * 0.62;
-  const open = ease(f, B.iris, B.iris + 24, CAM);
-  const white = 1 - ease(f, B.move - 2, B.move + 34);
-
-  // Four roles → one M → the app icon → the card's own icon.
-  const k = S / 1024;
-  const turnWhite = ease(f, B.tile - 1, B.tile + 7);
-  const tile = f < B.tile ? 0 : sp(f, B.tile, 10, 170, 0.8);
-  const jolt = (at: number, amt: number) => (f < at ? 0 : amt * Math.exp(-(f - at) / 7) * Math.sin((f - at) * 0.3));
-  const knock = 1 + jolt(B.lock, 0.14) + jolt(B.tile, 0.06);
+  // The logo lands from the camera's side, whole. Then it goes to its place above the headline.
+  const LH = v ? 156 : 176;
+  const small = v ? { x: cx, y: 326, h: 46 } : { x: 150 + (56 * 1903) / 545 / 2, y: 362, h: 56 };
+  const come = ease(f, B.away + 10, B.still + 14, CAM);
   const go = ease(f, B.move, B.land, CAM);
-  const open2 = f < B.card ? 0 : sp(f, B.card, 13, 120, 0.9);
-  const cs = lerp(0.12, 1, open2);
-  const lift = Math.sin(go * Math.PI) * (v ? -60 : -120);
-  const tx = lerp(cx, icon.x, go);
-  const ty = lerp(mid, icon.y, go) + lift;
-  const tsize = zoom(S, icon.size * lerp(1, cs, ease(go, 0.75, 1)), go);
+  const logo = {
+    x: lerp(cx, small.x, go),
+    y: lerp(mid, small.y, go),
+    s: zoom(zoom(3.6, 1.03, come), small.h / LH, go) * (1 - 0.03 * ease(f, B.still - 10, B.move + 20, (t) => t) * (1 - go)),
+  };
+
+  // The hand: in from below, down the checks, across to the button.
+  const checks = card.x + 279 * card.s;
+  const hand = (t: number) => ({
+    x: spline(t, [
+      [B.hand, checks + (v ? 240 : 330)],
+      [B.picks[0] - 8, checks + 5],
+      [B.picks[3] + 2, checks + 5],
+      [B.button, btn.x + 150 * card.s],
+      [B.open, btn.x + 154 * card.s],
+    ]),
+    y: spline(t, [
+      [B.hand, card.y + (v ? 760 : 660)],
+      ...B.picks.flatMap((at, i): [number, number][] => [
+        [at - 6, row(i) + 2],
+        [at + 5, row(i) + 7],
+      ]),
+      [B.button, btn.y + 14 * card.s],
+      [B.open, btn.y + 16 * card.s],
+    ]),
+  });
+  const h = hand(f);
+  const tap = B.picks.reduce((d, at) => d + 0.07 * ease(f, at - 6, at - 1) * (1 - ease(f, at + 2, at + 11)), 0);
+
+  // The camera comes in on the hand and goes where it goes, then leans in on the button.
+  const lean = ease(f, B.picks[3] + 4, B.button + 8, CAM);
+  const thru = ease(f, B.through, B.open, CAM);
+  const seen = follow((t) => ({ x: hand(t).x, y: hand(t).y }), f, 16);
+  const near = ease(f, B.near, B.picks[0] + 8, CAM);
+  const close = zoom(v ? 1.62 : 1.86, v ? 1.8 : 2.3, lean) * (1 + 0.03 * ease(f, B.button, B.through, (t) => t)) * zoom(1, 1.9, thru);
+  const aim = {
+    x: lerp(lerp(card.x, seen.x, v ? 0.12 : 0.3), btn.x, lean),
+    y: lerp(seen.y, btn.y, lean),
+    z: close,
+  };
+  const drift = 1 + 0.02 * (1 - ease(f, B.move, B.near + 20, (t) => t));
+  const cam = dolly({ x: W / 2, y: H / 2, z: drift }, aim, near);
+
+  // The field keeps its distance: it moves half as much, and goes soft up close.
+  const pz = (1.06 + 0.4 * (cam.z - 1)) * (1 + 0.16 * (1 - ease(f, B.move, B.land + 40, CAM)));
+  const veil = 1 - ease(f, B.move + 2, B.land - 6);
+  const rise = f < B.card ? 0 : sp(f, B.card, 17, 70, 1);
 
   const press = click(f, B.click);
-  const bloom = ease(f, B.click, B.click + 10, EZ.out) * (1 - ease(f, B.click + 12, B.click + 46));
-  const h = cursor(
-    f,
-    v
-      ? [
-          { f: B.hand, x: 1010, y: 1980 },
-          { f: B.click - 8, x: 712, y: 1152 },
-          { f: B.click + 60, x: 720, y: 1160 },
-        ]
-      : [
-          { f: B.hand, x: 1800, y: 1180 },
-          { f: B.click - 8, x: 1592, y: 826 },
-          { f: B.click + 60, x: 1600, y: 834 },
-        ],
-  );
+  const over = ease(f, B.button - 14, B.button + 6);
+  const lit = Math.max(0.35 * over, ease(f, B.click, B.click + 10, EZ.out));
 
-  // The pressed button becomes the whole frame.
-  const flood = ease(f, B.flood, B.open + 4, CAM);
-  const bx = W / 2 + (btn.x - cam.x) * cam.z;
-  const by = H / 2 + (btn.y - cam.y) * cam.z;
+  // The pressed button opens, and the next scene is inside.
+  const face: Box = { x: W / 2 + (btn.x - cam.x) * cam.z, y: H / 2 + (btn.y - cam.y) * cam.z, w: btn.w * cam.z * press, h: btn.h * cam.z * press, r: (btn.h * cam.z * press) / 2 };
+  const door = mixBox(face, { x: W / 2, y: H / 2, w: W * 1.07, h: H * 1.07, r: 96 }, thru);
 
   return (
-    <AbsoluteFill>
-      {f >= B.move - 4 && (
+    <AbsoluteFill style={{ background: "#ffffff" }}>
+      {f >= B.move && (
         <Look x={cam.x} y={cam.y} z={cam.z} ax={W / 2} ay={H / 2}>
-          <Shot photo={v ? FILM.meadow.vert : FILM.meadow.land} z={1.1 - 0.06 * ease(f, B.move, T.discover, EZ.out)} at={[cx, H * 0.62]} />
-          {/* The photo starts out all MTC blue, then its own colours come through. */}
-          <AbsoluteFill style={{ background: "linear-gradient(180deg, #3f6bff 0%, #8f7bff 60%, #5b8cff 100%)", mixBlendMode: "color", opacity: 0.92 * (1 - ease(f, B.move + 16, B.move + 84)) }} />
+          <Shot
+            photo={v ? FILM.meadow.vert : FILM.meadow.land}
+            z={pz / cam.z}
+            at={[cam.x, cam.y]}
+            look={[W / 2 + (cam.x - W / 2) * 0.5, H / 2 + (cam.y - H / 2) * 0.5]}
+            blur={(5 * ease(cam.z, 1.05, 1.9, (t) => t)) / cam.z}
+          />
           <AbsoluteFill
-            style={{ background: `radial-gradient(${v ? 780 : 900}px ${v ? 820 : 760}px at ${card.x}px ${card.y}px, rgba(255,255,255,0.95) 0%, rgba(214,228,255,0.7) 45%, rgba(214,228,255,0) 100%)`, opacity: 0.9 * bloom }}
+            style={{ background: `radial-gradient(${v ? 780 : 900}px ${v ? 820 : 760}px at ${btn.x}px ${btn.y}px, rgba(255,255,255,0.95) 0%, rgba(196,226,255,0.75) 40%, rgba(196,226,255,0) 100%)`, opacity: 0.9 * ease(f, B.click, B.click + 14, EZ.out) }}
           />
           {v ? (
-            <>
-              <Pop f={f} at={446} x={cx} y={326} from={0.6} dy={30} drift={0}>
-                <Logo h={46} />
-              </Pop>
-              <Put x={cx} y={452}>
-                <Words f={f} at={[452, 463]} lines={[["One", "team."], ["Four", "disciplines."]]} color={K.ink} fresh={K.blue} style={{ ...TYPE.hero, fontSize: 92 }} />
-              </Put>
-            </>
+            <Put x={cx} y={452} style={{ opacity: 1 - ease(near, 0.1, 0.75, (t) => t) }}>
+              <Words f={f} at={[B.land - 22, B.land - 2]} every={7} lines={[["One", "team."], ["Four", "disciplines."]]} color={K.ink} fresh={K.blue} style={{ ...TYPE.hero, fontSize: 92 }} />
+            </Put>
           ) : (
-            <Put x={150} y={(H - 130) / 2} ax={0}>
-              <div style={{ transformOrigin: "0 50%", transform: `translateY(${(1 - sp(f, 446, 13, 150, 0.8)) * 30}px)`, willChange: "transform", opacity: ease(f, 446, 454, EZ.out) }}>
-                <Logo h={56} />
-              </div>
-              <Words
-                f={f}
-                at={[452, 463, 469]}
-                lines={[["One", "team."], ["Four"], ["disciplines."]]}
-                align="left"
-                color={K.ink}
-                fresh={K.blue}
-                style={{ ...TYPE.hero, fontSize: 116, marginTop: 42 }}
-              />
-              <div
-                style={{
-                  marginTop: 38,
-                  width: 640,
-                  fontSize: 30,
-                  fontWeight: 500,
-                  letterSpacing: "-0.018em",
-                  lineHeight: 1.38,
-                  opacity: ease(f, 482, 500, EZ.out),
-                  transform: `translateY(${(1 - sp(f, 482, 15, 130, 0.8)) * 26}px)`,
-                  willChange: "transform",
-                }}
-              >
-                Brand, website, social and content. One team, from the first idea to launch day.
-              </div>
+            <Put x={150} y={594} ax={0}>
+              <Words f={f} at={[B.land - 22, B.land - 2, B.land + 8]} every={7} lines={[["One", "team."], ["Four"], ["disciplines."]]} align="left" color={K.ink} fresh={K.blue} style={{ ...TYPE.hero, fontSize: 122 }} />
             </Put>
           )}
-          {/* The card unfolds out of its icon. */}
           {f >= B.card && (
-            <Look x={icon.x} y={icon.y} ax={icon.x} ay={icon.y} z={cs} o={ease(f, B.card, B.card + 7, EZ.out)}>
-              <Put x={card.x} y={card.y} s={card.s}>
-                <TeamCard
-                  age={f - B.card - 4}
-                  checksAt={[30, 41, 52, 63]}
-                  icon={0}
-                  press={press}
-                  tilt={(1 - press) * 14}
-                  label={1 - ease(f, B.flood - 2, B.flood + 8)}
-                />
-              </Put>
-            </Look>
+            <Put x={card.x} y={card.y + (1 - rise) * H * 0.62 + wave(f, 300, 3) * (1 - near)} s={card.s * lerp(1.12, 1, rise)} rot={(1 - rise) * 4}>
+              <TeamCard
+                age={f - B.card - 6}
+                checksAt={B.picks.map((at) => at - B.card - 6)}
+                press={press}
+                tilt={0}
+                button={
+                  <GlassButton f={f} w={640} h={84} size={31} glow={lit} label={1 - ease(f, B.through - 2, B.through + 12)} touch={{ at: B.click + 2, x: 472 }}>
+                    Start a project
+                  </GlassButton>
+                }
+              />
+            </Put>
           )}
-          {!v && (
-            <Pop f={f} at={503} x={1652} y={172} rot={6} spin={-30}>
-              <Sticker tone="blue" size={28} shine={lerp(60, 10, ease(f, 503, 545, EZ.out)) + wave(f, 260, 3)}>
-                Ready when you are
-              </Sticker>
-            </Pop>
-          )}
-          <Pop f={f} at={510} x={v ? 186 : 1044} y={v ? 1192 : 874} rot={-10} spin={50} drift={5}>
-            <EmojiSticker name="sparkles" size={v ? 104 : 118} edge={4} />
-          </Pop>
         </Look>
       )}
 
-      {/* White: first as a circle out of the desk, then as a veil lifting off the field. */}
-      {white > 0 && (
-        <>
-          <div style={{ position: "absolute", left: cx - R * 1.12 * open, top: mid - R * 1.12 * open, width: R * 2.24 * open, height: R * 2.24 * open, borderRadius: "50%", background: "#ffd2b0", opacity: 0.9 * white }} />
-          <div style={{ position: "absolute", left: cx - R * open, top: mid - R * open, width: R * 2 * open, height: R * 2 * open, borderRadius: "50%", background: "#ffffff", opacity: white }} />
-        </>
+      {/* White, with a breath of colour, while the logo has the frame to itself. */}
+      {veil > 0 && (
+        <AbsoluteFill style={{ background: "#ffffff", opacity: veil }}>
+          <AbsoluteFill style={{ opacity: ease(f, B.away + 20, B.still) }}>
+            <GlowField
+              blobs={[
+                { x: cx + (v ? -160 : -330), y: mid + 60, r: v ? 620 : 760, c: C.blue, o: 0.42 },
+                { x: cx + (v ? 190 : 360), y: mid - 50, r: v ? 560 : 700, c: C.lavender, o: 0.42 },
+              ]}
+            />
+          </AbsoluteFill>
+        </AbsoluteFill>
+      )}
+      {away < 1 && (
+        <Window box={{ x: cx, y: lerp(H / 2, mid, away), w: W * k, h: H * k, r: 70 * ease(away, 0, 0.6, (t) => t) }} s={k} o={1 - ease(away, 0.42, 0.84, (t) => t)} blur={10 * ease(away, 0.3, 0.9, (t) => t)}>
+          <Pain f={f} />
+        </Window>
       )}
 
       <Look x={cam.x} y={cam.y} z={go < 1 ? 1 : cam.z} ax={go < 1 ? cam.x : W / 2} ay={go < 1 ? cam.y : H / 2}>
-        {/* A ring of light when the M locks. */}
-        {f >= B.lock && f < B.lock + 34 && (
-          <div
-            style={{
-              position: "absolute",
-              left: cx - S * lerp(0.4, 1.35, ease(f, B.lock, B.lock + 34, EZ.out)),
-              top: mid - S * lerp(0.4, 1.35, ease(f, B.lock, B.lock + 34, EZ.out)),
-              width: 2 * S * lerp(0.4, 1.35, ease(f, B.lock, B.lock + 34, EZ.out)),
-              height: 2 * S * lerp(0.4, 1.35, ease(f, B.lock, B.lock + 34, EZ.out)),
-              borderRadius: "50%",
-              background: "radial-gradient(closest-side, rgba(120,180,255,0) 55%, rgba(120,180,255,0.55) 82%, rgba(120,180,255,0) 100%)",
-              opacity: 1 - ease(f, B.lock + 4, B.lock + 34),
-            }}
-          />
-        )}
-        {f >= B.fly && (
-          <Put x={tx} y={ty} s={(tsize / S) * knock} q={tsize > 200 ? 2 : tsize > 90 ? 1 : 0.3}>
-            <div style={{ position: "relative", width: S, height: S }}>
-              {tile > 0 && (
-                <div
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    borderRadius: S * 0.27,
-                    background: ICON_BLUE,
-                    transform: `scale(${lerp(0.2, 1, tile)})`,
-                    boxShadow: `0 ${S * 0.1}px ${S * 0.22}px -${S * 0.07}px rgba(32,120,253,${0.55 * (1 - go)})`,
-                  }}
-                />
-              )}
-              {f < B.move ? (
-                M_PIECES.map((p, i) => {
-                  const a = B.fly + i * 2.5;
-                  const q = f < a ? 0 : sp(f, a, 19, 170, 0.9);
-                  const from = FROM[i];
-                  const w = (p.len + 2 * M_R) * k;
-                  const t = 2 * M_R * k;
-                  return (
-                    <div
-                      key={i}
-                      style={{
-                        position: "absolute",
-                        left: S / 2 + (p.x + M_OFF.x) * k - w / 2,
-                        top: S / 2 + (p.y + M_OFF.y) * k - t / 2,
-                        width: w,
-                        height: t,
-                        borderRadius: t / 2,
-                        backgroundImage: TONES[ROLES[i].tone].base,
-                        transform: `translate(${from.x * (1 - q)}px, ${from.y * (1 - q)}px) rotate(${p.ang + from.r * (1 - q)}deg) scale(${lerp(from.s, 1, q)})`,
-                        opacity: ease(f, a, a + 5),
-                        overflow: "hidden",
-                      }}
-                    >
-                      <div style={{ position: "absolute", inset: 0, background: "#ffffff", opacity: turnWhite }} />
-                    </div>
-                  );
-                })
-              ) : (
-                <div style={{ position: "absolute", inset: 0 }}>
-                  <AppIcon size={S} />
-                </div>
-              )}
-            </div>
+        {come > 0 && (
+          <Put x={logo.x} y={logo.y} s={logo.s} style={{ opacity: ease(come, 0.3, 0.82, (t) => t) * (v ? 1 - ease(near, 0.1, 0.75, (t) => t) : 1), filter: come < 0.995 ? `blur(${(20 * (1 - come)).toFixed(2)}px)` : undefined }}>
+            <Logo h={LH} />
           </Put>
         )}
-        <Pointer x={h.x} y={h.y} s={(v ? 1.35 : 1.5) * lerp(1, 0.9, (1 - press) / 0.08)} o={f >= B.hand ? 1 - ease(f, B.flood + 4, B.flood + 14) : 0} />
       </Look>
 
-      {flood > 0 && (
-        <div
-          style={{
-            position: "absolute",
-            left: lerp(bx, W / 2, flood),
-            top: lerp(by, H / 2, flood),
-            width: zoom(btn.w * cam.z * press, W * 1.04, flood),
-            height: zoom(btn.h * cam.z * press, H * 1.04, flood),
-            transform: "translate(-50%, -50%)",
-            borderRadius: lerp(22 * card.s * cam.z, 0, ease(flood, 0.7, 1, (t) => t)),
-            background: K.blue,
-          }}
-        />
+      {thru > 0 && (
+        <Window box={door} s={lerp(0.62, 1, thru)} bg="#ffffff">
+          <Steps f={f} />
+        </Window>
       )}
+      {thru > 0 && thru < 1 && (
+        <div style={{ position: "absolute", left: door.x - door.w / 2, top: door.y - door.h / 2, width: door.w, height: door.h }}>
+          <GlassFace f={f} h={btn.h * cam.z} r={door.r} o={1 - ease(thru, 0.04, 0.5, (t) => t)} />
+        </div>
+      )}
+      <Look x={cam.x} y={cam.y} z={cam.z} ax={W / 2} ay={H / 2}>
+        <Pointer x={h.x} y={h.y} s={(v ? 1.35 : 1.5) * zoom(1, 0.72, near) * (1 - tap) * lerp(1, 0.9, (1 - press) / 0.08)} o={f >= B.hand ? 1 - ease(f, B.through, B.through + 12) : 0} />
+      </Look>
     </AbsoluteFill>
   );
 };
-
-/** When the first step starts opening over the blue. */
-export const TURN_OPENS = B.open;
