@@ -57,7 +57,7 @@ export const Phone: React.FC<{ f: number }> = ({ f }) => {
       </Look>
       {/* Nearer to us than the phone, so it moves a little more. */}
       <Look x={W / 2 + (cam.x - W / 2) * 1.12} y={H / 2 + (cam.y - H / 2) * 1.12} z={slow} ax={W / 2} ay={H / 2}>
-        <Pop f={f} at={B.tag} x={v ? 236 : 520} y={v ? 968 : 306} rot={-4} s={v ? 0.86 : 1} dx={-90} damping={13}>
+        <Pop f={f} at={B.tag} x={v ? 292 : 520} y={v ? 968 : 306} rot={-4} s={v ? 0.86 : 1} dx={-90} damping={13}>
           <Sticker tone="green" size={v ? 38 : 46} shine={lerp(60, 10, ease(f, B.tag, B.tag + 45, EZ.out)) + wave(f, 260, 3)}>
             Social media
           </Sticker>
@@ -65,7 +65,7 @@ export const Phone: React.FC<{ f: number }> = ({ f }) => {
         <Pop f={f} at={B.star} x={v ? 900 : 1336} y={v ? 420 : 250} rot={12} damping={10.5}>
           <EmojiSticker name="star-struck" size={v ? 122 : 140} />
         </Pop>
-        <Pop f={f} at={B.message} x={v ? 716 : 1452} y={v ? 1140 : 640} s={v ? 1.04 : 1.24} dy={90} from={0.8} damping={14}>
+        <Pop f={f} at={B.message} x={v ? 716 : 1452} y={v ? 1216 : 640} s={v ? 1.04 : 1.24} dy={90} from={0.8} damping={14}>
           <Toast w={420}>
             <div style={{ transform: `rotate(${wave(f - B.message - 6, 26, 16) * (1 - ease(f, B.message + 28, B.message + 52))}deg)`, transformOrigin: "70% 80%" }}>
               <EmojiSticker name="waving-hand" size={56} edge={0} />

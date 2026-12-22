@@ -213,7 +213,7 @@ export const Steps: React.FC<{ f: number }> = ({ f }) => {
     });
   };
 
-  const corner = v ? [{ x: 922, y: 752 }, { x: 902, y: 712 }, { x: 902, y: 730 }] : [{ x: 1804, y: 372 }, { x: 1786, y: 304 }, { x: 1796, y: 292 }];
+  const corner = v ? [{ x: 930, y: 728 }, { x: 902, y: 712 }, { x: 902, y: 730 }] : [{ x: 1804, y: 372 }, { x: 1786, y: 304 }, { x: 1796, y: 292 }];
   const emoji = [T.discover + 24, TICK + 14, B.ready + 34];
 
   const page = (d: number) => `translateX(${(d * PAGE * W).toFixed(3)}px)`;
