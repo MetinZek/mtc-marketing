@@ -70,6 +70,25 @@ generated, by Kokoro (Apache 2.0, free for commercial work).
 The four chairs are cut out of the client's photo, each with its shadow, by
 `python3 scripts/chairs.py <folder with the photos>` (needs Pillow and NumPy).
 
+### Its materials, for posts
+
+The film taken apart, for designs made elsewhere: photos without text, chairs, rocket, hand,
+button, emojis, tags, cards and titles as transparent PNGs, the logo, the fonts, and a still of
+every scene with and without the hand.
+
+```bash
+node scripts/materials.mjs [name,name,...] [--public=<dir>]   # draws them into out/materials
+python3 scripts/materials.py <folder> --photos=<original photos> [--extra=<folder>]
+```
+
+`src/film/Materials.tsx` lists the pieces under the names of their files. They are the film's own
+components at rest, one a frame, at three times their size. The second script cuts them out,
+checks that nothing was clipped, adds the photos, the logo and the fonts, and lays it all out on
+one sheet. The set that was handed over, with its `info.md` (texts, colours, sizes, shadows, the
+button as CSS), is in the project's files under `mtc-promo-video/materialet`. Two things in it
+were made once, by hand, outside this repo: the loose chairs at four times the photo's size and
+the emojis at 1024 px (`--public` draws with those, `--extra` adds them).
+
 ## Storyboard (`src/design/story`)
 
 The promo film, designed before it was animated: ten beats in MTC's own look (white

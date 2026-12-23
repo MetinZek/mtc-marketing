@@ -67,15 +67,18 @@ export type EmojiName =
   | "star-struck"
   | "calendar";
 
-/** A 3D emoji cut out like a sticker, with a white edge (Fluent Emoji, MIT). */
-export const EmojiSticker: React.FC<{ name: EmojiName; size: number; edge?: number }> = ({ name, size, edge = 5 }) => (
+/** A white edge, `r` wide, around a picture that is cut out. */
+export const whiteEdge = (r: number) => `drop-shadow(${r}px 0 0 #fff) drop-shadow(${-r}px 0 0 #fff) drop-shadow(0 ${r}px 0 #fff) drop-shadow(0 ${-r}px 0 #fff)`;
+
+/** A 3D emoji cut out like a sticker, with a white edge: `edge` wide, or drawn by a filter of its own (Fluent Emoji, MIT). */
+export const EmojiSticker: React.FC<{ name: EmojiName; size: number; edge?: number; white?: string }> = ({ name, size, edge = 5, white = whiteEdge(edge) }) => (
   <Img
     src={staticFile(`emoji/${name}.webp`)}
     style={{
       display: "block",
       width: size,
       height: size,
-      filter: `drop-shadow(${edge}px 0 0 #fff) drop-shadow(-${edge}px 0 0 #fff) drop-shadow(0 ${edge}px 0 #fff) drop-shadow(0 -${edge}px 0 #fff) drop-shadow(0 ${size * 0.14}px ${size * 0.16}px rgba(0,0,0,0.2))`,
+      filter: `${white} drop-shadow(0 ${size * 0.14}px ${size * 0.16}px rgba(0,0,0,0.2))`,
     }}
   />
 );

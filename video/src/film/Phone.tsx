@@ -17,6 +17,19 @@ const B = { tag: T.phone + 50, like: T.phone + 74, star: T.phone + 82, message: 
 /** Out of the flower: a ramp that gets going sooner, so the picture never stands still in there. */
 const OUT = Easing.bezier(0.62, 0, 0.08, 1);
 
+/** What comes in on it, `t` frames ago. */
+export const Message: React.FC<{ t: number }> = ({ t }) => (
+  <Toast w={420}>
+    <div style={{ transform: `rotate(${wave(t - 6, 26, 16) * (1 - ease(t, 28, 52))}deg)`, transformOrigin: "70% 80%" }}>
+      <EmojiSticker name="waving-hand" size={56} edge={0} />
+    </div>
+    <div>
+      <div style={{ fontSize: 17, fontWeight: 600, color: K.muted }}>New message</div>
+      <div style={{ fontSize: 23, fontWeight: 700, letterSpacing: "-0.02em", marginTop: 2 }}>Love this! Can we talk?</div>
+    </div>
+  </Toast>
+);
+
 /** The post again, now in a real hand: out of the flower, a like, a message. */
 export const Phone: React.FC<{ f: number }> = ({ f }) => {
   const { v, W, H } = useLay();
@@ -63,15 +76,7 @@ export const Phone: React.FC<{ f: number }> = ({ f }) => {
           <EmojiSticker name="star-struck" size={v ? 122 : 140} />
         </Pop>
         <Pop f={f} at={B.message} x={v ? 716 : 1452} y={v ? 1216 : 640} s={v ? 1.04 : 1.24} dy={90} from={0.8} damping={14}>
-          <Toast w={420}>
-            <div style={{ transform: `rotate(${wave(f - B.message - 6, 26, 16) * (1 - ease(f, B.message + 28, B.message + 52))}deg)`, transformOrigin: "70% 80%" }}>
-              <EmojiSticker name="waving-hand" size={56} edge={0} />
-            </div>
-            <div>
-              <div style={{ fontSize: 17, fontWeight: 600, color: K.muted }}>New message</div>
-              <div style={{ fontSize: 23, fontWeight: 700, letterSpacing: "-0.02em", marginTop: 2 }}>Love this! Can we talk?</div>
-            </div>
-          </Toast>
+          <Message t={f - B.message} />
         </Pop>
       </Look>
     </AbsoluteFill>

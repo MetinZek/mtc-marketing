@@ -87,9 +87,12 @@ export const Put: React.FC<{
   </div>
 );
 
+/** Whether the hand is in the picture: the stills for posts are also taken without it. */
+export const HandShown = React.createContext(true);
+
 /** The pointing hand, its fingertip on (x, y). `hold` (0–1) shows the spot it is holding on to, in white over a photo. */
 export const Pointer: React.FC<{ x: number; y: number; s: number; o: number; rot?: number; hold?: number; white?: boolean }> = ({ x, y, s, o, rot = -6, hold = 0, white = false }) =>
-  o <= 0.002 ? null : (
+  !React.useContext(HandShown) || o <= 0.002 ? null : (
     <Put x={x} y={y} s={s} rot={rot} ax={0} ay={0} style={{ opacity: o }}>
       <div style={{ width: 1, height: 1, position: "relative" }}>
         {hold > 0 && (

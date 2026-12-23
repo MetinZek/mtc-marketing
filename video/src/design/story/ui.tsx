@@ -405,7 +405,7 @@ export const Inbox: React.FC<{ age?: number }> = ({ age = DONE }) => (
 /* ------------------------------------------------------ 01 · the call */
 
 /** The two tiles of the call share one row. */
-const TILE = { row: 582, h: 196, r: 24 };
+export const TILE = { row: 582, h: 196, r: 24 };
 
 /** How loud somebody talking is, 0–1, `t` frames after they start: syllables, words, a breath now and then. */
 export const speech = (t: number) => {
@@ -488,7 +488,7 @@ const VoiceBars: React.FC<{ t: number }> = ({ t }) => (
 );
 
 /** `talk`: frames since this one started to speak. `w`: how wide the tile is right now. */
-const CallTile: React.FC<{ bg: string; name: string; speaking?: boolean; talk?: number; w: number; children: React.ReactNode }> = ({ bg, name, speaking = false, talk, w, children }) => (
+export const CallTile: React.FC<{ bg: string; name: string; speaking?: boolean; talk?: number; w: number; children: React.ReactNode }> = ({ bg, name, speaking = false, talk, w, children }) => (
   <div style={{ position: "relative", width: w, height: TILE.h, flexShrink: 0 }}>
     {talk !== undefined && talk > 0 && <VoiceStroke under t={talk} w={w} h={TILE.h} r={TILE.r} />}
     <div

@@ -1,5 +1,6 @@
 import React from "react";
 import { Img, staticFile } from "remotion";
+import { whiteEdge } from "../design/parts";
 import { cl, ease, EZ, lerp, Put, wave } from "./kit";
 
 export type Spot = { x: number; y: number };
@@ -95,8 +96,8 @@ export const Smoke: React.FC<{
 const flame = (w: number, len: number) =>
   `M${-w} 0C${-w * 1.9} ${len * 0.32} ${-w * 0.75} ${len * 0.74} 0 ${len}C${w * 0.75} ${len * 0.74} ${w * 1.9} ${len * 0.32} ${w} 0Z`;
 
-/** The rocket itself. Its flame flickers and grows with `burn` (0–1); `long` and `wide` stretch it along and across its flight. */
-export const Rocket: React.FC<{ f: number; x: number; y: number; lean?: number; size: number; burn: number; long?: number; wide?: number }> = ({ f, x, y, lean = 45, size, burn, long = 1, wide = 1 }) => {
+/** The rocket itself. Its flame flickers and grows with `burn` (0–1); `long` and `wide` stretch it along and across its flight; `white` is a filter that draws another edge around it. */
+export const Rocket: React.FC<{ f: number; x: number; y: number; lean?: number; size: number; burn: number; long?: number; wide?: number; white?: string }> = ({ f, x, y, lean = 45, size, burn, long = 1, wide = 1, white }) => {
   const len = size * lerp(0.2, 1.08, burn) * (1 + wave(f, 5, 0.08) + wave(f, 3.3, 0.06));
   const w = size * lerp(0.08, 0.112, burn);
   const edge = Math.max(4, size / 26);
@@ -126,7 +127,7 @@ export const Rocket: React.FC<{ f: number; x: number; y: number; lean?: number; 
           </g>
         </svg>
         {/* A sticker: a white edge all around, and a soft shadow. */}
-        <div style={{ position: "absolute", left: -size / 2, top: -size / 2, transform: "rotate(-45deg)", filter: `drop-shadow(${edge}px 0 0 #fff) drop-shadow(${-edge}px 0 0 #fff) drop-shadow(0 ${edge}px 0 #fff) drop-shadow(0 ${-edge}px 0 #fff) drop-shadow(${(-under.x).toFixed(2)}px ${under.y.toFixed(2)}px ${size * 0.1}px rgba(0,0,0,0.2))` }}>
+        <div style={{ position: "absolute", left: -size / 2, top: -size / 2, transform: "rotate(-45deg)", filter: `${white ?? whiteEdge(edge)} drop-shadow(${(-under.x).toFixed(2)}px ${under.y.toFixed(2)}px ${size * 0.1}px rgba(0,0,0,0.2))` }}>
           <Img src={staticFile("emoji/rocket.webp")} style={{ display: "block", width: size, height: size, clipPath: CUT }} />
         </div>
       </div>

@@ -105,6 +105,19 @@ const Bank: React.FC<{ W: number; H: number; sky: Spot }> = ({ W, H, sky }) => {
   );
 };
 
+/** What just happened, `t` frames ago. */
+export const Live: React.FC<{ t: number }> = ({ t }) => (
+  <Toast w={390}>
+    <div style={{ transform: `rotate(${wave(t, 22, 12) * (1 - ease(t, 20, 44))}deg)` }}>
+      <EmojiSticker name="party-popper" size={56} edge={0} />
+    </div>
+    <div>
+      <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em" }}>You’re live!</div>
+      <div style={{ fontSize: 17, fontWeight: 500, color: K.muted, marginTop: 2 }}>Your new site is out in the world.</div>
+    </div>
+  </Toast>
+);
+
 /**
  * The site goes live on a real laptop. The rocket comes in from the side and flies to the
  * middle, nose first, and the camera goes with it along the same line: past the laptop,
@@ -214,15 +227,7 @@ export const Launch: React.FC<{ f: number }> = ({ f }) => {
           </Pop>
           <Look x={cx + (room.x - cx) * 1.2} y={H / 2 + (room.y - H / 2) * 1.2} z={near} ax={cx} ay={H / 2}>
             <Pop f={f} at={B.toast} x={v ? 350 : 352} y={v ? 548 : 318} dy={90} from={0.8} damping={14}>
-              <Toast w={390}>
-                <div style={{ transform: `rotate(${wave(f - B.toast, 22, 12) * (1 - ease(f, B.toast + 20, B.toast + 44))}deg)` }}>
-                  <EmojiSticker name="party-popper" size={56} edge={0} />
-                </div>
-                <div>
-                  <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em" }}>You’re live!</div>
-                  <div style={{ fontSize: 17, fontWeight: 500, color: K.muted, marginTop: 2 }}>Your new site is out in the world.</div>
-                </div>
-              </Toast>
+              <Live t={f - B.toast} />
             </Pop>
           </Look>
         </AbsoluteFill>

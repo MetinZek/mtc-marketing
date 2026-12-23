@@ -120,7 +120,8 @@ def planks_wide(wide: Image.Image, w: int, h: int) -> np.ndarray:
     return out / np.maximum(acc, 1e-6)
 
 
-def build(photo: Image.Image, fmt: str, floor: np.ndarray) -> None:
+def build(photo: Image.Image, fmt: str, floor: np.ndarray) -> Image.Image:
+    """Writes the room and the chairs, and gives the room back as it was before it became a JPEG."""
     im = np.asarray(photo).astype(np.float64)
     s = SETUP[fmt]
     boxes = s["boxes"]
@@ -155,7 +156,8 @@ def build(photo: Image.Image, fmt: str, floor: np.ndarray) -> None:
     room[y0:y1, x0:x1] = im[y0:y1, x0:x1] * (1 - w[..., None]) + fill * w[..., None]
     room = np.clip(room, 0, 255)
     photo.save(OUT / f"chairs-{fmt}.jpg", quality=95, subsampling=0)
-    Image.fromarray(room.astype(np.uint8)).save(OUT / f"chairs-{fmt}-room.jpg", quality=95, subsampling=0)
+    empty = Image.fromarray(room.astype(np.uint8))
+    empty.save(OUT / f"chairs-{fmt}-room.jpg", quality=95, subsampling=0)
 
     for i, (a, b, c, d) in enumerate(boxes):
         crop = im[b:d, a:c]
@@ -201,18 +203,20 @@ def build(photo: Image.Image, fmt: str, floor: np.ndarray) -> None:
         sh = Image.fromarray(bare.astype(np.uint8))
         sh.putalpha(Image.fromarray((feather * 255).astype(np.uint8)))
         sh.save(OUT / f"chair-{fmt}-{i}-shadow.png")
+    return empty
 
 
-def main(src: str) -> None:
+def main(src: str) -> dict[str, tuple[Image.Image, Image.Image]]:
+    """For each format: the photo as the film shows it, and the empty room."""
     d = Path(src)
     wide = Image.open(d / "chairs-16x9.png").convert("RGB")
     close = Image.open(d / "chairs-close-16x9.png").convert("RGB")
-    build(close, "16x9", planks_wide(wide, close.width, 110))
+    room = build(close, "16x9", planks_wide(wide, close.width, 110))
     tall = lift(Image.open(d / "chairs-9x16.png").convert("RGB"))
     t = np.asarray(tall).astype(np.float64)
     near = np.zeros((60, tall.width, 3))
     near[:] = np.asarray(tall.crop((0, 1318, tall.width, 1398)).resize((tall.width, 60), Image.LANCZOS))
-    build(tall, "9x16", near)
+    return {"16x9": (close, room), "9x16": (tall, build(tall, "9x16", near))}
 
 
 if __name__ == "__main__":

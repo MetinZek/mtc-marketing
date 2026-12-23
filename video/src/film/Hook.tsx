@@ -67,9 +67,18 @@ const Role: React.FC<{ f: number; i: number; size: number; rot: number }> = ({ f
   );
 };
 
-export const Hook: React.FC<{ f: number }> = ({ f }) => {
-  const { v, W, H, cx } = useLay();
-  const pic = (b: { land: (typeof FILM.room)["land"]; vert: (typeof FILM.room)["vert"] }) => (v ? b.vert : b.land);
+/** Somebody waves: there is a question. */
+export const Asking: React.FC<{ f: number; v: boolean }> = ({ f, v }) => (
+  <Pill size={v ? 28 : 24}>
+    <span style={{ display: "inline-block", transform: `rotate(${wave(f, 34, 14) * (1 - ease(f, 50, 80))}deg)`, transformOrigin: "70% 80%" }}>
+      <EmojiSticker name="waving-hand" size={v ? 46 : 40} edge={0} />
+    </span>
+    Quick question
+  </Pill>
+);
+
+/** The question, with the four roles in it. */
+export const Question: React.FC<{ f: number; v: boolean }> = ({ f, v }) => {
   const ts = v ? 56 : 54;
   const w = (s: string, at: number, tight = false) => (
     <Word f={f} at={at} fresh={K.blue} color={K.ink} tilt={5} style={tight ? { marginLeft: "-0.13em" } : undefined}>
@@ -90,6 +99,22 @@ export const Hook: React.FC<{ f: number }> = ({ f }) => {
         [w("a ", LAND[2] - 15), role(2, -3), w(" manager", LAND[2] + 7)],
         [w("and a ", LAND[3] - 19), role(3, 4), w("?", LAND[3] + 6, true)],
       ];
+  return (
+    <div style={{ fontSize: 96, fontWeight: 700, letterSpacing: "-0.04em", lineHeight: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: v ? 26 : 22 }}>
+      {lines.map((ln, i) => (
+        <div key={i} style={{ display: "flex", alignItems: "center", whiteSpace: "pre" }}>
+          {ln.map((n, j) => (
+            <React.Fragment key={j}>{n}</React.Fragment>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+export const Hook: React.FC<{ f: number }> = ({ f }) => {
+  const { v, W, H, cx } = useLay();
+  const pic = (b: { land: (typeof FILM.room)["land"]; vert: (typeof FILM.room)["vert"] }) => (v ? b.vert : b.land);
 
   // The camera swings along from chair to chair and backs off as the row fills up. Each landing gives it a small, soft dip.
   const hit = LAND.reduce((k, at) => k + (f < at ? 0 : 4.5 * Math.exp(-(f - at) / 9) * Math.sin((f - at) * 0.42)), 0);
@@ -116,23 +141,10 @@ export const Hook: React.FC<{ f: number }> = ({ f }) => {
       {gone < 1 && (
         <Look x={cam.x} y={cam.y} z={cam.z} ax={cx} ay={H / 2} rot={cam.rot} o={1 - gone}>
           <Pop f={f} at={0} x={cx} y={v ? 330 : 146} from={0.5} dx={-70} dy={-30} spin={-9} bow={0.3} damping={10.5} drift={3}>
-            <Pill size={v ? 28 : 24}>
-              <span style={{ display: "inline-block", transform: `rotate(${wave(f, 34, 14) * (1 - ease(f, 50, 80))}deg)`, transformOrigin: "70% 80%" }}>
-                <EmojiSticker name="waving-hand" size={v ? 46 : 40} edge={0} />
-              </span>
-              Quick question
-            </Pill>
+            <Asking f={f} v={v} />
           </Pop>
           <Put x={cx} y={v ? 756 : 382}>
-            <div style={{ fontSize: 96, fontWeight: 700, letterSpacing: "-0.04em", lineHeight: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: v ? 26 : 22 }}>
-              {lines.map((ln, i) => (
-                <div key={i} style={{ display: "flex", alignItems: "center", whiteSpace: "pre" }}>
-                  {ln.map((n, j) => (
-                    <React.Fragment key={j}>{n}</React.Fragment>
-                  ))}
-                </div>
-              ))}
-            </div>
+            <Question f={f} v={v} />
           </Put>
           <Pop f={f} at={LAND[3] + 14} x={v ? 900 : 1500} y={v ? 1010 : 516} rot={10} dx={90} dy={70} spin={-60} bow={0.3} damping={8.5} drift={3}>
             <EmojiSticker name="eyes" size={v ? 128 : 124} />
