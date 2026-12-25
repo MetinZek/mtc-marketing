@@ -1,5 +1,5 @@
 """
-The sound of the promo film: an effect on every move that matters, mixed with the voice.
+The sound of the promo film: an effect on every move that matters, mixed with the voice and the music.
 
     pip install numpy scipy soundfile
     python3 -B scripts/sound.py              out/sound/effects.wav, then a film for every voice in out/voice:
@@ -15,6 +15,9 @@ above the clouds are made here.
 Few and quiet: a sound for what the eye follows, none for the rest. The voice comes first, and it
 hardly ever stops, so the effects step back a little while it speaks. The notes are all in C, from
 the four roles to the logo.
+
+The music is out/sound/music.wav, from music.py, far behind: she stands about 14 dB over it. It comes
+up a little where she takes a breath, and that is where the logo is and where the film ends.
 """
 import json, re, sys
 from functools import lru_cache
@@ -29,6 +32,7 @@ from voice import OUT, SECONDS, fetch, ffmpeg
 SR, FPS = 48000, 60
 N = int(SECONDS * SR)
 KIT = OUT / "sound/kit"
+MUSIC = -6.5, -3  # dB: how loud the music is, and how much further down while she speaks
 
 # The film's own clock.
 T = SimpleNamespace(**{k: int(v) for k, v in re.findall(r"^  (\w+): (\d+),", (OUT.parent / "src/film/time.ts").read_text(), re.M)})
@@ -233,10 +237,13 @@ def main():
     fx = effects()
     sf.write(OUT / "sound/effects.wav", fx, SR, "PCM_24")
     print(f"effects  {len(FLOOR) + len(CUES)} sounds, {loudness(fx):.1f} LUFS")
+    tune = OUT / "sound/music.wav"
+    music = sf.read(tune, always_2d=True)[0] if tune.exists() else np.zeros((N, 2))
     for name in names:
         voice, _ = sf.read(OUT / f"voice/{name}.wav", always_2d=True)
         voice = np.pad(voice, ((0, max(0, N - len(voice))), (0, 0)))[:N]
-        mix = voice + fx * db(-4 * speaking(voice))[:, None]
+        speaks = speaking(voice)[:, None]
+        mix = voice + fx * db(-4 * speaks) + music * db(MUSIC[0] + MUSIC[1] * speaks)
         wav = OUT / f"sound/{name}.wav"
         # Loud enough for a phone, and never over the edge.
         raw = ("-f", "f32le", "-ar", str(SR), "-ac", "2")
