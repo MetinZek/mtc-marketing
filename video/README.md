@@ -6,7 +6,7 @@ the frame number.
 
 ## The promo film (`src/film`)
 
-The hiring story, animated: 32.5 seconds, no music yet. Every scene change sits on a
+The hiring story, animated: 32.5 seconds, with a voice and sound effects, no music yet. Every scene change sits on a
 quarter-second grid, so a track at 120 BPM lines up.
 
 - `MTC-Film-16x9`: 1920 × 1080, 60 fps
@@ -60,12 +60,27 @@ half of its length, depending on how quick it is, and averaged. `--ids=9x16` ren
 about 15 minutes on four cores. After an edit, `node scripts/film.mjs --redo=840-920` draws only
 those film frames again and keeps the rest from `out/film`.
 
-`scripts/voice.py` adds a voiceover: it reads the script in one take, starts each line on its
-scene, mixes it (tone, softer S sounds, even level, a little room) and writes
-`out/mtc-promo-<format>-<voice>.mp4` next to the silent films in about a minute, without
-touching the picture. The words, their start times and the two voices (a
-woman, `heart`, and a man, `michael`) are at the top of the file. The voices are computer
-generated, by Kokoro (Apache 2.0, free for commercial work).
+### Its sound
+
+```bash
+pip install kokoro-onnx onnx numpy scipy soundfile
+python3 -B scripts/voice.py    # the voice: out/voice/<voice>.wav
+python3 -B scripts/sound.py    # the effects, the mix, and out/mtc-promo-<format>-<voice>.mp4
+```
+
+Two steps, under a minute together, and the picture is never touched: the films with sound are
+written next to the silent ones.
+
+- `voice.py` reads the script in one take, starts each line on its scene and mixes it (tone,
+  softer S sounds, even level, a little room). The words, their start times and the two voices (a
+  woman, `heart`, and a man, `michael`) are at the top of the file. They are computer generated, by
+  Kokoro (Apache 2.0, free for commercial work). The script says what the picture does not show;
+  where it leads up to a sound it ends right on it. Any other recording works too: save it as
+  `out/voice/<name>.wav`, on the film's clock, and `sound.py` does the rest.
+- `sound.py` puts an effect on every move that matters, from
+  [SFX Kit](https://www.npmjs.com/package/@fastmotion/sfx) by Wyzowl (320 studio recordings, CC0).
+  `CUES` lists them by scene, on the clock of `time.ts`. The effects step back while the voice
+  speaks. The notes are all in C, and -14.5 LUFS is right for a phone.
 
 The four chairs are cut out of the client's photo, each with its shadow, by
 `python3 scripts/chairs.py <folder with the photos>` (needs Pillow and NumPy).

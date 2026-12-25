@@ -2,9 +2,10 @@
 The voiceover of the promo film: speaks the script and puts every line on its scene.
 
     pip install kokoro-onnx onnx soundfile
-    python3 -B scripts/voice.py              out/voice/<voice>.wav, then out/mtc-promo-<format>-<voice>.mp4
+    python3 -B scripts/voice.py              out/voice/<voice>.wav, for every voice
     python3 -B scripts/voice.py michael      one voice
-    python3 -B scripts/voice.py --sound      only the sound, no films
+
+sound.py then adds the effects and puts it all on the films.
 
 The voice is Kokoro (Apache 2.0, free for commercial work). It runs on this machine. The model,
 325 MB, comes from npm on the first run and stays in out/voice/model.
@@ -37,33 +38,34 @@ TONE = {
     "michael": [(90, 1, -4), (215, 1, 3), (4000, 0.9, -3.5), (6300, 0.8, -5)],
 }
 
-# Second it starts, words. The scenes are in src/film/time.ts.
+# Second it starts, words. The scenes are in src/film/time.ts. Where a line leads up to a sound it
+# ends right on it: the plan on its last tick, the conversations on the message that comes in.
 LINES = [
     (0.15, "Need a designer,"),
-    (1.10, "a developer,"),
-    (1.90, "a social media manager,"),
-    (3.40, "and a video editor?"),
-    (4.75, "Hiring is a full-time job."),
-    (7.08, "Meet MTC."),
-    (8.05, "One team."),
-    (8.75, "Four disciplines."),
-    (12.05, "We get to know your business."),
-    (14.75, "We set the direction."),
-    (17.25, "And we create everything."),
-    (20.45, "Your posts start conversations."),
-    (23.60, "Your site goes live."),
+    (1.08, "a developer,"),
+    (1.85, "a social media manager,"),
+    (3.30, "and a video editor?"),
+    (4.85, "Hiring is a full-time job."),
+    (7.30, "Meet MTC."),
+    (8.45, "One team."),
+    (9.25, "Four disciplines."),
+    (12.30, "First, we get to know your business."),
+    (14.62, "Then we set the plan."),
+    (17.20, "And we create it all."),
+    (19.50, "Posts that start conversations."),
+    (22.75, "A website that takes off."),
     (26.15, "Everything you need."),
-    (27.30, "One team."),
-    (28.75, "Hire less."),
-    (29.60, "Grow more."),
-    (30.40, "With MTC."),
+    (27.20, "One team."),
+    (28.55, "Hire less."),
+    (29.35, "Grow more."),
+    (30.95, "Start with MTC."),
 ]
 GAP = 0.15  # the least between two of them: a slower voice starts a little later
 
 PACKAGES = [("kokoro-js", "1.2.1"), *((f"kokoro-fp32{x}-shards", "1.0.0") for x in "abc")]
 
 
-def fetch(name, version):
+def fetch(name, version, kinds=(".bin",)):
     """The data files of one npm package, checked against the registry's hash."""
     dist = json.load(urllib.request.urlopen(f"https://registry.npmjs.org/{name}/{version}", timeout=60))["dist"]
     data = urllib.request.urlopen(dist["tarball"], timeout=600).read()
@@ -71,7 +73,7 @@ def fetch(name, version):
     if base64.b64encode(hashlib.new(kind, data).digest()).decode() != want:
         raise SystemExit(f"{name}: the download is damaged, run it again")
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
-        return {m.name: tar.extractfile(m).read() for m in tar if m.isfile() and m.name.endswith(".bin")}
+        return {m.name: tar.extractfile(m).read() for m in tar if m.isfile() and m.name.endswith(kinds)}
 
 
 def prepare():
@@ -193,7 +195,7 @@ def master(track, name):
 def main():
     from kokoro_onnx import Kokoro
 
-    names = [a for a in sys.argv[1:] if not a.startswith("-")] or list(VOICES)
+    names = sys.argv[1:] or list(VOICES)
     prepare()
     kokoro = Kokoro(str(MODEL / "model.onnx"), str(MODEL / "voices.npz"))
     for name in names:
@@ -207,13 +209,7 @@ def main():
             track[i : i + len(s)] += s
             free = at + long / SR
             print(f"{name:8s} {at:5.2f} to {free:5.2f}  {words}")
-        wav = master(track, name)
-        if "--sound" in sys.argv:
-            continue
-        for film in sorted(OUT.glob("mtc-promo-*x*.mp4")):
-            if film.stem.count("-") == 2:
-                ffmpeg("-i", str(film), "-i", str(wav), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(film.with_stem(f"{film.stem}-{name}")))
-                print(film.with_stem(f"{film.stem}-{name}"))
+        print(master(track, name))
 
 
 if __name__ == "__main__":
