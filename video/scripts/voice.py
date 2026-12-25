@@ -10,8 +10,9 @@ sound.py then adds the effects and puts it all on the films.
 The voice is Kokoro (Apache 2.0, free for commercial work). It runs on this machine. The model,
 325 MB, comes from npm on the first run and stays in out/voice/model.
 
-The whole script is read in one take, so each line knows what came before it. The take is then
-cut in the pauses, each line starts on its own second, and the track is mixed like a studio
+She talks all the way through, and in one breath: everything from the logo to the end is a single
+reading, never put together from lines. Only its tempo is set, so that it ends with the film, and
+the words are written to be over their scene at that tempo. The track is then mixed like a studio
 recording: tone, softer S sounds, even level, a little room around it.
 """
 import base64, hashlib, io, json, re, subprocess, sys, tarfile, urllib.request
@@ -25,11 +26,8 @@ SECONDS, SR, FRAME = 32.5, 24000, 600
 
 VOICES = {"heart": "af_heart", "michael": "am_michael"}
 
-# Close to the voice's own speed: calm, and still in time with the scenes.
-TEMPO = {"heart": 0.98, "michael": 1.03}
-
-# Every voice comes with 510 readings, from lively to calm. These are calm, and at these tempos
-# their lines come down at the end.
+# Every voice comes with 510 readings, from lively to calm. These are calm, and their sentences come
+# down at the end.
 READING = {"heart": 330, "michael": 250}
 
 # What brings each voice close to a warm, natural tone: centre in Hz, width in octaves, dB.
@@ -38,29 +36,36 @@ TONE = {
     "michael": [(90, 1, -4), (215, 1, 3), (4000, 0.9, -3.5), (6300, 0.8, -5)],
 }
 
-# Second it starts, words. The scenes are in src/film/time.ts. Where a line leads up to a sound it
-# ends right on it: the plan on its last tick, the conversations on the message that comes in.
-LINES = [
-    (0.15, "Need a designer,"),
-    (1.08, "a developer,"),
-    (1.85, "a social media manager,"),
-    (3.30, "and a video editor?"),
-    (4.85, "Hiring is a full-time job."),
-    (7.30, "Meet MTC."),
-    (8.45, "One team."),
-    (9.25, "Four disciplines."),
-    (12.30, "First, we get to know your business."),
-    (14.62, "Then we set the plan."),
-    (17.20, "And we create it all."),
-    (19.50, "Posts that start conversations."),
-    (22.75, "A website that takes off."),
-    (26.15, "Everything you need."),
-    (27.20, "One team."),
-    (28.55, "Hire less."),
-    (29.35, "Grow more."),
-    (30.95, "Start with MTC."),
+# The readings: the second it starts, the second it is over, the words. A comma keeps the voice up and
+# running where a full stop would let it fall and start again, so there are only as many stops as there
+# are thoughts. A number makes the pause between two parts longer, by so many seconds. What comes after a
+# None is read and thrown away: the voice only needs to know that it goes on. The model reads 510 sounds
+# at a time at most, which is why the problem, before the cut to the logo, is a reading of its own.
+# The scenes are in src/film/time.ts.
+TAKES = [
+    (0.10, 6.75, [
+        "You've got a business to grow and four empty seats to fill,",
+        "and two hundred applicants later, hiring is a full-time job.",
+        None,
+        "Meet MTC, one team that does it all, and it's just one click away.",
+    ]),
+    (7.10, 32.05, [
+        "Meet MTC,",
+        "one team that does it all, and it's just one click away.",
+        "First we hop on a call and really get to know your business,",
+        "then we build a clear plan, step by step,",
+        "and then we create it all, and you don't lift a finger.",
+        "Posts that stop the scroll and start a real conversation,",
+        "a website that goes live and helps you take off,",
+        0.1,  # the rocket fires
+        "everything you need, from one team that has your back.",
+        "So hire less,",
+        "grow more,",
+        "and start your project with MTC.",
+    ]),
 ]
-GAP = 0.15  # the least between two of them: a slower voice starts a little later
+
+BREATH = 0.36  # no pause is longer than this
 
 PACKAGES = [("kokoro-js", "1.2.1"), *((f"kokoro-fp32{x}-shards", "1.0.0") for x in "abc")]
 
@@ -99,48 +104,77 @@ def rms(a, step):
     return np.sqrt((a[: n * step].reshape(n, step) ** 2).mean(1))
 
 
-def read(kokoro, voice):
-    """One take of the whole script, as (line, sound) with each sound starting on its first letter."""
-    said = [kokoro.tokenizer.phonemize(words) + " " for _, words in LINES]
-    sounds = "".join(said).rstrip()
+def speak(kokoro, voice, sounds, tempo):
+    """The model reads: its sound, and where in it every single letter begins."""
     ids = kokoro.tokenizer.tokenize(sounds)
-    assert len(ids) == len(sounds)
+    assert len(ids) == len(sounds) <= 510
     audio, length = kokoro.sess.run(
         None,
         {
             "input_ids": np.array([[0, *ids, 0]], np.int64),
             "style": kokoro.voices[VOICES[voice]][READING[voice]].astype(np.float32),
-            "speed": np.array([TEMPO[voice]], np.float32),
+            "speed": np.array([tempo], np.float32),
         },
     )
     audio, length = audio.ravel(), length.ravel()
     assert length.sum() * FRAME == len(audio)
-    start = np.concatenate([[0], np.cumsum(length)]) * FRAME  # start[i + 1] is where sound i begins
+    return audio, (np.concatenate([[0], np.cumsum(length)]) * FRAME)[1:]
 
+
+def read(kokoro, voice, seconds, words):
+    """One reading that takes exactly so many seconds, from its first letter to its last."""
+    said, longer, keep = [], {}, None
+    for w in words:
+        if w is None:
+            keep = len(said)
+        elif isinstance(w, str):
+            said.append(kokoro.tokenizer.phonemize(w) + " ")
+        else:
+            longer[len(said) - 1] = w
+    keep = keep or len(said)
+    sounds = "".join(said).rstrip()
     spoken = [i for i, s in enumerate(sounds) if s.isalpha()]
-    first, cuts, at = [], [0], 0
-    for s in said:
-        first.append(next(i for i in spoken if i >= at))
-        at += len(s)
-        after = next((i for i in spoken if i >= at), None)
-        if after is not None:
-            # Cut where the pause is quietest.
-            a, b = start[[i for i in spoken if i < at][-1] + 2], start[after + 1]
-            cuts.append(int(a + np.argmin(rms(audio[a:b], 120)) * 120 + 60))
-    cuts.append(len(audio))
+    ends = np.cumsum([len(s) for s in said])
+    first = [next(i for i in spoken if i >= at) for at in (0, *ends[:-1])]
+    last = [[i for i in spoken if i < at][-1] for at in ends]
 
-    loud = np.percentile(rms(audio, 120), 95)
-    out = []
-    for i, (a, b) in enumerate(zip(cuts, cuts[1:])):
-        s = audio[a:b].copy()
-        on = np.where(rms(s, 120) > loud * 0.03)[0]
-        lead, end = max(0, on[0] * 120 - 600), min(len(s), (on[-1] + 1) * 120 + 2400)
-        # Every line equally loud, so no word gets lost on a phone.
-        s = s[lead:end] * 0.1 / np.sqrt((s[np.abs(s) > loud * 0.1] ** 2).mean())
-        s[:360] *= np.linspace(0, 1, 360)
-        s[-1200:] *= np.linspace(1, 0, 1200)
-        out.append((s, on[0] * 120 - lead, (on[-1] + 1 - on[0]) * 120))
-    return out
+    tempo = 1.0
+    for _ in range(4):
+        audio, start = speak(kokoro, voice, sounds, tempo)
+        heard = rms(audio, 120) > np.percentile(rms(audio, 120), 95) * 0.03
+        # Every pause between two parts, from where the voice is gone to where it comes back.
+        rest = []
+        for a, b in zip(last[:keep], first[1:]):
+            x, y = start[a] // 120, start[b] // 120 + 1
+            quiet = max(np.split(np.arange(x, y), np.where(heard[x:y])[0]), key=len)
+            rest.append(((quiet[0] + 1) * 120, (quiet[-1] + 1) * 120))
+        if keep < len(said):
+            audio, heard = audio[: rest[keep - 1][0] + 2400], heard[: rest[keep - 1][0] // 120]
+        on = np.where(heard)[0] * 120
+        spare = [max(0, b - a - int(BREATH * SR)) for a, b in rest[: keep - 1]]
+        have, want = on[-1] - on[0] - sum(spare), (seconds - sum(longer.values())) * SR
+        if abs(have / want - 1) < 0.006:
+            break
+        tempo *= have / want
+
+    begin = max(0, on[0] - 600)
+    sound, at, parts, moved = [], begin, [], 0
+    for i in range(keep):
+        parts.append((start[first[i]] - begin + moved, min(start[last[i] + 1], on[-1]) - begin + moved))
+        if i < keep - 1:
+            # Nothing is audible here, so a piece can go, or some silence can come in.
+            middle, more = (rest[i][0] + rest[i][1]) // 2, int(longer.get(i, 0) * SR)
+            sound += [audio[at : middle - spare[i] // 2].copy(), np.zeros(more, np.float32)]
+            at, moved = middle + spare[i] - spare[i] // 2, moved + more - spare[i]
+    sound.append(audio[at : on[-1] + 2400].copy())
+    for a, b in zip(sound[::2], sound[2::2]):
+        a[-120:] *= np.linspace(1, 0, 120)
+        b[:120] *= np.linspace(0, 1, 120)
+    sound = np.concatenate(sound)
+    sound = sound * 0.1 / np.sqrt((audio[np.abs(audio) > np.percentile(np.abs(audio), 70)] ** 2).mean())
+    sound[:360] *= np.linspace(0, 1, 360)
+    sound[-1200:] *= np.linspace(1, 0, 1200)
+    return sound, on[0] - begin, tempo, parts
 
 
 def ffmpeg(*args, data=None):
@@ -200,15 +234,13 @@ def main():
     kokoro = Kokoro(str(MODEL / "model.onnx"), str(MODEL / "voices.npz"))
     for name in names:
         track = np.zeros(int(SECONDS * SR), np.float32)
-        free = 0.0
-        for (at, words), (s, lead, long) in zip(LINES, read(kokoro, name)):
-            at = max(at, free + GAP)
+        for at, end, words in TAKES:
+            sound, lead, tempo, parts = read(kokoro, name, end - at, words)
             i = round(at * SR) - lead
-            i, s = max(i, 0), s[max(-i, 0) :]
-            s = s[: len(track) - i]
-            track[i : i + len(s)] += s
-            free = at + long / SR
-            print(f"{name:8s} {at:5.2f} to {free:5.2f}  {words}")
+            track[i : i + len(sound)] += sound[: len(track) - i]
+            print(f"{name}, at {tempo:.2f} of the voice's own speed")
+            for w, (a, b) in zip((w for w in words if isinstance(w, str)), parts):
+                print(f"  {(i + a) / SR:5.2f} to {(i + b) / SR:5.2f}  {w}")
         print(master(track, name))
 
 

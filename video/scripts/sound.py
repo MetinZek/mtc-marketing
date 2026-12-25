@@ -12,8 +12,9 @@ first run and stay in out/sound/kit. Every one has a sync point, the moment in i
 the picture, and a level that sits right next to the others. Only the rocket's engine and the wind
 above the clouds are made here.
 
-Few and quiet: a sound for what the eye follows, none for the rest. The voice comes first, so the
-effects step back while it speaks. The notes are all in C, from the four roles to the logo.
+Few and quiet: a sound for what the eye follows, none for the rest. The voice comes first, and it
+hardly ever stops, so the effects step back a little while it speaks. The notes are all in C, from
+the four roles to the logo.
 """
 import json, re, sys
 from functools import lru_cache
@@ -75,10 +76,10 @@ CUES = [
     (T.turn, "whoosh-medium-soft", -4),
     # Close to the team: a note for every role, going up, and the last one is the button.
     (T.team, "swish-medium", -5, 0.4),
-    *[(T.team + at, f"tone-step-{i + 1}", 4, -0.1) for i, at in enumerate(PICKS)],
+    *[(T.team + at, f"tone-step-{i + 1}", 2, -0.1) for i, at in enumerate(PICKS)],
     *[(T.team + at, "click-toggle-on-soft", -3, 0.2) for at in PICKS],
     (T.team + 94, "click-mouse-firm", 4),
-    (T.team + 97, "tone-step-5", 5),
+    (T.team + 97, "tone-step-5", 4),
     (T.discover, "whoosh-slow-medium", -1, 0, -1),
     # Discover: the call opens.
     (T.discover + 14, "notification-success-pluck", -3, 0.1),
@@ -181,7 +182,7 @@ def engine():
     rng = np.random.default_rng(3)
     fire, turn, end = T.launch + 142, T.end - 70, T.end
     noise = lambda n=2: rng.standard_normal((N, n))
-    loud = curve([(T.launch + 92, 0), (T.launch + 106, 0.1), (fire - 22, 0.12), (fire - 3, 0.3), (fire + 3, 1), (fire + 20, 0.85), (T.clouds + 6, 0.36), (turn, 0.24), (end - 30, 0.4), (end - 16, 0.75), (end - 4, 0.4), (end + 14, 0), (T.total, 0)])
+    loud = curve([(T.launch + 92, 0), (T.launch + 106, 0.1), (fire - 22, 0.12), (fire - 3, 0.3), (fire + 3, 1), (fire + 12, 0.9), (fire + 34, 0.5), (T.clouds + 6, 0.32), (turn, 0.24), (end - 30, 0.4), (end - 16, 0.75), (end - 4, 0.4), (end + 14, 0), (T.total, 0)])
     bright = curve([(0, 0.1), (fire - 4, 0.15), (fire + 4, 1), (fire + 30, 0.7), (T.clouds + 10, 0.25), (turn, 0.2), (end - 18, 0.8), (end + 10, 0.1), (T.total, 0.1)])
     # The flame never burns evenly.
     flicker = 1 + 0.9 * band(noise(1), 3, 14) * np.sqrt(SR / 22)
@@ -235,7 +236,7 @@ def main():
     for name in names:
         voice, _ = sf.read(OUT / f"voice/{name}.wav", always_2d=True)
         voice = np.pad(voice, ((0, max(0, N - len(voice))), (0, 0)))[:N]
-        mix = voice + fx * db(-5 * speaking(voice))[:, None]
+        mix = voice + fx * db(-4 * speaking(voice))[:, None]
         wav = OUT / f"sound/{name}.wav"
         # Loud enough for a phone, and never over the edge.
         raw = ("-f", "f32le", "-ar", str(SR), "-ac", "2")

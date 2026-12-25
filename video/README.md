@@ -71,12 +71,15 @@ python3 -B scripts/sound.py    # the effects, the mix, and out/mtc-promo-<format
 Two steps, under a minute together, and the picture is never touched: the films with sound are
 written next to the silent ones.
 
-- `voice.py` reads the script in one take, starts each line on its scene and mixes it (tone,
-  softer S sounds, even level, a little room). The words, their start times and the two voices (a
-  woman, `heart`, and a man, `michael`) are at the top of the file. They are computer generated, by
-  Kokoro (Apache 2.0, free for commercial work). The script says what the picture does not show;
-  where it leads up to a sound it ends right on it. Any other recording works too: save it as
-  `out/voice/<name>.wav`, on the film's clock, and `sound.py` does the rest.
+- `voice.py` reads the script. She talks all the way through, and everything from the logo to the
+  end is a single reading: lines read one by one sound like a machine that starts over each time.
+  The words are at the top of the file, written to be over their scene at the voice's own speed;
+  commas keep the voice running where a full stop would let it fall. The script finds the tempo that
+  ends each reading on time and shortens the pauses to a breath, so after a change of words look at
+  the times it prints. The woman (`heart`) is the one in the film. A man (`michael`) is there too,
+  but he is slower and has to hurry with these words.
+  They are computer generated, by Kokoro (Apache 2.0, free for commercial work). Any other recording
+  works as well: save it as `out/voice/<name>.wav`, on the film's clock, and `sound.py` does the rest.
 - `sound.py` puts an effect on every move that matters, from
   [SFX Kit](https://www.npmjs.com/package/@fastmotion/sfx) by Wyzowl (320 studio recordings, CC0).
   `CUES` lists them by scene, on the clock of `time.ts`. The effects step back while the voice
