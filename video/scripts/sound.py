@@ -16,8 +16,8 @@ Few and quiet: a sound for what the eye follows, none for the rest. The voice co
 hardly ever stops, so the effects step back a little while it speaks. The notes are all in C, from
 the four roles to the logo.
 
-The music is out/sound/music.wav, from music.py, far behind: she stands about 14 dB over it. It comes
-up a little where she takes a breath, and that is where the logo is and where the film ends.
+The music is out/sound/music.wav, from music.py, a beat that is felt more than heard: she stands about
+19 dB over it (300 to 4000 Hz). It comes up a little where she takes a breath.
 """
 import json, re, sys
 from functools import lru_cache
@@ -32,7 +32,7 @@ from voice import OUT, SECONDS, fetch, ffmpeg
 SR, FPS = 48000, 60
 N = int(SECONDS * SR)
 KIT = OUT / "sound/kit"
-MUSIC = -6.5, -3  # dB: how loud the music is, and how much further down while she speaks
+MUSIC = -8.5, -3  # dB: how loud the music is, and how much further down while she speaks
 
 # The film's own clock.
 T = SimpleNamespace(**{k: int(v) for k, v in re.findall(r"^  (\w+): (\d+),", (OUT.parent / "src/film/time.ts").read_text(), re.M)})

@@ -6,7 +6,7 @@ the frame number.
 
 ## The promo film (`src/film`)
 
-The hiring story, animated: 32.5 seconds, with a voice, light music and sound effects. Every scene change sits on a
+The hiring story, animated: 32.5 seconds, with a voice, a fast beat and sound effects. Every scene change sits on a
 quarter-second grid, so a track at 120 BPM lines up.
 
 - `MTC-Film-16x9`: 1920 × 1080, 60 fps
@@ -64,7 +64,6 @@ those film frames again and keeps the rest from `out/film`.
 
 ```bash
 pip install kokoro-onnx onnx numpy scipy soundfile
-apt install fluidsynth musescore-general-soundfont
 python3 -B scripts/voice.py    # the voice: out/voice/<voice>.wav
 python3 -B scripts/music.py    # the music: out/sound/music.wav
 python3 -B scripts/sound.py    # the effects, the mix, and out/mtc-promo-<format>-<voice>.mp4
@@ -84,18 +83,22 @@ written next to the silent ones.
   there too, but he is slower and has to hurry with these words.
   They are computer generated, by Kokoro (Apache 2.0, free for commercial work). Any other recording
   works as well: save it as `out/voice/<name>.wav`, on the film's clock, and `sound.py` does the rest.
-- `music.py` is the score, written for this film, so nobody else has a right in it: a warm pad, soft
-  piano, a light pulse, strings on the way up. The client's example video has the same kind of calm
-  bed under its speaker. `CHORDS` and the small functions under it are the notes, on the seconds of
-  the film; its first beat is the logo, and the four notes of the chairs come back at the end and
-  land on the last click. `PLAYERS` is the mixing desk. The instruments are free for commercial work
-  ([MuseScore General](https://packages.ubuntu.com/noble/musescore-general-soundfont), MIT, and two
-  [Sonic Pi](https://www.npmjs.com/package/supersonic-scsynth-samples) samples, CC0).
+- `music.py` is the beat, written for this film, so nobody else has a right in it: drums, claps and
+  one low note, fast and without a melody. (A calm score with piano and strings came first, and the
+  client turned it down: he wants pace, something that fits the cuts, and not much of it.) `SCORE` is
+  the whole beat as text, two seconds a line and a sixteenth a step, on the seconds of the film. Every
+  scene starts on a hit, a short fill runs into the cut, and the beat steps back for the click, the
+  tap and the rocket. Over the four chairs it follows the chairs (`HOOK`). `KIT` is the mixing desk.
+  The drums are single hits from
+  [Sonic Pi](https://www.npmjs.com/package/supersonic-scsynth-samples) (CC0), the clap, the bass and
+  the risers are made in the script. No loops out of a library: platforms recognise those and may
+  take the film for somebody else's song.
 - `sound.py` puts an effect on every move that matters, from
   [SFX Kit](https://www.npmjs.com/package/@fastmotion/sfx) by Wyzowl (320 studio recordings, CC0).
   `CUES` lists them by scene, on the clock of `time.ts`. The effects step back while the voice
-  speaks. The notes are all in C, and -14.5 LUFS is right for a phone. The music lies about 14 dB
-  under the voice; `MUSIC` makes all of it louder or softer.
+  speaks. The notes are all in C, and -14.5 LUFS is right for a phone. The music lies about 19 dB
+  under the voice; `MUSIC` makes all of it louder or softer. Any other track works too: save it as
+  `out/sound/music.wav` (48 kHz, stereo, as long as the film, about -20 LUFS).
 
 The four chairs are cut out of the client's photo, each with its shadow, by
 `python3 scripts/chairs.py <folder with the photos>` (needs Pillow and NumPy).
