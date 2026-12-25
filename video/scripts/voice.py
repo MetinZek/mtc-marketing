@@ -28,7 +28,12 @@ VOICES = {"heart": "af_heart", "michael": "am_michael"}
 
 # Every voice comes with 510 readings, from lively to calm. These are calm, and their sentences come
 # down at the end.
-READING = {"heart": 330, "michael": 250}
+READING = {"heart": 400, "michael": 250}
+
+# A voice is two things: its colour and its way of speaking. The colour is always her own. Part of the
+# way of speaking comes from two others, for more life in the melody and a firm end on every sentence:
+# that is what sounds glad and sure.
+MANNER = {"heart": {"af_bella": 0.35, "af_sarah": 0.35}}
 
 # What brings each voice close to a warm, natural tone: centre in Hz, width in octaves, dB.
 TONE = {
@@ -47,18 +52,20 @@ TAKES = [
         "You've got a business to grow and four empty seats to fill,",
         "and two hundred applicants later, hiring is a full-time job.",
         None,
-        "Meet MTC, one team that does it all, and it's just one click away.",
+        "Meet MTC, one team that does it all, just one click away.",
     ]),
     (7.10, 32.05, [
         "Meet MTC,",
-        "one team that does it all, and it's just one click away.",
-        "First we hop on a call and really get to know your business,",
-        "then we build a clear plan, step by step,",
-        "and then we create it all, and you don't lift a finger.",
-        "Posts that stop the scroll and start a real conversation,",
-        "a website that goes live and helps you take off,",
+        "one team that does it all, just one click away.",
+        0.15,  # the click, and into the button
+        "We start with a call to learn what makes your business great,",
+        "turn that into a clear plan, step by step,",
+        "and bring it to life while you do what you do best.",
+        0.1,  # into the picture of the post
+        "From the post that makes people stop scrolling to the website that makes them stay,",
+        "it all works together to help you take off.",
         0.1,  # the rocket fires
-        "everything you need, from one team that has your back.",
+        "Everything you need, from one team that has your back.",
         "So hire less,",
         "grow more,",
         "and start your project with MTC.",
@@ -108,11 +115,16 @@ def speak(kokoro, voice, sounds, tempo):
     """The model reads: its sound, and where in it every single letter begins."""
     ids = kokoro.tokenizer.tokenize(sounds)
     assert len(ids) == len(sounds) <= 510
+    style = kokoro.voices[VOICES[voice]][READING[voice]].copy()
+    others = MANNER.get(voice, {})
+    style[:, 128:] *= 1 - sum(others.values())
+    for other, much in others.items():
+        style[:, 128:] += much * kokoro.voices[other][READING[voice]][:, 128:]
     audio, length = kokoro.sess.run(
         None,
         {
             "input_ids": np.array([[0, *ids, 0]], np.int64),
-            "style": kokoro.voices[VOICES[voice]][READING[voice]].astype(np.float32),
+            "style": style.astype(np.float32),
             "speed": np.array([tempo], np.float32),
         },
     )
@@ -138,7 +150,7 @@ def read(kokoro, voice, seconds, words):
     first = [next(i for i in spoken if i >= at) for at in (0, *ends[:-1])]
     last = [[i for i in spoken if i < at][-1] for at in ends]
 
-    tempo = 1.0
+    tempo = 0.98
     for _ in range(4):
         audio, start = speak(kokoro, voice, sounds, tempo)
         heard = rms(audio, 120) > np.percentile(rms(audio, 120), 95) * 0.03
@@ -161,7 +173,7 @@ def read(kokoro, voice, seconds, words):
     sound, at, parts, moved = [], begin, [], 0
     for i in range(keep):
         parts.append((start[first[i]] - begin + moved, min(start[last[i] + 1], on[-1]) - begin + moved))
-        if i < keep - 1:
+        if i < keep - 1 and (spare[i] or i in longer):
             # Nothing is audible here, so a piece can go, or some silence can come in.
             middle, more = (rest[i][0] + rest[i][1]) // 2, int(longer.get(i, 0) * SR)
             sound += [audio[at : middle - spare[i] // 2].copy(), np.zeros(more, np.float32)]

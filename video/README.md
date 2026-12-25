@@ -76,8 +76,10 @@ written next to the silent ones.
   The words are at the top of the file, written to be over their scene at the voice's own speed;
   commas keep the voice running where a full stop would let it fall. The script finds the tempo that
   ends each reading on time and shortens the pauses to a breath, so after a change of words look at
-  the times it prints. The woman (`heart`) is the one in the film. A man (`michael`) is there too,
-  but he is slower and has to hurry with these words.
+  the times it prints. The woman (`heart`) is the one in the film: her own colour, and a way of
+  speaking (`MANNER`) mixed from three voices, livelier and with a firm end on every sentence. The
+  click, the tap on the post and the rocket each fall into a pause of hers. A man (`michael`) is
+  there too, but he is slower and has to hurry with these words.
   They are computer generated, by Kokoro (Apache 2.0, free for commercial work). Any other recording
   works as well: save it as `out/voice/<name>.wav`, on the film's clock, and `sound.py` does the rest.
 - `sound.py` puts an effect on every move that matters, from
