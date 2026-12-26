@@ -162,7 +162,7 @@ gone, and what stands in the film is built here: 20 seconds, 1080 × 1920, 60 fp
 | Seconds | What happens |
 | --- | --- |
 | 0–3 | A carton comes down turning and stands. "A marketplace for the whole Balkans." Yellow tape closes it: "package" |
-| 3–4 | The camera swings to the corner of the carton, where a cube is a hexagon. It multiplies, and is a "honeycomb" with a wave going through it |
+| 3–4 | The yellow of the tape spreads over the carton and the camera swings to its corner, where a cube is a hexagon. It multiplies, and is a "honeycomb" with a wave going through it |
 | 4–6 | One cell is left. Its top is a head and its sides are wings: "bee". It turns round and is a speech bubble: "chat" |
 | 6–8 | "Four ideas." stand behind each other, slide together along the construction lines, and are "One logo." |
 | 8–10 | The camera dives into the yellow. A block turns: "#FDBF0F", "Aa", "#231F20" |
@@ -183,7 +183,11 @@ node scripts/bee3d.mjs               # out/bee3d-9x16.mp4, about half an hour
 node scripts/bee3d.mjs --look=0-480/8 --scale=0.25     # a sheet of frames, in seconds
 node scripts/bee3d.mjs --redo=840-920                  # after an edit: only these frames
 python3 -B scripts/bee3d_sound.py    # out/bee3d-9x16-sound.mp4, the picture untouched
+python3 -B scripts/pops.py out/bee3d-9x16.mp4 --calm   # what appears or vanishes in one frame
 ```
+
+The last one is worth a run after every render, for any of the films. The client sees every pop, and
+in a sheet of stills there are none.
 
 `clock.ts` holds the film's clock and every moment at which something arrives. The film is at 120 beats
 a minute, a beat is 30 frames, and `bee3d_sound.py` plays a drum on each of those moments. The air

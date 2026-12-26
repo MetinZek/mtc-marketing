@@ -68,6 +68,11 @@ const ROOM = /* glsl */ `
     a += lamp(r, vec3(0.0, 1.0, 0.0), vec3(1.0, 0.0, 0.0), vec2(1.1, 0.7), s) * 1.5 * dim;
     a += smoothstep(-0.02 + s * 0.3, -0.45 - s * 0.3, r.y) * 0.75 * base;
     return a;
+  }
+  // What a pane of glass adds to the picture behind it, seen along v.
+  vec3 glass(vec3 v, vec3 n) {
+    float f = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
+    return vec3(room(uRoom * reflect(-v, n), 0.12, 0.1) * (0.04 + 0.84 * f) * 0.3);
   }`;
 
 export type Look = {
@@ -134,6 +139,7 @@ export const paint = (look: Look) => {
       uOpacity: { value: look.opacity ?? 1 },
       uMap: { value: look.map ?? white },
       uReveal: { value: 1 },
+      uShine: { value: 0 },
       uGrain: { value: look.grain ?? white },
       uGrainK: { value: new THREE.Vector4(1 / (look.grainSize ?? 512), look.grain ? (look.grainDepth ?? 0.3) : 0, look.grain ? (look.bump ?? 0) : 0, look.additive ? 1 : 0) },
     },
@@ -149,7 +155,7 @@ export const paint = (look: Look) => {
       precision highp float;
       in vec3 vW; in vec3 vN; in vec2 vUv; in vec3 vP; in vec3 vO;
       out vec4 o;
-      uniform vec3 uColor; uniform float uRough; uniform float uGloss; uniform float uMetal; uniform float uWalls; uniform float uFlat; uniform float uOpacity; uniform float uReveal;
+      uniform vec3 uColor; uniform float uRough; uniform float uGloss; uniform float uMetal; uniform float uWalls; uniform float uFlat; uniform float uOpacity; uniform float uReveal; uniform float uShine;
       uniform sampler2D uMap; uniform sampler2D uGrain; uniform vec4 uGrainK; uniform vec3 uEye; uniform mat3 uRoom;
       ${LIGHT}
       ${ROOM}
@@ -191,6 +197,7 @@ export const paint = (look: Look) => {
           c += s * (f0 + (max(vec3(1.0 - uRough), f0) - f0) * f) * mix(uGloss, 1.0, uMetal);
         }
         c = mix(c, albedo, uFlat);
+        if (uShine > 0.0) c += uShine * glass(normalize(uEye - vW), n);
         o = vec4(c, uGrainK.w > 0.5 ? 1.0 : alpha);
         if (uGrainK.w > 0.5) o.rgb *= alpha;
       }`,

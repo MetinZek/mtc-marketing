@@ -21,6 +21,9 @@ const GAP = 1.05;
 /** The frame on which the cartons and the cells are the same picture. */
 const SWAP = T.honeycomb + 10;
 
+/** Quicker and quicker, down to nothing. */
+const away = (t: number) => t * t;
+
 const satin = (color: string) => paint({ color, rough: 0.32, gloss: 0.85, walls: 0.4 });
 const at = (m: THREE.Object3D, x: number, y: number, z: number) => (m.position.set(x, y, z), m);
 
@@ -40,6 +43,7 @@ export const origin = (studio: Studio) => {
 
   // The carton. It turns around its middle.
   const box = carton(A, A, A, KRAFT, YELLOW);
+  box.tape.material.transparent = true;
   const pivot = new THREE.Group();
   box.group.position.y = -A / 2;
   pivot.add(box.group);
@@ -148,7 +152,7 @@ export const origin = (studio: Studio) => {
     const push = move(f, T.yellow - 7, 46);
     let size = lerp(lerp(0.95, 1.03, slow), 0.246, swing);
     size = zoom(size, 0.9, near);
-    size = lerp(size, 0.53, apart);
+    size = lerp(size, 0.518, apart);
     size *= 1 + 0.05 * ease(f, T.logo, T.yellow - 14, EZ.inOut);
     size = zoom(size, 42, push);
     // The middle of the picture while there is no title, the middle of the stage under one.
@@ -173,22 +177,23 @@ export const origin = (studio: Studio) => {
     studioFloor.position.y = -2 * A * GAP * move(f, T.honeycomb - 8, 44) * 1.2;
     studioFloor.material.uniforms.uFade.value = 1 - ease(f, T.honeycomb - 20, T.honeycomb - 4, EZ.soft);
     const even = ease(f, T.honeycomb - 8, SWAP - 1, EZ.soft);
-    const ink = (m: Paint, ring: number) => {
-      const c = ease(f, T.honeycomb - 18 + ring * 3, T.honeycomb - 2 + ring * 3, EZ.soft);
+    // The yellow of the tape spreads over the carton. Only then do the neighbours come out of it.
+    const c = ease(f, T.honeycomb - 37, T.honeycomb - 21, EZ.soft);
+    const ink = (m: Paint) => {
       (m.uniforms.uColor.value as THREE.Color).copy(plain).lerp(yellow, c);
       m.uniforms.uGrainK.value.y = 0.42 * (1 - c);
       m.uniforms.uGrainK.value.z = 0.5 * (1 - c);
       flat(m, even);
     };
-    ink(box.body.material, 0);
-    flat(box.tape.material, even);
-    box.seam.visible = studio.chance > even;
+    ink(box.body.material);
+    box.tape.material.uniforms.uOpacity.value = 1 - c;
+    box.seam.visible = f < HITS.tape + 10; // from here on the tape lies over it
     const apartBy = (ring: number) => move(f, T.honeycomb - 10 + ring * 4, 44);
-    for (const c of crates) {
-      const out = apartBy(c.ring);
-      c.m.visible = cartons && out > 0.012;
-      c.m.position.copy(c.off).multiplyScalar(out).add(mid);
-      ink(c.m.material, c.ring);
+    for (const next of crates) {
+      const out = apartBy(next.ring);
+      next.m.visible = cartons && out > 0.0004;
+      next.m.position.copy(next.off).multiplyScalar(out).add(mid);
+      ink(next.m.material);
     }
 
     // ---- the honeycomb, and a wave through it
@@ -196,13 +201,13 @@ export const origin = (studio: Studio) => {
     front.visible = facing;
     if (!facing) return;
     for (const c of comb) {
-      const gone = c.ring ? ease(f, T.bee - 20 + (2 - c.ring) * 4, T.bee + 2 + (2 - c.ring) * 4, EZ.go) : 0;
+      const gone = c.ring ? ease(f, T.bee - 20 + (2 - c.ring) * 4, T.bee + 2 + (2 - c.ring) * 4, away) : 0;
       let up = 0;
       for (const start of [HITS.wave[0], HITS.wave[2]]) up += Math.exp(-(((f - start - c.ring * 7.5) / 7) ** 2));
       // They take over from the cartons where those are, and as large: the gaps open from there.
       const out = apartBy(c.ring);
       c.m.position.set(c.flat.x * out, c.flat.y * out, up * 62 - gone * 700);
-      c.m.scale.setScalar(Math.max(0.001, 1 - gone * 0.9) * lerp(1 / 0.985, 1, ease(f, SWAP, SWAP + 12, EZ.soft)));
+      c.m.scale.setScalar(Math.max(0.001, 1 - gone) * lerp(1 / 0.985, 1, ease(f, SWAP, SWAP + 12, EZ.soft)));
       c.m.visible = c.ring ? gone < 0.99 : studio.chance > ease(f, T.bee - 12, T.bee + 2, EZ.soft);
       flat(c.m.material, 1 - ease(f, SWAP, SWAP + 12, EZ.soft));
       if (!c.ring) c.m.position.z -= ease(f, T.bee - 12, T.bee + 2) * 40;
@@ -229,24 +234,26 @@ export const origin = (studio: Studio) => {
     const show = land(f, HITS.flip + 4, 26);
     const wide = apart * lerp(1, 1.04, ease(f, T.ideas, T.logo - 14, EZ.inOut));
     stack.rotation.set(wide * 13 * DEG, (180 - round) * DEG - wide * 54 * DEG + swell(f, T.logo + 4, T.yellow + 20) * -13 * DEG, 0, "XYZ");
-    const joined = ease(f, T.logo - 24, T.logo - 2, EZ.soft);
     chat.position.set(lerp(-26, 0, show), lerp(30, 0, show), -236 * wide);
     chat.scale.setScalar(lerp(0.8, 1, show));
     cell.position.z = lerp(17, -8, ease(f, T.ideas - 14, T.ideas + 10)) - 78 * wide;
     cube.position.z = -4 + 80 * wide;
     top.position.z = 240 * wide;
-    top.visible = cube.visible = f > T.ideas - 16;
-    cell.visible = joined < 1 || wide > 0.02;
+    top.visible = cube.visible = f > T.ideas - 24;
+    // Coming back, the honeycomb takes on the yellow of the plate it sinks into.
+    (cell.material.uniforms.uColor.value as THREE.Color).copy(dark).lerp(yellow, f > T.ideas + 30 ? 1 - ease(wide, 0.1, 0.62, EZ.inOut) : 0);
+    cell.visible = f < T.logo || wide > 0.02;
     dots.forEach((d, i) => {
-      const s = land(f, HITS.dots[i] - 3, 20) * (1 - ease(f, 342 + i * 3, 354 + i * 3, EZ.go));
+      const s = land(f, HITS.dots[i] - 3, 20) * (1 - ease(f, 338 + i * 3, 354 + i * 3, away));
       d.visible = s > 0.01;
       d.scale.setScalar(Math.max(0.001, s));
-      d.position.z = 27 + 5 * swell(f, HITS.dots[i], HITS.dots[i] + 24);
+      d.position.z = 27 + 240 * wide + 5 * swell(f, HITS.dots[i], HITS.dots[i] + 24);
     });
     const plainLight = ease(f, T.yellow - 12, T.yellow - 2, EZ.soft);
     for (const m of [chat, cell, cube, top]) flat(m.material, plainLight);
-    wall.visible = f > T.bee && f < T.yellow - 4;
-    wall.material.uniforms.uFade.value = 0.5 * ease(f, T.bee, T.bee + 24) * (1 - ease(f, T.yellow - 20, T.yellow - 8));
+    // The wall comes when the last cell has gone: they leave through the place where it stands.
+    wall.visible = f > T.bee + 6 && f < T.yellow - 4;
+    wall.material.uniforms.uFade.value = 0.5 * ease(f, T.bee + 6, T.bee + 28) * (1 - ease(f, T.yellow - 20, T.yellow - 8));
     lines(f, cl(wide));
   };
 };

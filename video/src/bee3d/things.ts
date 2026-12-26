@@ -237,18 +237,21 @@ export const phone = () => {
     }
     const mesh = solid(geo, m, false);
     mesh.position.set((l + r) / 2 - 393 / 2, 852 / 2 - (t + b) / 2, whole ? 0 : 0.5);
-    mesh.renderOrder = 10 + i;
+    mesh.renderOrder = whole ? 10 : 20 + i;
     layers[name] = mesh;
     screen.add(mesh);
   });
   const island = solid(sheet([slab(125, 36.5, 18.2, 2, 14)]), paint({ color: "#000000", flat: 1, opacity: 1 }), false);
   island.position.set(0, 852 / 2 - 29.7, 0.7);
-  island.renderOrder = 60;
+  island.renderOrder = 12;
   screen.add(island);
-  // What the glass in front of the picture reflects.
-  const shine = solid(sheet([slab(w - 13, h - 13, 77, 2.45, 26)]), paint({ color: "#000000", rough: 0.12, gloss: 0.3, walls: 0.1, additive: true }), false);
+  // What the glass in front of the picture reflects. The parts that fly are drawn after it, and
+  // take on their own share of it (uShine) as they sink into the glass.
+  const shine = solid(sheet([slab(w - 13, h - 13, 77, 2.45, 26)]), paint({ color: "#000000", flat: 1, additive: true }), false);
+  shine.material.uniforms.uShine.value = 1;
+  shine.material.depthWrite = false;
   shine.position.z = 1.1;
-  shine.renderOrder = 61;
+  shine.renderOrder = 13;
   screen.add(shine);
   return { group: g, screen, layers, island, shine };
 };

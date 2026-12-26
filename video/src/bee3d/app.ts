@@ -80,9 +80,10 @@ export const app = (studio: Studio) => {
     studio.shot = {
       at: [0, lerp(lerp(middle, 446, near), 440, wide), 0],
       turn: look(lerp(lerp(0, -7, near) + 15 * hold * near, -9, wide) + 16 * pile * wide, lerp(lerp(0, 5, back), 9, near) + 3 * wide),
-      zoom: lerp(lerp(zoom(3.05, 1.0, back) * (1 + 0.035 * drift), 1.0, near) * (1 + 0.03 * hold), 0.71, wide),
+      // The parcel in front ends 350 above the edge of the picture, the pile 150 beside it.
+      zoom: lerp(lerp(zoom(3.05, 1.0, back) * (1 + 0.035 * drift), 0.955, near) * (1 + 0.02 * hold), 0.66, wide),
       fov: 26,
-      cy: lerp(960, 1040, back),
+      cy: lerp(lerp(960, 1040, back), 1026, near),
     };
     studio.reach = lerp(820, 1000, wide);
     studio.stage = [...studio.shot.at];
@@ -97,13 +98,16 @@ export const app = (studio: Studio) => {
     const home = once > 0.5 || (turned > 90 && turned < 270);
     dark.visible = f < T.app + 14;
     dark.material.uniforms.uOpacity.value = 1 - ease(f, T.app - 8, T.app + 12, EZ.soft);
+    p.shine.visible = f > T.app - 8.5; // with the first movement: the dark before it is exact
     p.layers["login-base"].visible = !home;
     p.layers["home-base"].visible = home;
     const lay = (n: Layer, t: number, from: number, to: number, o: number) => {
       const m = p.layers[n];
+      const above = lerp(from, to, t);
       m.visible = o > 0.003;
-      m.position.z = rest[n] + lerp(from, to, t);
+      m.position.z = rest[n] + above;
       m.material.uniforms.uOpacity.value = o;
+      m.material.uniforms.uShine.value = 1 - ease(above, 0, 44);
       return m;
     };
     LOGIN.forEach((n, i) => {
