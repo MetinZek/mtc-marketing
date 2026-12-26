@@ -75,14 +75,18 @@ const LAYERS = {
     [0, 0, W, H],
     box(0, 0, W, H, 0, "#09090b") +
       status +
-      `<rect x="170" y="328.4" width="19" height="6.2" rx="3.1" fill="#FCE84A"/><circle cx="196.2" cy="331.5" r="3.2" fill="#9b9c9f"/><circle cx="206.4" cy="331.5" r="3.2" fill="#9b9c9f"/><circle cx="216.6" cy="331.5" r="3.2" fill="#9b9c9f"/>` +
-      story(4) +
       `<path d="M0 ${H} V487 Q0 463.5 24 463.5 H369 Q393 463.5 393 487 V${H}Z" fill="#fff"/>` +
       text("Shop By Category", 14.5, 516, 143.5, "#1b1b1d", 600) +
       text("See All", 331, 515, 42, "#4b4b4d") +
       tile(14.5, 86) + tile(106, 86.5) + tile(197.5, 87.5) + tile(289.5, 87.5) +
       picture("categories", 10, 538, 383, 64, `<path d="M22 556H90V597H62L44 591L22 583ZM120 550H170V601H120ZM205 550H285V601H205ZM298 552H366V598H298Z"/>`),
   ],
+  // These two never leave the glass: the last story is cut by the edge of the screen.
+  "home-pager": [
+    [164, 322, 226, 341],
+    `<rect x="170" y="328.4" width="19" height="6.2" rx="3.1" fill="#FCE84A"/><circle cx="196.2" cy="331.5" r="3.2" fill="#9b9c9f"/><circle cx="206.4" cy="331.5" r="3.2" fill="#9b9c9f"/><circle cx="216.6" cy="331.5" r="3.2" fill="#9b9c9f"/>`,
+  ],
+  "home-story4": [[341, 347, W, 447], story(4)],
   "home-head": [
     [8, 80, 385, 144],
     mark(16.8, 89, 45.6) +

@@ -10,6 +10,8 @@ export const SCREENS = {
  "login-phone": [12, 552, 381, 620],
  "login-foot": [88, 712, 305, 830],
  "home-base": [0, 0, 393, 852],
+ "home-pager": [164, 322, 226, 341],
+ "home-story4": [341, 347, 393, 447],
  "home-head": [8, 80, 385, 144],
  "home-search": [6, 148, 386, 211],
  "home-banner": [5, 209, 388, 324],

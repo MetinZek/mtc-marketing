@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { DARK, YELLOW } from "../balkanbee/logo";
 import { HITS, T } from "./clock";
 import { DEG, ease, EZ, lerp, move, swell, zoom } from "./motion";
-import { place, outline, sheet } from "./shapes";
+import { place, outline, sheet, slab } from "./shapes";
 import type { Layer } from "./screens";
 import { look, paint, type Studio } from "./studio";
 import { board, carton, KRAFT, PHONE, phone, print, printed } from "./things";
@@ -43,8 +43,8 @@ export const app = (studio: Studio) => {
   studio.scene.add(world);
   const p = phone();
   world.add(p.group);
-  // The dark of the block, until the screen has its own.
-  const dark = new THREE.Mesh(new THREE.PlaneGeometry(393, 852), paint({ color: DARK, flat: 1, opacity: 1 }));
+  // The dark of the block, until the screen has its own. It has the screen's round corners.
+  const dark = new THREE.Mesh(sheet([slab(393, 852, 66, 2.45, 26)]), paint({ color: DARK, flat: 1, opacity: 1 }));
   dark.position.z = 0.3;
   dark.renderOrder = 11;
   p.screen.add(dark);
@@ -121,6 +121,9 @@ export const app = (studio: Studio) => {
       const come = move(f, hit - 8, 40);
       lay(n, come, 380, FLOAT[i] * (1 - shut), home ? ease(f, hit - 9, hit + 2, EZ.soft) : 0);
     });
+    // The dots under the banner and the story at the edge stay on the glass, and follow the rest.
+    lay("home-pager", 1, 0, 0, home ? ease(f, HITS.layers[2], HITS.layers[2] + 14, EZ.soft) : 0);
+    lay("home-story4", 1, 0, 0, home ? ease(f, HITS.layers[6] - 2, HITS.layers[6] + 12, EZ.soft) : 0);
 
     // ---- the parcels
     const slide = move(f, HITS.spin - 13, 46);

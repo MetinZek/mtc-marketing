@@ -86,9 +86,9 @@ RISES = [
 
 # Frame, sound, dB up or down.
 CUES = [
-    (T.logo, "impact-deep-soft", 1),
-    (HITS.mark, "impact-deep-soft", 3),
-    (HITS.ours, "impact-deep-soft", 1),
+    (T.logo, "impact-deep-soft", -1),
+    (HITS.mark, "impact-deep-soft", 0),
+    (HITS.ours, "impact-deep-soft", -1),
 ]
 BEAT = -20  # LUFS
 FILM = -17.5
