@@ -1,7 +1,8 @@
-// Renders the promo film with real motion blur.
+// Renders the promo film, or the BalkanBee film, with real motion blur.
 //
 //   node scripts/film.mjs                    out/mtc-promo-16x9.mp4 and out/mtc-promo-9x16.mp4
 //   node scripts/film.mjs --ids=9x16         one format
+//   node scripts/film.mjs --ids=balkanbee    out/balkanbee-9x16.mp4
 //   node scripts/film.mjs --redo=840-920     after an edit: draw only these film frames again
 //
 // A camera's shutter stays open for half of every frame. That half is sampled here: a frame
@@ -17,6 +18,12 @@ import { renderFrames, selectComposition } from "@remotion/renderer";
 
 const BROWSER = "/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell";
 const FPS = 60;
+/** What can be rendered here: the composition, and the file it goes to. */
+const FILMS = {
+  "16x9": { id: "MTC-Film-16x9", out: "out/mtc-promo-16x9.mp4" },
+  "9x16": { id: "MTC-Film-9x16", out: "out/mtc-promo-9x16.mp4" },
+  balkanbee: { id: "BalkanBee-9x16", out: "out/balkanbee-9x16.mp4" },
+};
 /** From which pace on a frame needs how many samples, so that they never show as steps. */
 const SAMPLES = [
   [20, 48],
@@ -130,7 +137,7 @@ console.log("bundling");
 const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts") });
 
 const film = async (format, concurrency) => {
-  const id = `MTC-Film-${format}`;
+  const { id, out } = FILMS[format];
   const dir = path.resolve("out/film", format);
   fs.mkdirSync(dir, { recursive: true });
   const { durationInFrames: total, width, height } = await selectComposition({ serveUrl, id, inputProps: {}, browserExecutable: BROWSER });
@@ -169,7 +176,6 @@ const film = async (format, concurrency) => {
   fs.rmSync(roll, { recursive: true, force: true });
   fs.mkdirSync(roll);
   samples.flat().forEach((t, i) => fs.symlinkSync(path.join("..", file(t)), path.join(roll, `${String(i).padStart(5, "0")}.jpeg`)));
-  const out = `out/mtc-promo-${format}.mp4`;
   await develop(roll, counts, width, height, concurrency, out);
   console.log(`${format}: ${out}`);
 };

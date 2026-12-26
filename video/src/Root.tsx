@@ -10,14 +10,19 @@ import { Story } from "./design/story/Story";
 import { Film } from "./film/Film";
 import { Materials, NAMES, ROOM, Screens, Stills } from "./film/Materials";
 import { T } from "./film/time";
+import { BalkanBee } from "./balkanbee/BalkanBee";
+import { T as BEE } from "./balkanbee/time";
 
 const filmLength = ({ props }: { props: { times?: number[] } }) => ({ durationInFrames: props.times?.length ?? T.total });
+const beeLength = ({ props }: { props: { times?: number[] } }) => ({ durationInFrames: props.times?.length ?? BEE.total });
 
 export const Root: React.FC = () => (
   <>
     {/* The promo film: the approved storyboard, animated on the client's photos. */}
     <Composition id="MTC-Film-16x9" component={Film} calculateMetadata={filmLength} durationInFrames={T.total} fps={60} width={1920} height={1080} />
     <Composition id="MTC-Film-9x16" component={Film} calculateMetadata={filmLength} durationInFrames={T.total} fps={60} width={1080} height={1920} />
+    {/* How we made BalkanBee: a client case for social media. */}
+    <Composition id="BalkanBee-9x16" component={BalkanBee} calculateMetadata={beeLength} durationInFrames={BEE.total} fps={60} width={1080} height={1920} />
     {/* The film taken apart, one piece a frame, its photos with a screen in them, and its frames without the hand (scripts/materials.mjs). */}
     <Composition id="MTC-Materials" component={Materials} durationInFrames={NAMES.length} fps={60} width={ROOM.w} height={ROOM.h} defaultProps={{ names: NAMES }} />
     <Composition id="MTC-Screens-16x9" component={Screens} durationInFrames={2} fps={60} width={1672} height={941} />

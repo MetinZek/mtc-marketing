@@ -122,6 +122,37 @@ button as CSS), is in the project's files under `mtc-promo-video/materialet`. Tw
 were made once, by hand, outside this repo: the loose chairs at four times the photo's size and
 the emojis at 1024 px (`--public` draws with those, `--extra` adds them).
 
+## The BalkanBee film (`src/balkanbee`)
+
+How we made a client's brand, in 20 seconds, for Reels, Facebook and LinkedIn: `BalkanBee-9x16`,
+1080 × 1920, 60 fps, with a quiet beat and four soft sounds, no voice.
+
+| Scene | Seconds | What happens |
+| --- | --- | --- |
+| `Ideas` | 0–2 | "A marketplace for the whole Balkans." Its full stop is a small yellow cell |
+| | 2–6 | The full stop grows into the first idea. Package, honeycomb, bee and chat make room for one another, so the picture is symmetrical at any moment |
+| | 6–8.5 | All four have the same outline: they fall together, turn into the construction drawing and get their colours. "Four ideas. One logo." |
+| | 8.5–10.5 | The logo's yellow fills the frame, then the dark comes out of the symbol, then yellow again: "#FDBF0F", "#231F20", "Aa" |
+| `Shown` | 10.5–14 | The yellow draws in to a card, and the phone comes up in it: "Then we designed the app." |
+| | 14–17 | The same card, one picture pushing out the last: "Built for trade." |
+| `End` | 17–20 | The app's icon on the watch opens, and its logo comes to its place. "Brand by MTC", and our logo last |
+
+What the client asked for, and what holds for any change: white is the main colour and yellow the
+accent; one idea a scene; everything stays 150 px off the sides, 250 px off the top and 350 px off the
+bottom; a soft fade, a small rise and a light blur, never a bounce; a moment of calm, then a quick move
+that lands softly. The logo's paths in `logo.ts` are the brand's own and stay untouched. The app is
+only shown on the pictures we have of it, and the film says that we *designed* it: who programmed it
+was never confirmed. No numbers and no "biggest marketplace" either.
+
+```bash
+python3 -B scripts/balkanbee.py                # photos, phone, lettering: public/balkanbee and type.ts
+node scripts/film.mjs --ids=balkanbee          # out/balkanbee-9x16.mp4, about six minutes
+python3 -B scripts/balkanbee_sound.py          # out/balkanbee-9x16-sound.mp4, the picture untouched
+```
+
+The words are outlines (TeX Gyre Adventor, the free look-alike of the brand's ITC Avant Garde), so to
+change one, change it in `LINES` of the first script and run it again.
+
 ## Storyboard (`src/design/story`)
 
 The promo film, designed before it was animated: ten beats in MTC's own look (white
