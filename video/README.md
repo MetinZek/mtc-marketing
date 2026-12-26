@@ -153,6 +153,46 @@ python3 -B scripts/balkanbee_sound.py          # out/balkanbee-9x16-sound.mp4, t
 The words are outlines (TeX Gyre Adventor, the free look-alike of the brand's ITC Avant Garde), so to
 change one, change it in `LINES` of the first script and run it again.
 
+## The BalkanBee film in 3D (`src/bee3d`)
+
+The second take on the same story, after the client saw the first: he wanted things to move in space,
+the music to fit what moves, and of all the mockups he only liked the watch. So the other pictures are
+gone, and what stands in the film is built here: 20 seconds, 1080 × 1920, 60 fps.
+
+| Seconds | What happens |
+| --- | --- |
+| 0–3 | A carton comes down turning and stands. "A marketplace for the whole Balkans." Yellow tape closes it: "package" |
+| 3–4 | The camera swings to the corner of the carton, where a cube is a hexagon. It multiplies, and is a "honeycomb" with a wave going through it |
+| 4–6 | One cell is left. Its top is a head and its sides are wings: "bee". It turns round and is a speech bubble: "chat" |
+| 6–8 | "Four ideas." stand behind each other, slide together along the construction lines, and are "One logo." |
+| 8–10 | The camera dives into the yellow. A block turns: "#FDBF0F", "Aa", "#231F20" |
+| 10–14 | The dark was the screen of a phone. The login screen puts itself together, a tap, the phone turns round once and is the home screen. "Then we designed the app." |
+| 14–16 | Four parcels in the brand's colours land around it. "Built for trade." |
+| 16–17.5 | The camera whips up to the watch. The app's icon on it opens |
+| 17.5–20 | Its logo rises, turns once and stands. "Brand by MTC", and our logo last |
+
+There is no Remotion in this one. It is drawn with WebGL (three.js) in the browser by `studio.ts`, a
+photo studio of its own: a frame is the mean of 32 to 96 quick pictures, and in each of them the clock,
+the lens, the lamp and the ceiling stand somewhere else. That is where the motion blur, the soft
+shadows and the smooth edges come from. It runs on the processor, about a second and a half a frame.
+
+```bash
+python3 -B scripts/bee3d.py          # from our case study: the watch lifted off its ground, the app's pictures straightened
+node scripts/bee3d-screens.mjs       # the two app screens, drawn again layer by layer from their photos
+node scripts/bee3d.mjs               # out/bee3d-9x16.mp4, about half an hour
+node scripts/bee3d.mjs --look=0-480/8 --scale=0.25     # a sheet of frames, in seconds
+node scripts/bee3d.mjs --redo=840-920                  # after an edit: only these frames
+python3 -B scripts/bee3d_sound.py    # out/bee3d-9x16-sound.mp4, the picture untouched
+```
+
+`clock.ts` holds the film's clock and every moment at which something arrives. The film is at 120 beats
+a minute, a beat is 30 frames, and `bee3d_sound.py` plays a drum on each of those moments. The air
+around a move is measured from the finished picture. Whoever moves a hit in `clock.ts` moves it in the
+beat too (`SCORE`).
+
+The app's screens show what our photos of it show and nothing else. The lower part of the home screen
+is on none of them: that is why a parcel stands in front of it.
+
 ## Storyboard (`src/design/story`)
 
 The promo film, designed before it was animated: ten beats in MTC's own look (white
