@@ -4,16 +4,16 @@
  * reads HITS from here: the music is written onto the movement.
  */
 export const T = {
-  words: 0, //      A marketplace for the whole Balkans.
-  package: 105, //  a carton, its tape closes on 120
-  honeycomb: 180, // the carton seen from its corner is a cell
-  bee: 240, //      the cell opens its wings
-  chat: 300, //     it turns around and is a speech bubble
-  ideas: 360, //    Four ideas. All of them, one behind the other
+  words: 0, //      A marketplace for the whole Balkans. A carton, its tape closes on 90
+  package: 120, //  it turns its corner to us and is a drawing: from here to the phone all is flat
+  honeycomb: 180, // the drawing is a cell among cells
+  bee: 240, //      the cell comes apart: a head and two wings
+  chat: 300, //     a dark one opens over them and is a speech bubble
+  ideas: 360, //    Four ideas. All of them, side by side
   logo: 420, //     One logo.
-  yellow: 480, //   three colours, three sides of a block: 3 + 3 + 2 eighths
+  yellow: 480, //   two colours and the font: 3 + 2 + 3 eighths
   white: 525,
-  dark: 570,
+  dark: 555,
   app: 600, //      Then we designed the app.
   home: 720, //     the phone turns round once and is the home screen
   trade: 855, //    Built for trade. Parcels land on the eighths
@@ -26,19 +26,22 @@ export const T = {
 export const HITS = {
   /** The carton stands. */
   stand: 30,
-  tape: 120,
+  tape: 90,
+  corner: 120,
   comb: 180,
-  /** The wave through the honeycomb. */
-  wave: [195, 202, 210, 217],
+  /** The cells around the first one: beside it, above, below. */
+  cells: [180, 187, 195],
   bee: 240,
-  wings: [255, 270, 285],
-  flip: 300,
+  /** What its parts are called, twice as fast as anything else: there is something to read. */
+  parts: [244, 248, 251],
+  bubble: 300,
   dots: [315, 322, 330],
-  apart: 360,
+  /** The four of them, dealt like cards. */
+  apart: [360, 364, 368, 371],
   together: 420,
   yellow: 480,
   white: 525,
-  dark: 570,
+  dark: 555,
   phone: 600,
   /** The parts of the login screen land one by one. */
   login: [615, 622, 630, 637, 645, 652, 660],

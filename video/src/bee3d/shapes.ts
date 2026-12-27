@@ -163,6 +163,17 @@ export const block = (rings: Ring[], high: number, round = 0, back = round, step
   return build(pos, nor, uv, idx);
 };
 
+/** A hexagon that stands on a corner: how far its sides are from the middle, and the radius of its corners. */
+export const hexagon = (side: number, r: number, steps = 24): Ring =>
+  Array.from({ length: 6 }, (_, c) => {
+    const way = Math.PI / 6 + (c * Math.PI) / 3;
+    const far = (side - r) / Math.cos(Math.PI / 6);
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const a = way + (i / steps - 0.5) * (Math.PI / 3);
+      return new THREE.Vector2(Math.cos(way) * far + Math.cos(a) * r, Math.sin(way) * far + Math.sin(a) * r);
+    });
+  }).flat();
+
 /** A rectangle around the middle whose corners swing in gently, as on a phone. `r` is how far the corner reaches. */
 export const slab = (w: number, h: number, r: number, n = 2, steps = 18): Ring => {
   const p: Ring = [];
@@ -177,11 +188,4 @@ export const slab = (w: number, h: number, r: number, n = 2, steps = 18): Ring =
       p.push(new THREE.Vector2(sx * (w / 2 - r) + x * r, sy * (h / 2 - r) + y * r));
     }
   return p.filter((q, i) => q.distanceTo(p[(i + p.length - 1) % p.length]) > 1e-4);
-};
-
-/** A plain box with rounded edges, standing on y = 0, its middle at x = z = 0. */
-export const crate = (w: number, h: number, d: number, r: number) => {
-  const g = block([slab(w, h, r, 2, 5)], d, r, r, 4);
-  g.translate(0, h / 2, -d / 2);
-  return g;
 };

@@ -8,9 +8,9 @@ The sound of the 3D BalkanBee film: a fast beat without a melody, written onto w
 The film and the beat share one clock, src/bee3d/clock.ts: 120 beats a minute, so a beat is 30 frames
 and a sixteenth is seven and a half. The client asked for music that fits the movement, so everything
 that arrives in the picture is something that is played. The carton stands on the first drum, its tape
-closes on a clap, the wave through the honeycomb is a run on the toms and the bee's wings are the hats.
-Three colours are three hits, the parts of a screen come in as a run of sixteenths, and every parcel
-lands on a drum of its own. Before each of the big moves the beat holds its breath.
+closes on a clap, the cells of the honeycomb are toms and the names of the bee's parts are the hats.
+Yellow, white and dark are three hits, the parts of a screen come in as a run of sixteenths, and every
+parcel lands on a drum of its own. Before each of the big moves the beat holds its breath.
 
 And the movement itself is measured in the finished picture, frame by frame: the air around it gets
 louder and brighter the quicker it goes, and so do the short strokes under the beat.
@@ -50,16 +50,16 @@ music.N = sound.N = N  # both were written for a film of another length
 # The beat, two seconds a line, written as in music.py: a step is a sixteenth, 9 is full, 1 is hardly
 # there, and a letter is the same twice as fast (a is 1, i is 9).
 SCORE = {
-    # The carton falls, and stands on the first hit. From there a pulse, a little more with every beat.
-    0: dict(kick="....9...7...8...", hat="....5.4.5.4.5.44", shake="......2323243456", low="....9.....6.7..5", clap="............4...", sub="....8...........", pulse="....5.3.4.3.4354"),
-    # Its tape closes on the clap. Nothing before the honeycomb, and a run through its cells.
-    2: dict(kick="9...8...9...7...", clap="8...6...9.......", hat="6.5.6...6.5.4.54", open="..5.......5.....", shake="432434..43243243", low="8..6....9..5.6.7", tom="..........5677..", chop="........6.......", pulse="5354....64535454"),
-    # The bee: its wings are the hats. It turns round on the clap, and there are three dots.
-    4: dict(kick="9...7...9.....6.", clap="....5...9.....45", hat="fdfdfdfd6.4.5.44", open="..7.6.7...5.....", shake="........43243456", low="8..5..6.9..6.7..", tom="..........6677..", chop="........6.......", pulse="5354535464535454"),
-    # Four ideas stand apart, and so do the beats. Closer and closer, and one logo.
-    6: dict(kick="9.......9..7..6.", clap="......4.9...6...", hat="6...4.4.6.5.def.", open="..........5.....", shake="..222234.43243..", low="8.......9..7....", chop="6.......8.......", crash="........7.......", sub="........9.......", pulse="5...4.4.65455..."),
-    # Three colours: three, three and two eighths.
-    8: dict(kick="9..6..9..6..9..6", clap="8.....8.....8..5", hat="7464746474647464", open="..5.....5.....5.", shake="4353435343534354", low="9..67.9..67.9.78", chop="7.....7.....7...", crash="6...............", pulse="7455457455457546"),
+    # The carton falls, and stands on the first hit. From there a pulse, a little more with every beat, and its tape closes on the clap.
+    0: dict(kick="....9...7...8...", hat="....5.4.5.4.5.44", shake="......2323243456", low="....9.....6.7..5", clap="............8...", open="............4...", sub="....8...........", pulse="....5.3.4.3.4354"),
+    # It turns its corner to us and is a drawing. Nothing before the honeycomb, and its cells come in twos: three toms.
+    2: dict(kick="9...8...9...7...", clap="7...5...9.......", hat="6.5.6...6.5.4.54", open="..5.........5...", shake="432434..43243243", low="8..6....9..5.6.7", tom="........799...45", chop="7.......6.......", crash="5...............", pulse="5354....64535454"),
+    # The cell comes apart, and its three names are a run on the hats. The dark one opens on the clap, and there are three dots.
+    4: dict(kick="9...7...9.....6.", clap="7.......9.....45", hat="ii5.5.4.6.4.5.44", open="......5.......5.", shake="4324324343243456", low="8..5..6.9..6.7..", tom="..........678...", chop="6.......7.......", pulse="5354535464535454"),
+    # Four ideas are dealt like cards, and stand there. Closer and closer, and one logo.
+    6: dict(kick="9.......9..7..6.", clap="7.....4.9...6...", hat="ii..4.4.6.5.def.", open="..........5.....", shake="..222234.43243..", low="8.......9..7....", tom="ii..............", chop="6.......8.......", crash="........7.......", sub="........9.......", pulse="5...4.4.65455..."),
+    # Yellow, white, dark: three, two and three eighths.
+    8: dict(kick="9...6.9...9...6.", clap="8.....8...8...5.", hat="7464746474647464", open="..5.....5...5...", shake="4353435343534354", low="9..67.9.679.6.78", chop="7.....7...7.....", crash="6...............", pulse="7455457457547546"),
     # The phone, and its screen comes in part by part. A breath before the finger is there.
     10: dict(kick="9...8...9.7.6...", clap="....7.......7...", hat="7464646464......", open="..5...5.........", shake="43534353435.....", low="9..6.78.9.6.6...", tom="..5566778.......", crash="5...............", chop="5...............", pulse="6455545564......"),
     # It turns round once: all of it, and the home screen comes in the same way.
@@ -76,6 +76,7 @@ SCORE = {
 # in Hz, and dB. It is over a moment before the hit, so that the hit is alone.
 RISES = [
     (0, HITS.stand, 5200, 420, -15),
+    (T.package - 20, T.package, 500, 5500, -18),
     (T.honeycomb - 22, T.honeycomb, 500, 6500, -17),
     (T.logo - 34, T.logo, 450, 6500, -15),
     (T.yellow - 26, T.yellow, 380, 7500, -13),

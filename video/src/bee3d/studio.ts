@@ -140,6 +140,8 @@ export const paint = (look: Look) => {
       uMap: { value: look.map ?? white },
       uReveal: { value: 1 },
       uShine: { value: 0 },
+      /** Only what lies within this hexagon is drawn: its middle, and how far its sides are from there. Below 0 it is all. */
+      uHex: { value: new THREE.Vector3(0, 0, -1) },
       uGrain: { value: look.grain ?? white },
       uGrainK: { value: new THREE.Vector4(1 / (look.grainSize ?? 512), look.grain ? (look.grainDepth ?? 0.3) : 0, look.grain ? (look.bump ?? 0) : 0, look.additive ? 1 : 0) },
     },
@@ -155,13 +157,17 @@ export const paint = (look: Look) => {
       precision highp float;
       in vec3 vW; in vec3 vN; in vec2 vUv; in vec3 vP; in vec3 vO;
       out vec4 o;
-      uniform vec3 uColor; uniform float uRough; uniform float uGloss; uniform float uMetal; uniform float uWalls; uniform float uFlat; uniform float uOpacity; uniform float uReveal; uniform float uShine;
+      uniform vec3 uColor; uniform float uRough; uniform float uGloss; uniform float uMetal; uniform float uWalls; uniform float uFlat; uniform float uOpacity; uniform float uReveal; uniform float uShine; uniform vec3 uHex;
       uniform sampler2D uMap; uniform sampler2D uGrain; uniform vec4 uGrainK; uniform vec3 uEye; uniform mat3 uRoom;
       ${LIGHT}
       ${ROOM}
       void main() {
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
         if (uReveal < 1.0 && vUv.y > uReveal) discard;
+        if (uHex.z >= 0.0) {
+          vec2 h = abs(vW.xy - uHex.xy);
+          if (max(h.x, h.x * 0.5 + h.y * 0.8660254) > uHex.z) discard;
+        }
         vec4 map = texture(uMap, vUv);
         vec3 albedo = uColor * map.rgb;
         float alpha = uOpacity * map.a;
@@ -247,6 +253,14 @@ export type Shot = {
 export const look = (yaw: number, pitch = 0, roll = 0) => {
   const r = Math.PI / 180;
   return new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch * r, yaw * r, -roll * r, "YXZ"));
+};
+
+/** Where a camera sees a point of the stage, in pixels of the picture. */
+export const seen = (s: Shot, p: THREE.Vector3) => {
+  const v = p.clone().sub(new THREE.Vector3(...s.at)).applyQuaternion(s.turn.clone().invert());
+  const dist = H / 2 / Math.tan((s.fov * Math.PI) / 360) / s.zoom;
+  const k = (s.zoom * dist) / (dist - v.z);
+  return new THREE.Vector2((s.cx ?? CX) + v.x * k, (s.cy ?? CY) - v.y * k);
 };
 
 /** From one camera to another: 0 is `a`, 1 is `b`. */

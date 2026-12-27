@@ -4,7 +4,7 @@
  */
 import * as THREE from "three";
 import { BASE, CELL, DARK, LEFT, RIGHT, TOP, YELLOW } from "../balkanbee/logo";
-import { block, outline, place, sheet, slab, type Ring } from "./shapes";
+import { block, outline, place, sheet, slab } from "./shapes";
 import { SCREENS, type Layer } from "./screens";
 import { paint, type Look, type Paint } from "./studio";
 
@@ -138,23 +138,6 @@ const crateOf = (w: number, h: number, d: number, r: number) => {
   const g = block([slab(w, h, r, 2, 5)], d, r, r, 4);
   g.translate(0, h / 2, -d / 2);
   return g;
-};
-
-/** The logo as a solid thing, 256 units large around its middle, facing +z. */
-export const emblem = () => {
-  const g = new THREE.Group();
-  const satin = (color: string) => paint({ color, rough: 0.3, gloss: 0.9, walls: 0.55 });
-  const deep = 30;
-  const base = solid(block(MARK.base(), deep, 3.2, 3.2, 6), satin(YELLOW));
-  base.position.z = -deep / 2;
-  const piece = (rings: Ring[]) => {
-    const m = solid(block(rings, deep + 9, 2.6, 2.6, 6), satin(DARK));
-    m.position.z = -deep / 2 - 4.5;
-    return m;
-  };
-  const [top, left, right] = [piece(MARK.top()), piece(MARK.left()), piece(MARK.right())];
-  g.add(base, top, left, right);
-  return { group: g, base, top, left, right };
 };
 
 const loader = new THREE.TextureLoader();

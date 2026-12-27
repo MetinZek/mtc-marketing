@@ -153,28 +153,35 @@ python3 -B scripts/balkanbee_sound.py          # out/balkanbee-9x16-sound.mp4, t
 The words are outlines (TeX Gyre Adventor, the free look-alike of the brand's ITC Avant Garde), so to
 change one, change it in `LINES` of the first script and run it again.
 
-## The BalkanBee film in 3D (`src/bee3d`)
+## The BalkanBee film, flat and in 3D (`src/bee3d`)
 
-The second take on the same story, after the client saw the first: he wanted things to move in space,
-the music to fit what moves, and of all the mockups he only liked the watch. So the other pictures are
-gone, and what stands in the film is built here: 20 seconds, 1080 × 1920, 60 fps.
+The same story after two answers from the client. The first film was flat, and they wanted things to
+move in space, the music to fit what moves, and of all the mockups only the watch. So everything was in
+3D, and that was too much: "make a mix", and the bee that flew in 3D was not liked at all. Hence the rule
+of this film: a thing you can touch is in 3D (the carton, the phone, the parcels), a drawing is flat (the
+four ideas, the logo, the colours, the type). 20 seconds, 1080 × 1920, 60 fps.
 
-| Seconds | What happens |
-| --- | --- |
-| 0–3 | A carton comes down turning and stands. "A marketplace for the whole Balkans." Yellow tape closes it: "package" |
-| 3–4 | The yellow of the tape spreads over the carton and the camera swings to its corner, where a cube is a hexagon. It multiplies, and is a "honeycomb" with a wave going through it |
-| 4–6 | One cell is left. Its top is a head and its sides are wings: "bee". It turns round and is a speech bubble: "chat" |
-| 6–8 | "Four ideas." stand behind each other, slide together along the construction lines, and are "One logo." |
-| 8–10 | The camera dives into the yellow. A block turns: "#FDBF0F", "Aa", "#231F20" |
-| 10–14 | The dark was the screen of a phone. The login screen puts itself together, a tap, the phone turns round once and is the home screen. "Then we designed the app." |
-| 14–16 | Four parcels in the brand's colours land around it. "Built for trade." |
-| 16–17.5 | The camera whips up to the watch. The app's icon on it opens |
-| 17.5–20 | Its logo rises, turns once and stands. "Brand by MTC", and our logo last |
+| Seconds | | What happens |
+| --- | --- | --- |
+| 0–2 | 3D | A carton comes down turning, stands and is taped. "A marketplace for the whole Balkans." |
+| 2–3 | 3D to flat | It turns its corner to us and loses its shadows. A cube seen from there is a hexagon with three lines, as on the brand's sheet: "package" |
+| 3–4 | flat | The hexagon is a cell, and six more come out from behind it: "honeycomb" |
+| 4–5 | flat | One is left and comes apart into three, with their names: "head", "left wing", "right wing". "bee" |
+| 5–6 | flat | A dark one opens over them, with a tail and three dots: "chat" |
+| 6–8 | flat | "Four ideas." are dealt like cards, slide together under the construction lines, and are "One logo." |
+| 8–10 | flat | Into its yellow, "#FDBF0F". A white hexagon opens, "Aa", and in that a dark one, "#231F20" |
+| 10–14 | 3D | The dark was the screen of a phone. The login screen puts itself together, a tap, the phone turns round once and is the home screen. "Then we designed the app." |
+| 14–16 | 3D | Four parcels in the brand's colours land around it. "Built for trade." |
+| 16–17.5 | photo | The camera whips up to the watch. The app's icon on it opens |
+| 17.5–20 | flat | Its logo rises to its place. "Brand by MTC", and our logo last |
 
 There is no Remotion in this one. It is drawn with WebGL (three.js) in the browser by `studio.ts`, a
 photo studio of its own: a frame is the mean of 32 to 96 quick pictures, and in each of them the clock,
 the lens, the lamp and the ceiling stand somewhere else. That is where the motion blur, the soft
-shadows and the smooth edges come from. It runs on the processor, about a second and a half a frame.
+shadows and the smooth edges come from. It runs on the processor, about a second and a half a frame,
+less where it is flat. The flat parts (`ideas.ts`, `colours.ts`, `ending.ts`, the type) lie on the
+studio's `page`, in pixels of the picture, and take over from the 3D on the frame where both are the
+same picture.
 
 ```bash
 python3 -B scripts/bee3d.py          # from our case study: the watch lifted off its ground, the app's pictures straightened

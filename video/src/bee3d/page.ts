@@ -12,6 +12,8 @@ import { CELL } from "../balkanbee/logo";
 
 const NEVER = 1e6;
 const OUT = 15;
+/** A title: its two lines and its size. */
+export const TITLE = { a: 412, b: 512, s: 88 };
 
 export type Setting = {
   line: Line;
@@ -26,18 +28,20 @@ export type Setting = {
   stop?: boolean;
   o?: number;
   x?: number;
+  /** What it lies on, if that is something that moves. */
+  home?: THREE.Object3D;
 };
 
 const STOP = { size: 0.15, gap: 0.045 };
 
 /** Something flat on the page that comes and goes the way all type does. */
-export const sign = (studio: Studio, g: THREE.BufferGeometry, look: { color: string; map?: THREE.Texture }, set: { x: number; y: number; s: number; at: number; out?: number; o?: number }) => {
+export const sign = (studio: Studio, g: THREE.BufferGeometry, look: { color: string; map?: THREE.Texture }, set: { x: number; y: number; s: number; at: number; out?: number; o?: number; home?: THREE.Object3D }) => {
   const m = paint({ color: look.color, flat: 1, opacity: 1, side: THREE.DoubleSide, map: look.map });
   m.depthTest = m.depthWrite = false;
   const mesh = new THREE.Mesh(g, m);
   const hold = new THREE.Group();
   hold.add(mesh);
-  studio.page.add(hold);
+  (set.home ?? studio.page).add(hold);
   const { at, out = NEVER, o = 1 } = set;
   return (f: number) => {
     const show = f > at && f < out + OUT;
@@ -55,24 +59,24 @@ export const sign = (studio: Studio, g: THREE.BufferGeometry, look: { color: str
 };
 
 /** A centred line of type. */
-export const type = (studio: Studio, { line, y, s, at, out, every = 4, color = DARK, stop = false, o = 1, x = 540 }: Setting) => {
+export const type = (studio: Studio, { line, y, s, at, out, every = 4, color = DARK, stop = false, o = 1, x = 540, home }: Setting) => {
   const wide = line.w + (stop ? STOP.gap + STOP.size : 0);
   const left = x - (wide * s) / 2;
-  const words = line.words.map((w, i) => sign(studio, sheet(outline(w.d, 10)), { color }, { x: left + w.x * s, y, s, at: at + i * every, out, o }));
+  const words = line.words.map((w, i) => sign(studio, sheet(outline(w.d, 10)), { color }, { x: left + w.x * s, y, s, at: at + i * every, out, o, home }));
   if (stop) {
     const cell = sheet(place(outline(CELL, 6), STOP.size / 226.2, -128, -128));
-    words.push(sign(studio, cell, { color: YELLOW }, { x: left + (line.w + STOP.gap + STOP.size / 2) * s, y: y - (STOP.size / 2) * s, s, at: at + line.words.length * every, out, o }));
+    words.push(sign(studio, cell, { color: YELLOW }, { x: left + (line.w + STOP.gap + STOP.size / 2) * s, y: y - (STOP.size / 2) * s, s, at: at + line.words.length * every, out, o, home }));
   }
   return (f: number) => words.forEach((w) => w(f));
 };
 
-/** A plate in one colour over the whole picture. */
-export const cover = (studio: Studio, color: string) => {
+/** A plate in one colour over the whole picture, and over everything on the page with a lower `order`. */
+export const cover = (studio: Studio, color: string, order = -1) => {
   const m: Paint = paint({ color, flat: 1, opacity: 1, side: THREE.DoubleSide });
   m.depthTest = m.depthWrite = false;
   const mesh = new THREE.Mesh(sheet([slab(1200, 2100, 2)]), m);
   mesh.position.set(540, 960, 0);
-  mesh.renderOrder = -1;
+  mesh.renderOrder = order;
   studio.page.add(mesh);
   return (o: number) => {
     mesh.visible = o > 0.001;
