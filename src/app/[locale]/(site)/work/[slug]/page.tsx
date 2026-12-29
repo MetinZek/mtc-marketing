@@ -5,7 +5,7 @@ import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { cms } from "@/lib/cms";
 import { getProjectBySlug, getProjects } from "@/lib/cms/localized";
-import { buildMetadata } from "@/lib/seo";
+import { buildMetadata, fitTitle } from "@/lib/seo";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -31,7 +31,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
   return buildMetadata({
     path: `/work/${project.slug}`,
-    title: `${project.title} | ${dict.work.metaTitleSuffix} | MTC`,
+    // The category ("Branding & Visual Identity") says more than "Work",
+    // and keeps a short name like "D12" from making a too-short title.
+    title: fitTitle(
+      `${project.title} | ${project.category} | MTC`,
+      `${project.title} | ${dict.work.metaTitleSuffix} | MTC`,
+      `${project.title} | MTC`,
+      project.title,
+    ),
     description: project.description,
     image: project.heroImage.src,
     seo: project,

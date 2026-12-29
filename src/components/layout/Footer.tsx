@@ -40,6 +40,7 @@ export async function Footer() {
     services: dict.nav.services,
     studio: dict.nav.studio,
     journal: dict.nav.journal,
+    faq: dict.nav.faq,
     contact: dict.footer.contactLabel,
     privacyPolicy: dict.footer.privacyPolicy,
     termsAndConditions: dict.footer.termsAndConditions,

@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { REDUCED_MOTION_QUERY } from "@/lib/gsap";
+import { mediaAt } from "@/lib/media-sizes";
 import { cn } from "@/lib/utils";
 
 export type ClientWord = {
@@ -182,11 +183,12 @@ export function ClientWords({ heading, items, labels }: ClientWordsProps) {
                   {item.avatar?.kind === "photo" && (
                     // eslint-disable-next-line @next/next/no-img-element -- CMS-driven portrait
                     <img
-                      src={item.avatar.src}
+                      src={mediaAt(item.avatar.src, 320)}
                       alt={item.avatar.alt}
                       width={48}
                       height={48}
                       loading="lazy"
+                      decoding="async"
                       className="size-12 shrink-0 rounded-full object-cover"
                     />
                   )}
@@ -196,9 +198,10 @@ export function ClientWords({ heading, items, labels }: ClientWordsProps) {
                     <span className="grid h-12 w-24 shrink-0 place-items-center rounded-[14px] bg-mist px-3">
                       {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven client logo */}
                       <img
-                        src={item.avatar.src}
+                        src={mediaAt(item.avatar.src, 320)}
                         alt={item.avatar.alt}
                         loading="lazy"
+                        decoding="async"
                         className="max-h-7 w-full object-contain opacity-70 [filter:brightness(0)]"
                       />
                     </span>

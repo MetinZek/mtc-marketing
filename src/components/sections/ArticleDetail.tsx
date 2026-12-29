@@ -8,6 +8,7 @@ import { interpolate } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 import { withLocale } from "@/i18n/paths";
 import { formatArticleDate, formatCategory } from "@/lib/journal";
+import { mediaFallback, mediaSrcSet } from "@/lib/media-sizes";
 import { cn } from "@/lib/utils";
 
 type Adjacent = Pick<Post, "title" | "slug"> | null;
@@ -40,6 +41,7 @@ export function ArticleDetail({ post, prev, next, dict, locale }: ArticleDetailP
     post.coverImage?.width && post.coverImage?.height
       ? `${post.coverImage.width} / ${post.coverImage.height}`
       : "16 / 9";
+  const coverSrcSet = post.coverImage && mediaSrcSet(post.coverImage.src, post.coverImage.width);
 
   return (
     <article>
@@ -77,7 +79,18 @@ export function ArticleDetail({ post, prev, next, dict, locale }: ArticleDetailP
             >
               <div data-zoom className="absolute inset-0">
                 {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven cover */}
-                <img src={post.coverImage.src} alt={post.coverImage.alt} fetchPriority="high" className="h-full w-full object-cover" />
+                <img
+                  src={mediaFallback(post.coverImage.src, post.coverImage.width)}
+                  srcSet={coverSrcSet}
+                  // The frame is max-w-6xl (1152px) inside the column.
+                  sizes={coverSrcSet && "(min-width: 1230px) 1152px, 94vw"}
+                  alt={post.coverImage.alt}
+                  width={post.coverImage.width}
+                  height={post.coverImage.height}
+                  fetchPriority="high"
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
               </div>
             </Reveal>
           )}

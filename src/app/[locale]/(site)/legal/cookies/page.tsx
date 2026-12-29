@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildMetadata({
     path: "/legal/cookies",
     title: `Cookie Policy | ${LEGAL_ENTITY_NAME}`,
-    description: `What cookies this website uses and why.`,
+    description: `Which cookies the ${LEGAL_ENTITY_NAME} website sets, what each one is for and how long it lasts, and how you can control them.`,
     locale,
   });
 }

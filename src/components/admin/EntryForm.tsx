@@ -1385,6 +1385,10 @@ function ImageRow({
           onChange={(e) => onChange({ ...value, alt: e.target.value })}
           className={cn(cls, "mt-1")}
         />
+        <span className="mt-1 block text-meta text-ink-faint">
+          Say what the picture shows, e.g. “Leo GmbH website, contact page”, not the file name. Read out
+          by screen readers and used by search engines.
+        </span>
         <ErrorText message={errors?.[`${labelPrefix}.alt`]} />
       </label>
       <div className="grid grid-cols-2 gap-3">

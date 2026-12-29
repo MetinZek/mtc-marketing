@@ -176,7 +176,10 @@ export function WorkList({
                     <img
                       src={cover.src}
                       alt=""
+                      width={w}
+                      height={h}
                       loading="lazy"
+                      decoding="async"
                       className={cn(
                         "h-full w-full object-cover object-center",
                         hasCoverVideo(project) && ["transition-opacity", FALLBACK_IMAGE],
@@ -224,6 +227,9 @@ export function WorkList({
                 <img
                   src={cover.src}
                   alt=""
+                  width={w}
+                  height={h}
+                  decoding="async"
                   className={cn(
                     "h-full w-full object-cover object-center transition-[scale,opacity] duration-[var(--duration-slow)] ease-[var(--ease-out-soft)]",
                     isActive ? "scale-100" : "scale-110",

@@ -15,6 +15,15 @@ import {
   teamMemberSchema,
   testimonialSchema,
 } from "@/content/schema";
+import {
+  describeClient,
+  describeGalleryItem,
+  describePost,
+  describeProject,
+  describeService,
+  describeTeamMember,
+  describeTestimonial,
+} from "./describe-images";
 import type { ContentProvider } from "./provider";
 import { readRows } from "./store";
 
@@ -45,7 +54,8 @@ const byNewest = <T extends { publishedAt: string }>(a: T, b: T) =>
  * public getter filters to published rows only. The homepage / studio /
  * site-settings singletons are not admin-managed and stay as typed
  * files. Admin reads/writes go through `src/lib/cms/admin.ts`, which is
- * backed by the same store — one source of truth.
+ * backed by the same store — one source of truth. Pictures get alt text
+ * that describes them, never a file name (./describe-images).
  */
 export const localProvider: ContentProvider = {
   async getHomepage() {
@@ -63,7 +73,8 @@ export const localProvider: ContentProvider = {
   async getProjects() {
     return parseAll(projectSchema, await readRows("projects"), "project")
       .filter((p) => p.published)
-      .sort(byOrder);
+      .sort(byOrder)
+      .map(describeProject);
   },
 
   async getFeaturedProjects() {
@@ -77,7 +88,8 @@ export const localProvider: ContentProvider = {
   async getServices() {
     return parseAll(serviceSchema, await readRows("services"), "service")
       .filter((s) => s.published)
-      .sort(byOrder);
+      .sort(byOrder)
+      .map(describeService);
   },
 
   async getServiceBySlug(slug) {
@@ -91,7 +103,8 @@ export const localProvider: ContentProvider = {
       "testimonial",
     )
       .filter((t) => t.published)
-      .sort(byOrder);
+      .sort(byOrder)
+      .map(describeTestimonial);
   },
 
   async getFeaturedTestimonial() {
@@ -106,25 +119,28 @@ export const localProvider: ContentProvider = {
   async getClients() {
     return parseAll(clientSchema, await readRows("clients"), "client")
       .filter((c) => c.published)
-      .sort(byOrder);
+      .sort(byOrder)
+      .map(describeClient);
   },
 
   async getGallery() {
     return parseAll(galleryItemSchema, await readRows("gallery"), "gallery item")
       .filter((g) => g.published)
-      .sort(byOrder);
+      .sort(byOrder)
+      .map(describeGalleryItem);
   },
 
   async getTeam() {
     return parseAll(teamMemberSchema, await readRows("team"), "team member")
       .filter((m) => m.published)
-      .sort(byOrder);
+      .sort(byOrder)
+      .map(describeTeamMember);
   },
 
   async getPosts(opts) {
-    const all = parseAll(postSchema, await readRows("posts"), "post").sort(
-      byNewest,
-    );
+    const all = parseAll(postSchema, await readRows("posts"), "post")
+      .sort(byNewest)
+      .map(describePost);
     return opts?.status ? all.filter((p) => p.status === opts.status) : all;
   },
 

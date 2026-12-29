@@ -6,6 +6,7 @@ import type { Dictionary } from "@/i18n/get-dictionary";
 import type { Locale } from "@/i18n/locales";
 import { withLocale } from "@/i18n/paths";
 import { formatArticleDate, formatCategory } from "@/lib/journal";
+import { mediaFallback, mediaSrcSet } from "@/lib/media-sizes";
 
 type JournalIndexProps = {
   posts: Post[];
@@ -17,6 +18,28 @@ function ratioOf(post: Post, fallback: string) {
   return post.coverImage?.width && post.coverImage?.height
     ? `${post.coverImage.width} / ${post.coverImage.height}`
     : fallback;
+}
+
+/** How wide a cover shows, for the browser's pick from the upload's
+ * smaller copies: the newest article's 7 of the column's 12 parts, the
+ * others a third of it (half from 640px, all of it on phones). */
+const SIZES = {
+  featured: "(min-width: 1400px) 740px, (min-width: 1024px) 54vw, 92vw",
+  card: "(min-width: 1400px) 425px, (min-width: 1024px) 30vw, (min-width: 640px) 46vw, 94vw",
+} as const;
+
+/** A cover's src, smaller copies, `sizes` and size (16:9, the frame's
+ * fallback, when none is stored). */
+function sized(image: NonNullable<Post["coverImage"]>, sizes: string) {
+  const srcSet = mediaSrcSet(image.src, image.width);
+  const known = image.width && image.height;
+  return {
+    src: mediaFallback(image.src, image.width),
+    srcSet,
+    sizes: srcSet && sizes,
+    width: known ? image.width : 16,
+    height: known ? image.height : 9,
+  };
 }
 
 /**
@@ -76,9 +99,10 @@ function FeaturedArticle({ post, dict, locale }: { post: Post; dict: Dictionary;
           {post.coverImage && (
             // eslint-disable-next-line @next/next/no-img-element -- CMS-driven cover
             <img
-              src={post.coverImage.src}
+              {...sized(post.coverImage, SIZES.featured)}
               alt={post.coverImage.alt}
               fetchPriority="high"
+              decoding="async"
               className="h-full w-full object-cover"
             />
           )}
@@ -113,9 +137,10 @@ function ArticleCard({ post, delay, dict, locale }: { post: Post; delay: number;
           {post.coverImage && (
             // eslint-disable-next-line @next/next/no-img-element -- CMS-driven cover
             <img
-              src={post.coverImage.src}
+              {...sized(post.coverImage, SIZES.card)}
               alt={post.coverImage.alt}
               loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover"
             />
           )}

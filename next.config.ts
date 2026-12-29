@@ -1,5 +1,35 @@
 import type { NextConfig } from "next";
 
+/**
+ * Security headers on every response. The browser features the site never
+ * uses (camera, microphone, location, payments, USB) are switched off for
+ * it and anything it embeds, and other sites get only the origin as the
+ * referrer, never the page address.
+ */
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  // Old browsers' version of CSP frame-ancestors below.
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+];
+
+/**
+ * Content Security Policy for the pages (API routes set their own: the
+ * media route sandboxes uploads). Only rules that can't block anything the
+ * site loads: no plugins, no <base> pointing elsewhere, forms post to this
+ * site only (the server actions), and no other site may show these pages
+ * in a frame. Scripts, styles, images and films are not restricted: the
+ * measurement tools, the films on storage and later embeds keep working
+ * without a list to maintain.
+ */
+const contentSecurityPolicy = [
+  "base-uri 'self'",
+  "object-src 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -40,6 +70,11 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/((?!api/).*)",
+        headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy }],
+      },
       {
         source: "/admin/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],

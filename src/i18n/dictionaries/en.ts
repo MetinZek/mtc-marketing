@@ -24,6 +24,7 @@ export const en = {
     services: "Services",
     studio: "Studio",
     journal: "Journal",
+    faq: "FAQ",
     contact: "Contact",
     startAProject: "Start a project",
     closeMenu: "Close menu",
@@ -116,7 +117,7 @@ export const en = {
     viewLiveSite: "View live site",
     viewCaseStudyAriaLabel: "View case study: {title}",
     viewLiveSiteAriaLabel: "View live site: {title}",
-    metaTitle: "Work | MTC",
+    metaTitle: "Work: brand identities, websites and web apps | MTC",
     metaDescription:
       "Selected projects from MTC: brand identities, websites and web apps for businesses from Kosovo to Vienna.",
     metaTitleSuffix: "Work",
@@ -158,13 +159,82 @@ export const en = {
     next: "Newer",
     backToJournal: "All articles",
     by: "By {author}",
-    metaTitle: "Journal | MTC",
+    metaTitle: "Journal: advertising, search and social media | MTC",
     metaDescription:
       "Notes from MTC on what’s changing in advertising, search and social media, and what it means for businesses.",
     metaTitleSuffix: "Journal",
   },
+  /** /faq: what clients ask before a project, answered from what the site already says. */
+  faqPage: {
+    metaTitle: "FAQ: projects, prices and process | MTC",
+    metaDescription:
+      "What clients ask before a project with MTC: what we do, how a project runs, how pricing and payment work, and how to get started.",
+    eyebrow: "FAQ",
+    title: "Questions, answered.",
+    supporting: "What clients usually ask before we start working together.",
+    items: [
+      {
+        question: "What does MTC do?",
+        answer:
+          "We’re a creative digital agency with four disciplines under one roof: branding and visual identity, web and app development, social media and digital marketing, and content creation and advertising. You can bring us one of them or all four, so the way your business looks, works and gets noticed comes from one team.",
+      },
+      {
+        question: "How does a project work?",
+        answer:
+          "In four steps. Discover: we get to know your business, your goals and the people you want to reach. Define: we figure out the direction, build the plan and get everyone on the same page. Create: from the visuals to the website and content, we bring the pieces together. Launch: we put it out there, see what works and keep making it better.",
+      },
+      {
+        question: "How much does a project cost?",
+        answer:
+          "Every project is priced on its own, because everything we make is made to order. Before any work starts, we agree the scope, the price and the payment schedule with you in writing, in a proposal, quote or contract. There are no costs beyond that agreement unless you approve them in writing first.",
+      },
+      {
+        question: "How does payment work?",
+        answer:
+          "The written agreement sets out when each payment is due, for example a deposit before work begins and the rest at agreed milestones or on delivery. Nothing is sold or charged through this website. Costs from other companies for your project, such as domain names, hosting, licences or ad spend on Meta or Google, follow those companies’ own rules.",
+      },
+      {
+        question: "How long does a project take?",
+        answer:
+          "It depends on the project. A brand identity, a website and a custom web app each take a different amount of time, so the timeline is agreed in writing before work starts, together with the scope, the deliverables and the price.",
+      },
+      {
+        question: "Can you build a web app, not just a website?",
+        answer:
+          "Yes. Besides marketing websites, we design and build web apps on a modern stack (Next.js and React). For AS-MED, for example, we built a healthcare management system that brings patient records, clinical documentation, ICD-10 coding, analytics and audit tracking together in one platform.",
+      },
+      {
+        question: "Do you look after the website after launch?",
+        answer:
+          "Yes. Once you’re live, we keep an eye on what works and look for ways to make it even better. Ongoing development and maintenance can be part of the agreement, as in our work for Leo GmbH in Vienna.",
+      },
+      {
+        question: "Can you run our social media and ads?",
+        answer:
+          "Yes. We plan and produce always-on social and paid media against a strategy with clear targets: channel and content strategy, paid social and search, community management, analytics and reporting, and campaign optimisation. We also make the photos, films, motion and copy that go with it.",
+      },
+      {
+        question: "Do you work with clients outside Kosovo?",
+        answer:
+          "Yes. We work with clients in Kosovo and abroad, such as Leo GmbH in Vienna, and this website is in English, German and Swedish.",
+      },
+      {
+        question: "What if I need to cancel a project?",
+        answer:
+          "You can cancel at any time by telling us in writing. You pay for the work done up to that date and for costs already committed on your behalf, such as licences you approved, and we refund anything you paid in advance for work we haven’t started. The details are in our Refund Policy.",
+      },
+      {
+        question: "How do we get started?",
+        answer:
+          "Tell us what you’re working on through the contact form, by email or by phone. The more context, the better: what you need, what you already have and when you’d like to launch. We’ll take it from there.",
+      },
+    ],
+    moreTitle: "Still have a question?",
+    moreBody: "Ask us directly. We’re happy to help.",
+    moreCta: "Get in touch",
+  },
   contactPage: {
-    metaTitle: "Contact | MTC",
+    metaTitle: "Contact: start a project | MTC",
     metaDescription:
       "Tell us about your project. MTC is a creative digital agency: branding, websites, social media and content.",
     eyebrow: "Contact",
@@ -221,7 +291,7 @@ export const en = {
     marketingText: "Shows us whether our ads on Facebook and Instagram bring people here.",
   },
   dataRequest: {
-    metaTitle: "Your data | MTC",
+    metaTitle: "Your data: copy, correct or delete | MTC",
     metaDescription: "Ask MTC for a copy of your personal data, or to correct or delete it.",
     eyebrow: "Privacy",
     title: "Your data",

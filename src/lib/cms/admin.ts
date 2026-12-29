@@ -128,6 +128,7 @@ function revalidateSite() {
   revalidatePath("/[locale]/(site)/work/[slug]", "page");
   revalidatePath("/[locale]/(site)/journal/[slug]", "page");
   revalidatePath("/sitemap.xml");
+  revalidatePath("/llms.txt");
 }
 
 export type SaveResult =
