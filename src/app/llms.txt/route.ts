@@ -36,6 +36,7 @@ export async function GET() {
     link("Home", "/", "who MTC is, selected projects, the services and what clients say"),
     link(en.nav.work, "/work", en.work.metaDescription),
     link(en.nav.journal, "/journal", en.journal.metaDescription),
+    link(en.nav.faq, "/faq", en.faqPage.metaDescription),
     link(en.nav.contact, "/contact", `start a project. Email ${settings.email}, phone ${settings.phone}.`),
     "",
     ...(services.length > 0

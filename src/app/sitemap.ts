@@ -29,6 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(studioPageEnabled ? [{ path: "/studio", changeFrequency: "monthly" as const, priority: 0.7 }] : []),
     { path: "/journal", changeFrequency: "weekly", priority: 0.7 },
     { path: "/contact", changeFrequency: "yearly", priority: 0.9 },
+    { path: "/faq", changeFrequency: "monthly", priority: 0.6 },
     ...legalPaths.map((path) => ({ path, changeFrequency: "yearly" as const, priority: 0.3 })),
   ];
 

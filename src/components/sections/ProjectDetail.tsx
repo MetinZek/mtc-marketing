@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { SplitWords } from "@/components/motion/SplitWords";
 import { Reveal } from "@/components/motion/Reveal";
 import { CaseStudySections } from "@/components/sections/CaseStudySections";
@@ -11,6 +12,7 @@ import type { Locale } from "@/i18n/locales";
 import { withLocale } from "@/i18n/paths";
 import { mediaFallback, mediaSrcSet } from "@/lib/media-sizes";
 import { coverImage, hasCoverVideo, naturalCoverRatio } from "@/lib/project-cover";
+import { storyBlocks, type StoryBlock } from "@/lib/project-story";
 import { cn } from "@/lib/utils";
 import { FALLBACK_IMAGE, VIDEO_BOX } from "@/lib/video-fallback";
 
@@ -66,6 +68,36 @@ function projectImages(project: Project, skip?: string): CaseStudySection[] {
   });
 }
 
+/** The long case-study text under the summary, at a reading measure. */
+function ProjectStory({ blocks }: { blocks: StoryBlock[] }) {
+  return (
+    <div className="mt-6 max-w-[62ch] space-y-4 text-body text-ink-muted sm:mt-8">
+      {blocks.map((block, i) =>
+        block.kind === "heading" ? (
+          <h2 key={i} className="pt-2 text-title text-ink">
+            {block.text}
+          </h2>
+        ) : block.kind === "list" ? (
+          <ul key={i} className="list-disc space-y-1 pl-5">
+            {block.items.map((item, j) => (
+              <li key={j}>{item}</li>
+            ))}
+          </ul>
+        ) : (
+          <p key={i}>
+            {block.lines.map((line, j) => (
+              <Fragment key={j}>
+                {j > 0 && <br />}
+                {line}
+              </Fragment>
+            ))}
+          </p>
+        ),
+      )}
+    </div>
+  );
+}
+
 /** "https://www.example.com/" → "example.com" for the link text. */
 function displayUrl(url: string) {
   return url.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
@@ -73,7 +105,8 @@ function displayUrl(url: string) {
 
 /**
  * /work/[slug]: one case study, presented like a product page. The name
- * set very large, one calm paragraph on what was made (with the live site
+ * set very large, one calm paragraph on what was made, then the longer
+ * story when the admin's "Full project content" has one (with the live site
  * under it, when there is one) beside the facts (client, year, services,
  * website), then the cover film (or still) in a
  * large frame, the project's images at their own proportions, outcomes
@@ -87,6 +120,7 @@ export function ProjectDetail({ project, moreProjects, dict, locale }: ProjectDe
   const cover = coverImage(project);
   const [w, h] = naturalCoverRatio(project);
   const [next, ...others] = moreProjects;
+  const story = storyBlocks(project.content);
 
   return (
     <article>
@@ -112,9 +146,10 @@ export function ProjectDetail({ project, moreProjects, dict, locale }: ProjectDe
           <SplitWords as="h1" text={project.title} className="text-display-hero mt-3 text-ink" />
 
           <div className="mt-10 grid gap-10 sm:mt-14 lg:grid-cols-12 lg:gap-8">
-            {(project.description.trim() || website) && (
+            {(project.description.trim() || story.length > 0 || website) && (
               <Reveal delay={0.1} className="lg:col-span-7">
                 {project.description.trim() && <p className="text-calm max-w-[46ch] text-ink">{project.description}</p>}
+                {story.length > 0 && <ProjectStory blocks={story} />}
                 {website && (
                   <a
                     href={website}
