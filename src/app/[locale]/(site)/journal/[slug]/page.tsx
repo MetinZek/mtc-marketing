@@ -5,7 +5,7 @@ import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { cms } from "@/lib/cms";
 import { getPosts } from "@/lib/cms/localized";
-import { buildMetadata } from "@/lib/seo";
+import { buildMetadata, fitTitle } from "@/lib/seo";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -30,7 +30,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
   return buildMetadata({
     path: `/journal/${post.slug}`,
-    title: `${post.title} | ${dict.journal.metaTitleSuffix} | MTC`,
+    // " | Journal" only while the title still fits a search result.
+    title: fitTitle(`${post.title} | ${dict.journal.metaTitleSuffix} | MTC`, `${post.title} | MTC`, post.title),
     description: post.excerpt,
     image: post.coverImage?.src,
     seo: post,

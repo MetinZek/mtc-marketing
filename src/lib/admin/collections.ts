@@ -137,13 +137,18 @@ export const PROJECT_VIDEO: VideoFieldConfig = {
 };
 
 const seo: FieldDef[] = [
-  { key: "seoTitle", label: "SEO title", type: "text", help: "≤ 70 chars. Optional." },
+  {
+    key: "seoTitle",
+    label: "SEO title",
+    type: "text",
+    help: "Optional. Search results show about 60 characters: aim for 20 to 60 (70 at most).",
+  },
   {
     key: "metaDescription",
     label: "SEO description",
     type: "textarea",
     rows: 2,
-    help: "≤ 180 chars. Optional.",
+    help: "Optional. Search results show about 160 characters: aim for 50 to 160 (180 at most). The site shortens a longer one to fit.",
   },
 ];
 

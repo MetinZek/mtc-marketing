@@ -18,6 +18,7 @@ export const sv: Dictionary = {
     services: "Tjänster",
     studio: "Studio",
     journal: "Journal",
+    faq: "Vanliga frågor",
     contact: "Kontakt",
     startAProject: "Starta ett projekt",
     closeMenu: "Stäng menyn",
@@ -109,7 +110,7 @@ export const sv: Dictionary = {
     viewLiveSite: "Se webbplatsen",
     viewCaseStudyAriaLabel: "Se fallstudien: {title}",
     viewLiveSiteAriaLabel: "Se webbplatsen: {title}",
-    metaTitle: "Arbeten | MTC",
+    metaTitle: "Arbeten: varumärken, webbplatser och webbappar | MTC",
     metaDescription:
       "Utvalda projekt från MTC: varumärkesidentiteter, webbplatser och webbappar för företag från Kosovo till Wien.",
     metaTitleSuffix: "Arbeten",
@@ -151,13 +152,82 @@ export const sv: Dictionary = {
     next: "Nyare",
     backToJournal: "Alla artiklar",
     by: "Av {author}",
-    metaTitle: "Journal | MTC",
+    metaTitle: "Journal: annonsering, sök och sociala medier | MTC",
     metaDescription:
       "Anteckningar från MTC om vad som förändras inom annonsering, sök och sociala medier, och vad det betyder för företag.",
     metaTitleSuffix: "Journal",
   },
+  /** /faq: what clients ask before a project, answered from what the site already says. */
+  faqPage: {
+    metaTitle: "Vanliga frågor: projekt, priser och process | MTC",
+    metaDescription:
+      "Det kunder frågar innan ett projekt med MTC: vad vi gör, hur ett projekt går till, hur pris och betalning fungerar och hur du kommer igång.",
+    eyebrow: "Vanliga frågor",
+    title: "Frågor och svar.",
+    supporting: "Det kunder oftast frågar innan vi börjar arbeta tillsammans.",
+    items: [
+      {
+        question: "Vad gör MTC?",
+        answer:
+          "Vi är en kreativ digitalbyrå med fyra discipliner under ett tak: varumärke och visuell identitet, webb- och apputveckling, sociala medier och digital marknadsföring samt innehållsproduktion och annonsering. Du kan ge oss en av dem eller alla fyra, så att hur ditt företag ser ut, fungerar och syns kommer från ett och samma team.",
+      },
+      {
+        question: "Hur går ett projekt till?",
+        answer:
+          "I fyra steg. Upptäck: vi lär känna ditt företag, dina mål och de människor du vill nå. Definiera: vi tar fram riktningen, gör upp planen och ser till att alla är överens. Skapa: från det visuella till webbplatsen och innehållet för vi ihop alla delar. Lansera: vi släpper ut det, ser vad som fungerar och fortsätter att göra det bättre.",
+      },
+      {
+        question: "Vad kostar ett projekt?",
+        answer:
+          "Varje projekt prissätts för sig, eftersom allt vi gör görs på beställning. Innan arbetet börjar kommer vi skriftligen överens med dig om omfattning, pris och betalningsplan, i ett förslag, en offert eller ett avtal. Inga kostnader tillkommer utöver avtalet om du inte först har godkänt dem skriftligen.",
+      },
+      {
+        question: "Hur fungerar betalningen?",
+        answer:
+          "Det skriftliga avtalet anger när varje betalning ska göras, till exempel en handpenning innan arbetet börjar och resten vid överenskomna delmål eller vid leverans. Ingenting säljs eller debiteras via den här webbplatsen. Kostnader från andra företag för ditt projekt, som domännamn, webbhotell, licenser eller annonsbudget hos Meta eller Google, följer de företagens egna regler.",
+      },
+      {
+        question: "Hur lång tid tar ett projekt?",
+        answer:
+          "Det beror på projektet. En varumärkesidentitet, en webbplats och en skräddarsydd webbapp tar olika lång tid, så tidsplanen bestäms skriftligen innan arbetet börjar, tillsammans med omfattning, leveranser och pris.",
+      },
+      {
+        question: "Bygger ni webbappar, inte bara webbplatser?",
+        answer:
+          "Ja. Utöver marknadsföringssajter designar och bygger vi webbappar med modern teknik (Next.js och React). Åt AS-MED byggde vi till exempel ett system för vårdadministration som samlar patientjournaler, klinisk dokumentation, ICD-10-kodning, analys och spårbar loggning i en plattform.",
+      },
+      {
+        question: "Tar ni hand om webbplatsen efter lanseringen?",
+        answer:
+          "Ja. När du är live håller vi koll på vad som fungerar och letar efter sätt att göra det ännu bättre. Vidareutveckling och underhåll kan ingå i avtalet, som i vårt arbete för Leo GmbH i Wien.",
+      },
+      {
+        question: "Kan ni sköta våra sociala medier och annonser?",
+        answer:
+          "Ja. Vi planerar och producerar löpande arbete i sociala och betalda medier utifrån en strategi med tydliga mål: kanal- och innehållsstrategi, betald social media och sökannonsering, communityhantering, analys och rapportering samt kampanjoptimering. Foton, film, rörlig grafik och texter till det gör vi också.",
+      },
+      {
+        question: "Arbetar ni med kunder utanför Kosovo?",
+        answer:
+          "Ja. Vi arbetar med kunder i Kosovo och utomlands, till exempel Leo GmbH i Wien, och den här webbplatsen finns på engelska, tyska och svenska.",
+      },
+      {
+        question: "Vad händer om jag behöver avbryta ett projekt?",
+        answer:
+          "Du kan avbryta när som helst genom att meddela oss skriftligen. Du betalar för arbetet som gjorts fram till dess och för kostnader vi redan har åtagit oss för din räkning, till exempel licenser du har godkänt, och vi betalar tillbaka det du har betalat i förskott för arbete vi inte har påbörjat. Detaljerna finns på sidan Återbetalning.",
+      },
+      {
+        question: "Hur kommer vi igång?",
+        answer:
+          "Berätta vad du arbetar med via kontaktformuläret, mejl eller telefon. Ju mer sammanhang, desto bättre: vad du behöver, vad som redan finns och när du vill lansera. Sedan tar vi det därifrån.",
+      },
+    ],
+    moreTitle: "Har du fler frågor?",
+    moreBody: "Fråga oss direkt, vi hjälper gärna till.",
+    moreCta: "Kontakta oss",
+  },
   contactPage: {
-    metaTitle: "Kontakt | MTC",
+    metaTitle: "Kontakt: starta ett projekt | MTC",
     metaDescription:
       "Berätta om ditt projekt. MTC är en kreativ digitalbyrå: varumärke, webbplatser, sociala medier och innehåll.",
     eyebrow: "Kontakt",
@@ -207,7 +277,7 @@ export const sv: Dictionary = {
     marketingText: "Visar oss om våra annonser på Facebook och Instagram leder hit.",
   },
   dataRequest: {
-    metaTitle: "Dina uppgifter | MTC",
+    metaTitle: "Dina uppgifter: kopia, rättelse, radering | MTC",
     metaDescription: "Be MTC om en kopia av dina personuppgifter, eller om att rätta eller radera dem.",
     eyebrow: "Integritet",
     title: "Dina uppgifter",

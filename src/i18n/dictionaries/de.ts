@@ -18,6 +18,7 @@ export const de: Dictionary = {
     services: "Leistungen",
     studio: "Studio",
     journal: "Journal",
+    faq: "FAQ",
     contact: "Kontakt",
     startAProject: "Projekt starten",
     closeMenu: "Menü schließen",
@@ -110,7 +111,7 @@ export const de: Dictionary = {
     viewLiveSite: "Website ansehen",
     viewCaseStudyAriaLabel: "Fallstudie ansehen: {title}",
     viewLiveSiteAriaLabel: "Website ansehen: {title}",
-    metaTitle: "Arbeiten | MTC",
+    metaTitle: "Arbeiten: Markenidentitäten, Websites und Web-Apps | MTC",
     metaDescription:
       "Ausgewählte Projekte von MTC: Markenidentitäten, Websites und Web-Apps für Unternehmen vom Kosovo bis nach Wien.",
     metaTitleSuffix: "Arbeiten",
@@ -152,13 +153,82 @@ export const de: Dictionary = {
     next: "Neuer",
     backToJournal: "Alle Artikel",
     by: "Von {author}",
-    metaTitle: "Journal | MTC",
+    metaTitle: "Journal: Werbung, Suche und Social Media | MTC",
     metaDescription:
       "Notizen von MTC dazu, was sich in Werbung, Suche und Social Media verändert, und was das für Unternehmen bedeutet.",
     metaTitleSuffix: "Journal",
   },
+  /** /faq: what clients ask before a project, answered from what the site already says. */
+  faqPage: {
+    metaTitle: "FAQ: Projekte, Preise und Ablauf | MTC",
+    metaDescription:
+      "Was Kunden vor einem Projekt mit MTC fragen: was wir machen, wie ein Projekt abläuft, wie Preise und Zahlung funktionieren und wie Sie starten.",
+    eyebrow: "FAQ",
+    title: "Fragen und Antworten.",
+    supporting: "Was Kunden uns meist fragen, bevor wir zusammenarbeiten.",
+    items: [
+      {
+        question: "Was macht MTC?",
+        answer:
+          "Wir sind eine kreative Digitalagentur mit vier Disziplinen unter einem Dach: Branding und visuelle Identität, Web- und App-Entwicklung, Social Media und digitales Marketing sowie Content-Produktion und Werbung. Sie können uns eine davon anvertrauen oder alle vier, damit Auftritt, Funktion und Sichtbarkeit Ihres Unternehmens aus einem Team kommen.",
+      },
+      {
+        question: "Wie läuft ein Projekt ab?",
+        answer:
+          "In vier Phasen. Entdecken: Wir lernen Ihr Unternehmen, Ihre Ziele und die Menschen kennen, die Sie erreichen möchten. Definieren: Wir finden die Richtung, erstellen den Plan und bringen alle auf denselben Stand. Gestalten: Von den Visuals über die Website bis zum Content fügen wir alle Teile zusammen. Launchen: Wir bringen es an den Start, sehen, was funktioniert, und machen es laufend besser.",
+      },
+      {
+        question: "Was kostet ein Projekt?",
+        answer:
+          "Jedes Projekt wird einzeln kalkuliert, denn alles, was wir machen, entsteht auf Bestellung. Bevor die Arbeit beginnt, vereinbaren wir Umfang, Preis und Zahlungsplan schriftlich mit Ihnen, in einem Angebot, Kostenvoranschlag oder Vertrag. Kosten über diese Vereinbarung hinaus entstehen nur, wenn Sie ihnen vorher schriftlich zustimmen.",
+      },
+      {
+        question: "Wie funktioniert die Zahlung?",
+        answer:
+          "Die schriftliche Vereinbarung legt fest, wann welche Zahlung fällig ist, zum Beispiel eine Anzahlung vor Arbeitsbeginn und der Rest zu vereinbarten Meilensteinen oder bei Lieferung. Über diese Website wird nichts verkauft oder abgerechnet. Kosten anderer Unternehmen für Ihr Projekt, etwa für Domains, Hosting, Lizenzen oder Werbebudgets bei Meta oder Google, richten sich nach deren eigenen Regeln.",
+      },
+      {
+        question: "Wie lange dauert ein Projekt?",
+        answer:
+          "Das hängt vom Projekt ab. Eine Markenidentität, eine Website und eine maßgeschneiderte Web-App brauchen unterschiedlich viel Zeit. Deshalb wird der Zeitplan vor Arbeitsbeginn schriftlich vereinbart, zusammen mit Umfang, Leistungen und Preis.",
+      },
+      {
+        question: "Entwickeln Sie auch Web-Apps, nicht nur Websites?",
+        answer:
+          "Ja. Neben Marketing-Websites gestalten und entwickeln wir Web-Apps auf einem modernen Stack (Next.js und React). Für AS-MED haben wir zum Beispiel ein Gesundheitsmanagementsystem gebaut, das Patientenakten, klinische Dokumentation, ICD-10-Kodierung, Analysen und Audit-Protokolle in einer Plattform vereint.",
+      },
+      {
+        question: "Betreuen Sie die Website nach dem Launch?",
+        answer:
+          "Ja. Sobald Sie live sind, beobachten wir, was funktioniert, und suchen nach Wegen, es noch besser zu machen. Weiterentwicklung und Wartung können Teil der Vereinbarung sein, wie bei unserer Arbeit für die Leo GmbH in Wien.",
+      },
+      {
+        question: "Übernehmen Sie Social Media und Werbung?",
+        answer:
+          "Ja. Wir planen und produzieren laufende Arbeit in Social Media und bezahlten Medien nach einer Strategie mit klaren Zielen: Kanal- und Content-Strategie, Paid Social und Suchmaschinenwerbung, Community-Management, Analysen und Reporting sowie Kampagnenoptimierung. Die passenden Fotos, Filme, Animationen und Texte produzieren wir ebenfalls.",
+      },
+      {
+        question: "Arbeiten Sie auch mit Kunden außerhalb des Kosovo?",
+        answer:
+          "Ja. Wir arbeiten mit Kunden im Kosovo und im Ausland, etwa mit der Leo GmbH in Wien, und diese Website gibt es auf Englisch, Deutsch und Schwedisch.",
+      },
+      {
+        question: "Was passiert, wenn ich ein Projekt abbrechen muss?",
+        answer:
+          "Sie können jederzeit schriftlich kündigen. Sie bezahlen die bis dahin geleistete Arbeit und die Kosten, die wir bereits in Ihrem Auftrag eingegangen sind, etwa für Lizenzen, die Sie freigegeben haben. Was Sie im Voraus für noch nicht begonnene Arbeit bezahlt haben, erstatten wir. Die Einzelheiten stehen auf der Seite „Rückerstattung“.",
+      },
+      {
+        question: "Wie fangen wir an?",
+        answer:
+          "Erzählen Sie uns über das Kontaktformular, per E-Mail oder telefonisch, woran Sie arbeiten. Je mehr Kontext, desto besser: was Sie brauchen, was schon da ist und wann Sie starten möchten. Den Rest übernehmen wir.",
+      },
+    ],
+    moreTitle: "Noch eine Frage?",
+    moreBody: "Fragen Sie uns direkt, wir helfen gern.",
+    moreCta: "Kontakt aufnehmen",
+  },
   contactPage: {
-    metaTitle: "Kontakt | MTC",
+    metaTitle: "Kontakt: Projekt anfragen | MTC",
     metaDescription:
       "Erzählen Sie uns von Ihrem Projekt. MTC ist eine kreative Digitalagentur: Branding, Websites, Social Media und Content.",
     eyebrow: "Kontakt",
@@ -208,7 +278,7 @@ export const de: Dictionary = {
     marketingText: "Zeigt uns, ob unsere Anzeigen auf Facebook und Instagram Besucher bringen.",
   },
   dataRequest: {
-    metaTitle: "Ihre Daten | MTC",
+    metaTitle: "Ihre Daten: Auskunft, Berichtigung, Löschung | MTC",
     metaDescription:
       "Fordern Sie bei MTC eine Kopie Ihrer personenbezogenen Daten an oder lassen Sie sie berichtigen oder löschen.",
     eyebrow: "Datenschutz",

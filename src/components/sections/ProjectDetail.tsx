@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { SplitWords } from "@/components/motion/SplitWords";
 import { Reveal } from "@/components/motion/Reveal";
 import { CaseStudySections } from "@/components/sections/CaseStudySections";
@@ -9,7 +10,9 @@ import type { Dictionary } from "@/i18n/get-dictionary";
 import { interpolate } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 import { withLocale } from "@/i18n/paths";
+import { mediaFallback, mediaSrcSet } from "@/lib/media-sizes";
 import { coverImage, hasCoverVideo, naturalCoverRatio } from "@/lib/project-cover";
+import { storyBlocks, type StoryBlock } from "@/lib/project-story";
 import { cn } from "@/lib/utils";
 import { FALLBACK_IMAGE, VIDEO_BOX } from "@/lib/video-fallback";
 
@@ -24,6 +27,23 @@ type ProjectDetailProps = {
 
 function ratioOf(image: ImageRef, fallback: string) {
   return image.width && image.height ? `${image.width} / ${image.height}` : fallback;
+}
+
+/** How wide each frame shows, for the browser's pick from an upload's
+ * smaller copies (mediaSrcSet): the cover spans the column (about 1310px
+ * at most), the next project's still 7 of its 12 parts, and the other
+ * projects a third of it (half on phones). */
+const SIZES = {
+  cover: "(min-width: 1400px) 1310px, 94vw",
+  next: "(min-width: 1400px) 750px, (min-width: 1024px) 54vw, 92vw",
+  related: "(min-width: 1400px) 420px, (min-width: 1024px) 30vw, 46vw",
+} as const;
+
+/** The attributes that size a CMS image for `sizes`: its smaller copies,
+ * when it is an upload, and its stored width and height. */
+function sized(image: Pick<ImageRef, "src" | "width" | "height">, sizes: string) {
+  const srcSet = mediaSrcSet(image.src, image.width);
+  return { src: mediaFallback(image.src, image.width), srcSet, sizes: srcSet && sizes, width: image.width, height: image.height };
 }
 
 /**
@@ -48,6 +68,36 @@ function projectImages(project: Project, skip?: string): CaseStudySection[] {
   });
 }
 
+/** The long case-study text under the summary, at a reading measure. */
+function ProjectStory({ blocks }: { blocks: StoryBlock[] }) {
+  return (
+    <div className="mt-6 max-w-[62ch] space-y-4 text-body text-ink-muted sm:mt-8">
+      {blocks.map((block, i) =>
+        block.kind === "heading" ? (
+          <h2 key={i} className="pt-2 text-title text-ink">
+            {block.text}
+          </h2>
+        ) : block.kind === "list" ? (
+          <ul key={i} className="list-disc space-y-1 pl-5">
+            {block.items.map((item, j) => (
+              <li key={j}>{item}</li>
+            ))}
+          </ul>
+        ) : (
+          <p key={i}>
+            {block.lines.map((line, j) => (
+              <Fragment key={j}>
+                {j > 0 && <br />}
+                {line}
+              </Fragment>
+            ))}
+          </p>
+        ),
+      )}
+    </div>
+  );
+}
+
 /** "https://www.example.com/" → "example.com" for the link text. */
 function displayUrl(url: string) {
   return url.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
@@ -55,7 +105,8 @@ function displayUrl(url: string) {
 
 /**
  * /work/[slug]: one case study, presented like a product page. The name
- * set very large, one calm paragraph on what was made (with the live site
+ * set very large, one calm paragraph on what was made, then the longer
+ * story when the admin's "Full project content" has one (with the live site
  * under it, when there is one) beside the facts (client, year, services,
  * website), then the cover film (or still) in a
  * large frame, the project's images at their own proportions, outcomes
@@ -69,6 +120,7 @@ export function ProjectDetail({ project, moreProjects, dict, locale }: ProjectDe
   const cover = coverImage(project);
   const [w, h] = naturalCoverRatio(project);
   const [next, ...others] = moreProjects;
+  const story = storyBlocks(project.content);
 
   return (
     <article>
@@ -94,9 +146,10 @@ export function ProjectDetail({ project, moreProjects, dict, locale }: ProjectDe
           <SplitWords as="h1" text={project.title} className="text-display-hero mt-3 text-ink" />
 
           <div className="mt-10 grid gap-10 sm:mt-14 lg:grid-cols-12 lg:gap-8">
-            {(project.description.trim() || website) && (
+            {(project.description.trim() || story.length > 0 || website) && (
               <Reveal delay={0.1} className="lg:col-span-7">
                 {project.description.trim() && <p className="text-calm max-w-[46ch] text-ink">{project.description}</p>}
+                {story.length > 0 && <ProjectStory blocks={story} />}
                 {website && (
                   <a
                     href={website}
@@ -151,9 +204,13 @@ export function ProjectDetail({ project, moreProjects, dict, locale }: ProjectDe
             <div data-zoom className="absolute inset-0" {...(video ? VIDEO_BOX : {})}>
               {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven media */}
               <img
-                src={cover.src}
+                {...sized(cover, SIZES.cover)}
+                // A cover URL has no stored size: the frame's proportions.
+                width={cover.width ?? w}
+                height={cover.height ?? h}
                 alt={cover.alt}
                 fetchPriority="high"
+                decoding="async"
                 className={cn("absolute inset-0 h-full w-full object-cover", video && FALLBACK_IMAGE)}
               />
               {video && (
@@ -264,7 +321,13 @@ function NextProject({ project, dict, locale }: { project: RelatedProject; dict:
         >
           <div data-zoom className="absolute inset-0">
             {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven media */}
-            <img src={project.heroImage.src} alt={project.heroImage.alt} loading="lazy" className="h-full w-full object-cover" />
+            <img
+              {...sized(project.heroImage, SIZES.next)}
+              alt={project.heroImage.alt}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover"
+            />
           </div>
         </Reveal>
       </div>
@@ -281,7 +344,13 @@ function RelatedProjectCard({ project, dict, locale }: { project: RelatedProject
     >
       <div className="media-rim relative aspect-[4/3] overflow-hidden rounded-[18px] bg-mist sm:rounded-[22px]">
         {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven media */}
-        <img src={project.heroImage.src} alt={project.heroImage.alt} loading="lazy" className="h-full w-full object-cover" />
+        <img
+          {...sized(project.heroImage, SIZES.related)}
+          alt={project.heroImage.alt}
+          loading="lazy"
+          decoding="async"
+          className="h-full w-full object-cover"
+        />
       </div>
       <h3 className="mt-4 text-[1.0625rem] font-semibold tracking-[-0.015em] text-ink">{project.title}</h3>
       <p className="mt-0.5 text-meta text-ink-muted">

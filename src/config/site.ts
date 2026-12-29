@@ -65,6 +65,7 @@ export const footerNav: { titleKey: string; items: NavItem[] }[] = [
       { key: "services", href: "/#services" },
       ...studioLink,
       { key: "journal", href: "/journal" },
+      { key: "faq", href: "/faq" },
       { key: "contact", href: "/contact" },
     ],
   },
