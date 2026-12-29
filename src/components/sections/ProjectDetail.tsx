@@ -9,7 +9,7 @@ import type { Dictionary } from "@/i18n/get-dictionary";
 import { interpolate } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 import { withLocale } from "@/i18n/paths";
-import { mediaSrcSet } from "@/lib/media-sizes";
+import { mediaFallback, mediaSrcSet } from "@/lib/media-sizes";
 import { coverImage, hasCoverVideo, naturalCoverRatio } from "@/lib/project-cover";
 import { cn } from "@/lib/utils";
 import { FALLBACK_IMAGE, VIDEO_BOX } from "@/lib/video-fallback";
@@ -41,7 +41,7 @@ const SIZES = {
  * when it is an upload, and its stored width and height. */
 function sized(image: Pick<ImageRef, "src" | "width" | "height">, sizes: string) {
   const srcSet = mediaSrcSet(image.src, image.width);
-  return { src: image.src, srcSet, sizes: srcSet && sizes, width: image.width, height: image.height };
+  return { src: mediaFallback(image.src, image.width), srcSet, sizes: srcSet && sizes, width: image.width, height: image.height };
 }
 
 /**

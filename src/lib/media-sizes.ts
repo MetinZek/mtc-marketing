@@ -38,3 +38,13 @@ export function mediaSrcSet(src: string, naturalWidth?: number): string | undefi
   if (naturalWidth) parts.push(`${src} ${naturalWidth}w`);
   return parts.length > 0 ? parts.join(", ") : undefined;
 }
+
+/**
+ * The plain src to go with mediaSrcSet: the largest copy rather than an
+ * upload several thousand pixels wide. Browsers that read the srcset never
+ * load it; it is what an old browser, a link preview or a page checker
+ * gets. Any other image, or an upload no wider than the copy, as it is.
+ */
+export function mediaFallback(src: string, naturalWidth?: number): string {
+  return naturalWidth && naturalWidth <= 1920 ? src : mediaAt(src, 1920);
+}

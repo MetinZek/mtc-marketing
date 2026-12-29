@@ -8,7 +8,7 @@ import { interpolate } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 import { withLocale } from "@/i18n/paths";
 import { formatArticleDate, formatCategory } from "@/lib/journal";
-import { mediaSrcSet } from "@/lib/media-sizes";
+import { mediaFallback, mediaSrcSet } from "@/lib/media-sizes";
 import { cn } from "@/lib/utils";
 
 type Adjacent = Pick<Post, "title" | "slug"> | null;
@@ -80,7 +80,7 @@ export function ArticleDetail({ post, prev, next, dict, locale }: ArticleDetailP
               <div data-zoom className="absolute inset-0">
                 {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven cover */}
                 <img
-                  src={post.coverImage.src}
+                  src={mediaFallback(post.coverImage.src, post.coverImage.width)}
                   srcSet={coverSrcSet}
                   // The frame is max-w-6xl (1152px) inside the column.
                   sizes={coverSrcSet && "(min-width: 1230px) 1152px, 94vw"}

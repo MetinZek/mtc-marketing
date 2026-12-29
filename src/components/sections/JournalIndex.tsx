@@ -6,7 +6,7 @@ import type { Dictionary } from "@/i18n/get-dictionary";
 import type { Locale } from "@/i18n/locales";
 import { withLocale } from "@/i18n/paths";
 import { formatArticleDate, formatCategory } from "@/lib/journal";
-import { mediaSrcSet } from "@/lib/media-sizes";
+import { mediaFallback, mediaSrcSet } from "@/lib/media-sizes";
 
 type JournalIndexProps = {
   posts: Post[];
@@ -34,7 +34,7 @@ function sized(image: NonNullable<Post["coverImage"]>, sizes: string) {
   const srcSet = mediaSrcSet(image.src, image.width);
   const known = image.width && image.height;
   return {
-    src: image.src,
+    src: mediaFallback(image.src, image.width),
     srcSet,
     sizes: srcSet && sizes,
     width: known ? image.width : 16,

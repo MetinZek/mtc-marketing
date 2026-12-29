@@ -1,6 +1,6 @@
 import { Reveal } from "@/components/motion/Reveal";
 import type { CaseStudySection } from "@/content/types";
-import { mediaSrcSet } from "@/lib/media-sizes";
+import { mediaFallback, mediaSrcSet } from "@/lib/media-sizes";
 import { cn } from "@/lib/utils";
 
 /** Width ÷ height from the size recorded at upload, if known. */
@@ -95,7 +95,7 @@ function CaseStudyItem({ section, projectTitle, pair }: { section: CaseStudySect
         <div data-zoom className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element -- CMS-uploaded image, not a static import */}
           <img
-            src={image.src}
+            src={mediaFallback(image.src, image.width)}
             srcSet={srcSet}
             sizes={srcSet && SIZES[portrait ? "portrait" : pair ? "pair" : "full"]}
             alt={image.alt || projectTitle}

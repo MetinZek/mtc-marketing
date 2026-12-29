@@ -7,7 +7,7 @@ import type { Dictionary } from "@/i18n/get-dictionary";
 import { interpolate } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 import { withLocale } from "@/i18n/paths";
-import { mediaSrcSet } from "@/lib/media-sizes";
+import { mediaFallback, mediaSrcSet } from "@/lib/media-sizes";
 import { coverImage, hasCoverVideo, naturalCoverRatio } from "@/lib/project-cover";
 import { cn } from "@/lib/utils";
 import { FALLBACK_IMAGE, VIDEO_BOX } from "@/lib/video-fallback";
@@ -82,7 +82,7 @@ export function ProjectTile({ project, dict, locale, tone = "mist", shape = "car
           <div data-zoom className="absolute inset-0" {...(video ? VIDEO_BOX : {})}>
             {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven still */}
             <img
-              src={cover.src}
+              src={mediaFallback(cover.src, cover.width)}
               srcSet={coverSrcSet}
               sizes={coverSrcSet && SIZES[shape]}
               alt={cover.alt}
