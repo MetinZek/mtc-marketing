@@ -7,6 +7,7 @@ import type { Dictionary } from "@/i18n/get-dictionary";
 import { interpolate } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 import { withLocale } from "@/i18n/paths";
+import { mediaSrcSet } from "@/lib/media-sizes";
 import { coverImage, hasCoverVideo, naturalCoverRatio } from "@/lib/project-cover";
 import { cn } from "@/lib/utils";
 import { FALLBACK_IMAGE, VIDEO_BOX } from "@/lib/video-fallback";
@@ -30,6 +31,14 @@ const SHAPES = {
   card: "md:aspect-[4/3]",
 } as const;
 
+/** How wide the frame shows, for the browser's pick from the cover's
+ * smaller copies: a wide tile spans the column (1400px at most), a card
+ * half of it from md up. */
+const SIZES = {
+  wide: "(min-width: 1400px) 1400px, 100vw",
+  card: "(min-width: 1400px) 700px, (min-width: 768px) 50vw, 100vw",
+} as const;
+
 /**
  * One project, presented like a product: a large rounded tile whose
  * framed media (the cover film over its still, or the still) unveils as it
@@ -40,6 +49,7 @@ const SHAPES = {
  */
 export function ProjectTile({ project, dict, locale, tone = "mist", shape = "card", as: Heading = "h3", className }: TileProps) {
   const cover = coverImage(project);
+  const coverSrcSet = mediaSrcSet(cover.src, cover.width);
   const video = hasCoverVideo(project);
   const [w, h] = naturalCoverRatio(project);
   const night = tone === "night";
@@ -73,6 +83,8 @@ export function ProjectTile({ project, dict, locale, tone = "mist", shape = "car
             {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven still */}
             <img
               src={cover.src}
+              srcSet={coverSrcSet}
+              sizes={coverSrcSet && SIZES[shape]}
               alt={cover.alt}
               loading="lazy"
               className={cn(media, video && ["transition-opacity", FALLBACK_IMAGE])}
