@@ -24,18 +24,29 @@ export function TrustedBy({ clients, dict }: TrustedByProps) {
         <h2 className="text-meta text-ink-muted">{dict.home.trustedByLabel}</h2>
         <span aria-hidden="true" className="h-px flex-1 bg-line" />
       </div>
-      <Marquee label={dict.home.trustedClientsAriaLabel} seconds={36} className="mt-4 sm:mt-5">
-        {clients.map((client) => (
-          <div key={client.id} className="px-5 sm:px-9">
-            <LogoMark client={client} />
-          </div>
-        ))}
+      <Marquee
+        label={dict.home.trustedClientsAriaLabel}
+        seconds={36}
+        className="mt-4 sm:mt-5"
+        copy={<Logos clients={clients} copy />}
+      >
+        <Logos clients={clients} />
       </Marquee>
     </div>
   );
 }
 
-function LogoMark({ client }: { client: Client }) {
+/** The logos in a row; `copy` for the marquee's hidden second run, whose
+ * links stay clickable but out of the tab order. */
+function Logos({ clients, copy = false }: { clients: Client[]; copy?: boolean }) {
+  return clients.map((client) => (
+    <div key={client.id} className="px-5 sm:px-9">
+      <LogoMark client={client} copy={copy} />
+    </div>
+  ));
+}
+
+function LogoMark({ client, copy }: { client: Client; copy: boolean }) {
   const image = (
     // eslint-disable-next-line @next/next/no-img-element -- CMS-driven logo
     <img
@@ -57,6 +68,7 @@ function LogoMark({ client }: { client: Client }) {
       href={client.url}
       target="_blank"
       rel="noopener noreferrer"
+      tabIndex={copy ? -1 : undefined}
       className="group/logo block rounded-sm p-1 focus-visible:outline-offset-2"
     >
       {image}

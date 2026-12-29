@@ -86,7 +86,10 @@ export function ProjectTile({ project, dict, locale, tone = "mist", shape = "car
               srcSet={coverSrcSet}
               sizes={coverSrcSet && SIZES[shape]}
               alt={cover.alt}
+              width={w}
+              height={h}
               loading="lazy"
+              decoding="async"
               className={cn(media, video && ["transition-opacity", FALLBACK_IMAGE])}
             />
             {video && (

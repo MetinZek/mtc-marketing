@@ -90,7 +90,10 @@ export function TeamCarousel({ members, dict }: { members: TeamMember[]; dict: D
                 <img
                   src={member.portrait.src}
                   alt={member.portrait.alt}
+                  width={member.portrait.width}
+                  height={member.portrait.height}
                   loading="lazy"
+                  decoding="async"
                   className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-[900ms] ease-[var(--ease-out-soft)] group-hover:scale-[1.03]"
                 />
               </div>

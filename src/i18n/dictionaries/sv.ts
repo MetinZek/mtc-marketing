@@ -109,7 +109,7 @@ export const sv: Dictionary = {
     viewLiveSite: "Se webbplatsen",
     viewCaseStudyAriaLabel: "Se fallstudien: {title}",
     viewLiveSiteAriaLabel: "Se webbplatsen: {title}",
-    metaTitle: "Arbeten | MTC",
+    metaTitle: "Arbeten: varumärken, webbplatser och webbappar | MTC",
     metaDescription:
       "Utvalda projekt från MTC: varumärkesidentiteter, webbplatser och webbappar för företag från Kosovo till Wien.",
     metaTitleSuffix: "Arbeten",
@@ -151,13 +151,13 @@ export const sv: Dictionary = {
     next: "Nyare",
     backToJournal: "Alla artiklar",
     by: "Av {author}",
-    metaTitle: "Journal | MTC",
+    metaTitle: "Journal: annonsering, sök och sociala medier | MTC",
     metaDescription:
       "Anteckningar från MTC om vad som förändras inom annonsering, sök och sociala medier, och vad det betyder för företag.",
     metaTitleSuffix: "Journal",
   },
   contactPage: {
-    metaTitle: "Kontakt | MTC",
+    metaTitle: "Kontakt: starta ett projekt | MTC",
     metaDescription:
       "Berätta om ditt projekt. MTC är en kreativ digitalbyrå: varumärke, webbplatser, sociala medier och innehåll.",
     eyebrow: "Kontakt",
@@ -207,7 +207,7 @@ export const sv: Dictionary = {
     marketingText: "Visar oss om våra annonser på Facebook och Instagram leder hit.",
   },
   dataRequest: {
-    metaTitle: "Dina uppgifter | MTC",
+    metaTitle: "Dina uppgifter: kopia, rättelse, radering | MTC",
     metaDescription: "Be MTC om en kopia av dina personuppgifter, eller om att rätta eller radera dem.",
     eyebrow: "Integritet",
     title: "Dina uppgifter",

@@ -137,6 +137,7 @@ export function GalleryViewer({
                 key={current.id}
                 src={current.image.src}
                 alt={current.image.alt}
+                decoding="async"
                 className="max-h-full max-w-full rounded-[18px] object-contain"
               />
             )}

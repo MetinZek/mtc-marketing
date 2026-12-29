@@ -46,6 +46,7 @@ export function Logo({
       alt={title}
       width={width}
       height={height}
+      decoding="async"
       className={cn("block h-auto w-auto", className)}
       style={{ height }}
       draggable={false}

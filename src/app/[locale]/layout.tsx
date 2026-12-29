@@ -7,7 +7,8 @@ import { inter } from "@/i18n/font";
 import { withLocale } from "@/i18n/paths";
 import { siteConfig } from "@/config/site";
 import { MotionBoot } from "@/components/motion/MotionBoot";
-import { organizationJsonLd } from "@/lib/seo";
+import { cms } from "@/lib/cms";
+import { jsonLdScript, languageAlternates, organizationJsonLd } from "@/lib/seo";
 import "../globals.css";
 
 /**
@@ -43,7 +44,7 @@ export async function generateMetadata(): Promise<Metadata> {
     publisher: siteConfig.legalName,
     alternates: {
       canonical,
-      languages: Object.fromEntries(locales.map((l) => [l, withLocale("/", l)])),
+      languages: languageAlternates("/"),
     },
     openGraph: {
       type: "website",
@@ -70,7 +71,7 @@ export const viewport: Viewport = {
 };
 
 export default async function LocaleRootLayout({ children }: { children: React.ReactNode }) {
-  const locale = await resolveLocale();
+  const [locale, settings] = await Promise.all([resolveLocale(), cms.getSiteSettings()]);
   return (
     // data-scroll-behavior: keep CSS smooth scrolling for in-page anchors
     // while route changes jump straight to the top (Next 16 no longer does
@@ -82,8 +83,9 @@ export default async function LocaleRootLayout({ children }: { children: React.R
         {children}
         <script
           type="application/ld+json"
-          // Organization schema for the site root.
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd()) }}
+          // Organization schema for the site root, with the studio's social
+          // profiles from the CMS settings.
+          dangerouslySetInnerHTML={{ __html: jsonLdScript(organizationJsonLd(settings.social)) }}
         />
       </body>
     </html>

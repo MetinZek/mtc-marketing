@@ -116,18 +116,22 @@ function MediaFrame({
 function ProjectTile({ project, dict, locale }: { project: Project; dict: Dictionary; locale: Locale }) {
   const cover = coverImage(project);
   const video = hasCoverVideo(project);
+  const ratio = naturalCoverRatio(project);
   return (
     <Link
       href={withLocale(`/work/${project.slug}`, locale)}
       aria-label={interpolate(dict.work.viewCaseStudyAriaLabel, { title: project.title })}
       className="block h-full rounded-[28px] focus-visible:outline-offset-4"
     >
-      <MediaFrame ratio={naturalCoverRatio(project)} video={video}>
+      <MediaFrame ratio={ratio} video={video}>
         {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven asset, not a static import */}
         <img
           src={cover.src}
           alt={cover.alt}
+          width={ratio[0]}
+          height={ratio[1]}
           loading="lazy"
+          decoding="async"
           className={cn("h-full w-full object-cover", video && ["transition-[transform,opacity]", FALLBACK_IMAGE])}
         />
         {video && (
@@ -171,14 +175,18 @@ function PieceTile({
   dict: Dictionary;
   onOpen: () => void;
 }) {
+  const ratio = pieceRatio(item);
   return (
     <div className="relative h-full">
-      <MediaFrame ratio={pieceRatio(item)} video={!!item.videoUrl}>
+      <MediaFrame ratio={ratio} video={!!item.videoUrl}>
         {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven asset, not a static import */}
         <img
           src={item.image.src}
           alt={item.image.alt}
+          width={ratio[0]}
+          height={ratio[1]}
           loading="lazy"
+          decoding="async"
           className={cn(
             "h-full w-full object-cover",
             item.videoUrl && ["transition-[transform,opacity]", FALLBACK_IMAGE],

@@ -188,6 +188,7 @@ export function ClientWords({ heading, items, labels }: ClientWordsProps) {
                       width={48}
                       height={48}
                       loading="lazy"
+                      decoding="async"
                       className="size-12 shrink-0 rounded-full object-cover"
                     />
                   )}
@@ -200,6 +201,7 @@ export function ClientWords({ heading, items, labels }: ClientWordsProps) {
                         src={mediaAt(item.avatar.src, 320)}
                         alt={item.avatar.alt}
                         loading="lazy"
+                        decoding="async"
                         className="max-h-7 w-full object-contain opacity-70 [filter:brightness(0)]"
                       />
                     </span>

@@ -116,7 +116,7 @@ export const en = {
     viewLiveSite: "View live site",
     viewCaseStudyAriaLabel: "View case study: {title}",
     viewLiveSiteAriaLabel: "View live site: {title}",
-    metaTitle: "Work | MTC",
+    metaTitle: "Work: brand identities, websites and web apps | MTC",
     metaDescription:
       "Selected projects from MTC: brand identities, websites and web apps for businesses from Kosovo to Vienna.",
     metaTitleSuffix: "Work",
@@ -158,13 +158,13 @@ export const en = {
     next: "Newer",
     backToJournal: "All articles",
     by: "By {author}",
-    metaTitle: "Journal | MTC",
+    metaTitle: "Journal: advertising, search and social media | MTC",
     metaDescription:
       "Notes from MTC on what’s changing in advertising, search and social media, and what it means for businesses.",
     metaTitleSuffix: "Journal",
   },
   contactPage: {
-    metaTitle: "Contact | MTC",
+    metaTitle: "Contact: start a project | MTC",
     metaDescription:
       "Tell us about your project. MTC is a creative digital agency: branding, websites, social media and content.",
     eyebrow: "Contact",
@@ -214,7 +214,7 @@ export const en = {
     marketingText: "Shows us whether our ads on Facebook and Instagram bring people here.",
   },
   dataRequest: {
-    metaTitle: "Your data | MTC",
+    metaTitle: "Your data: copy, correct or delete | MTC",
     metaDescription: "Ask MTC for a copy of your personal data, or to correct or delete it.",
     eyebrow: "Privacy",
     title: "Your data",

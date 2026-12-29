@@ -1,15 +1,19 @@
 import type { MetadataRoute } from "next";
-import { siteConfig, studioPageEnabled } from "@/config/site";
+import { footerNav, siteConfig, studioPageEnabled } from "@/config/site";
 import { locales } from "@/i18n/locales";
 import { withLocale } from "@/i18n/paths";
 import { cms } from "@/lib/cms";
 
+/** The legal pages (privacy, terms, cookies, ...), as the footer links them. */
+const legalPaths = footerNav.find((group) => group.titleKey === "legalHeading")?.items.map((item) => item.href) ?? [];
+
 /**
  * Sitemap. Lists the routes that actually exist: the homepage, the
  * /work index and its per-project pages, /studio (while it is switched
- * on), the /journal index and its published article pages, and /contact — once per locale
- * (English unprefixed, /de and /sv prefixed). Slugs are locale-invariant
- * so a plain (non-overlay) CMS read is enough here.
+ * on), the /journal index and its published article pages, /contact, and
+ * the legal pages the footer links to — once per locale (English
+ * unprefixed, /de and /sv prefixed). Slugs are locale-invariant so a
+ * plain (non-overlay) CMS read is enough here.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteConfig.url.replace(/\/$/, "");
@@ -25,6 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(studioPageEnabled ? [{ path: "/studio", changeFrequency: "monthly" as const, priority: 0.7 }] : []),
     { path: "/journal", changeFrequency: "weekly", priority: 0.7 },
     { path: "/contact", changeFrequency: "yearly", priority: 0.9 },
+    ...legalPaths.map((path) => ({ path, changeFrequency: "yearly" as const, priority: 0.3 })),
   ];
 
   const projectEntries = projects

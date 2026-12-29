@@ -1,5 +1,6 @@
 import { Reveal } from "@/components/motion/Reveal";
 import type { CaseStudySection } from "@/content/types";
+import { mediaSrcSet } from "@/lib/media-sizes";
 import { cn } from "@/lib/utils";
 
 /** Width ÷ height from the size recorded at upload, if known. */
@@ -16,6 +17,15 @@ function paragraphs(text: string): string[][] {
 }
 
 type Row = { kind: "full"; items: [CaseStudySection] } | { kind: "pair"; items: [CaseStudySection, CaseStudySection] };
+
+/** How wide an image shows, for the browser's pick from the upload's
+ * smaller copies: across the column (about 1310px at most), half of it in
+ * a pair from 640px up, and a portrait one 672px at most (max-w-2xl). */
+const SIZES = {
+  full: "(min-width: 1400px) 1310px, 94vw",
+  pair: "(min-width: 1400px) 645px, (min-width: 640px) 46vw, 94vw",
+  portrait: "(min-width: 720px) 672px, 94vw",
+} as const;
 
 /**
  * Groups the gallery into a rhythm: one image across the full width, then
@@ -56,11 +66,11 @@ export function CaseStudySections({ sections, title }: { sections: CaseStudySect
       <div className="container-mtc flex flex-col gap-3 sm:gap-5">
         {rhythm(sections).map((row) =>
           row.kind === "full" ? (
-            <CaseStudyItem key={row.items[0].id} section={row.items[0]} projectTitle={title} />
+            <CaseStudyItem key={row.items[0].id} section={row.items[0]} projectTitle={title} pair={false} />
           ) : (
             <div key={row.items[0].id} className="grid gap-3 sm:grid-cols-2 sm:gap-5">
               {row.items.map((section) => (
-                <CaseStudyItem key={section.id} section={section} projectTitle={title} />
+                <CaseStudyItem key={section.id} section={section} projectTitle={title} pair />
               ))}
             </div>
           ),
@@ -70,22 +80,29 @@ export function CaseStudySections({ sections, title }: { sections: CaseStudySect
   );
 }
 
-function CaseStudyItem({ section, projectTitle }: { section: CaseStudySection; projectTitle: string }) {
+function CaseStudyItem({ section, projectTitle, pair }: { section: CaseStudySection; projectTitle: string; pair: boolean }) {
   const { image } = section;
   const ratio = ratioOf(image);
+  const portrait = ratio !== undefined && ratio < 0.95;
   const text = section.description ? paragraphs(section.description) : [];
+  // The uploads behind these are often 4000-6000px wide: the browser takes
+  // the smallest copy that is sharp at the size shown.
+  const srcSet = mediaSrcSet(image.src, image.width);
 
   return (
-    <figure className={cn(ratio !== undefined && ratio < 0.95 && "mx-auto w-full max-w-2xl")}>
+    <figure className={cn(portrait && "mx-auto w-full max-w-2xl")}>
       <Reveal variant="media" className="media-rim overflow-hidden rounded-[22px] bg-mist sm:rounded-[28px]">
         <div data-zoom className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element -- CMS-uploaded image, not a static import */}
           <img
             src={image.src}
+            srcSet={srcSet}
+            sizes={srcSet && SIZES[portrait ? "portrait" : pair ? "pair" : "full"]}
             alt={image.alt || projectTitle}
             width={image.width}
             height={image.height}
             loading="lazy"
+            decoding="async"
             className="block h-auto w-full"
           />
         </div>

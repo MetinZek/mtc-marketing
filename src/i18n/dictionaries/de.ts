@@ -110,7 +110,7 @@ export const de: Dictionary = {
     viewLiveSite: "Website ansehen",
     viewCaseStudyAriaLabel: "Fallstudie ansehen: {title}",
     viewLiveSiteAriaLabel: "Website ansehen: {title}",
-    metaTitle: "Arbeiten | MTC",
+    metaTitle: "Arbeiten: Markenidentitäten, Websites und Web-Apps | MTC",
     metaDescription:
       "Ausgewählte Projekte von MTC: Markenidentitäten, Websites und Web-Apps für Unternehmen vom Kosovo bis nach Wien.",
     metaTitleSuffix: "Arbeiten",
@@ -152,13 +152,13 @@ export const de: Dictionary = {
     next: "Neuer",
     backToJournal: "Alle Artikel",
     by: "Von {author}",
-    metaTitle: "Journal | MTC",
+    metaTitle: "Journal: Werbung, Suche und Social Media | MTC",
     metaDescription:
       "Notizen von MTC dazu, was sich in Werbung, Suche und Social Media verändert, und was das für Unternehmen bedeutet.",
     metaTitleSuffix: "Journal",
   },
   contactPage: {
-    metaTitle: "Kontakt | MTC",
+    metaTitle: "Kontakt: Projekt anfragen | MTC",
     metaDescription:
       "Erzählen Sie uns von Ihrem Projekt. MTC ist eine kreative Digitalagentur: Branding, Websites, Social Media und Content.",
     eyebrow: "Kontakt",
@@ -208,7 +208,7 @@ export const de: Dictionary = {
     marketingText: "Zeigt uns, ob unsere Anzeigen auf Facebook und Instagram Besucher bringen.",
   },
   dataRequest: {
-    metaTitle: "Ihre Daten | MTC",
+    metaTitle: "Ihre Daten: Auskunft, Berichtigung, Löschung | MTC",
     metaDescription:
       "Fordern Sie bei MTC eine Kopie Ihrer personenbezogenen Daten an oder lassen Sie sie berichtigen oder löschen.",
     eyebrow: "Datenschutz",

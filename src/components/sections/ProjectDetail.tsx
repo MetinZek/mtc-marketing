@@ -9,6 +9,7 @@ import type { Dictionary } from "@/i18n/get-dictionary";
 import { interpolate } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 import { withLocale } from "@/i18n/paths";
+import { mediaSrcSet } from "@/lib/media-sizes";
 import { coverImage, hasCoverVideo, naturalCoverRatio } from "@/lib/project-cover";
 import { cn } from "@/lib/utils";
 import { FALLBACK_IMAGE, VIDEO_BOX } from "@/lib/video-fallback";
@@ -24,6 +25,23 @@ type ProjectDetailProps = {
 
 function ratioOf(image: ImageRef, fallback: string) {
   return image.width && image.height ? `${image.width} / ${image.height}` : fallback;
+}
+
+/** How wide each frame shows, for the browser's pick from an upload's
+ * smaller copies (mediaSrcSet): the cover spans the column (about 1310px
+ * at most), the next project's still 7 of its 12 parts, and the other
+ * projects a third of it (half on phones). */
+const SIZES = {
+  cover: "(min-width: 1400px) 1310px, 94vw",
+  next: "(min-width: 1400px) 750px, (min-width: 1024px) 54vw, 92vw",
+  related: "(min-width: 1400px) 420px, (min-width: 1024px) 30vw, 46vw",
+} as const;
+
+/** The attributes that size a CMS image for `sizes`: its smaller copies,
+ * when it is an upload, and its stored width and height. */
+function sized(image: Pick<ImageRef, "src" | "width" | "height">, sizes: string) {
+  const srcSet = mediaSrcSet(image.src, image.width);
+  return { src: image.src, srcSet, sizes: srcSet && sizes, width: image.width, height: image.height };
 }
 
 /**
@@ -151,9 +169,13 @@ export function ProjectDetail({ project, moreProjects, dict, locale }: ProjectDe
             <div data-zoom className="absolute inset-0" {...(video ? VIDEO_BOX : {})}>
               {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven media */}
               <img
-                src={cover.src}
+                {...sized(cover, SIZES.cover)}
+                // A cover URL has no stored size: the frame's proportions.
+                width={cover.width ?? w}
+                height={cover.height ?? h}
                 alt={cover.alt}
                 fetchPriority="high"
+                decoding="async"
                 className={cn("absolute inset-0 h-full w-full object-cover", video && FALLBACK_IMAGE)}
               />
               {video && (
@@ -264,7 +286,13 @@ function NextProject({ project, dict, locale }: { project: RelatedProject; dict:
         >
           <div data-zoom className="absolute inset-0">
             {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven media */}
-            <img src={project.heroImage.src} alt={project.heroImage.alt} loading="lazy" className="h-full w-full object-cover" />
+            <img
+              {...sized(project.heroImage, SIZES.next)}
+              alt={project.heroImage.alt}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover"
+            />
           </div>
         </Reveal>
       </div>
@@ -281,7 +309,13 @@ function RelatedProjectCard({ project, dict, locale }: { project: RelatedProject
     >
       <div className="media-rim relative aspect-[4/3] overflow-hidden rounded-[18px] bg-mist sm:rounded-[22px]">
         {/* eslint-disable-next-line @next/next/no-img-element -- CMS-driven media */}
-        <img src={project.heroImage.src} alt={project.heroImage.alt} loading="lazy" className="h-full w-full object-cover" />
+        <img
+          {...sized(project.heroImage, SIZES.related)}
+          alt={project.heroImage.alt}
+          loading="lazy"
+          decoding="async"
+          className="h-full w-full object-cover"
+        />
       </div>
       <h3 className="mt-4 text-[1.0625rem] font-semibold tracking-[-0.015em] text-ink">{project.title}</h3>
       <p className="mt-0.5 text-meta text-ink-muted">
