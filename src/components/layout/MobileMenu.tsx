@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/Button";
+import { EmailLink } from "@/components/ui/EmailLink";
 import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
 import { contactDefaults, navCta, primaryNav } from "@/config/site";
@@ -150,9 +151,7 @@ export function MobileMenu({
             {dict.nav.startAProject}
           </Button>
           <div className="flex items-center justify-between gap-4">
-            <a href={`mailto:${contactDefaults.email}`} className="text-[0.9375rem] font-medium text-ink">
-              {contactDefaults.email}
-            </a>
+            <EmailLink email={contactDefaults.email} labels={dict.emailMenu} className="text-[0.9375rem] font-medium text-ink" />
             <LanguageSwitcher ariaLabel={dict.nav.languageSwitcherAriaLabel} compact />
           </div>
         </div>

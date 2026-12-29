@@ -1,8 +1,18 @@
 import { deleteSubmissionAction, updateSubmissionStatusAction } from "@/app/admin/_actions";
 import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
+import { EmailLink, type EmailMenuLabels } from "@/components/ui/EmailLink";
 import { submissionStatuses } from "@/content/schema";
 import { listSubmissions } from "@/lib/cms/admin";
 import { cn } from "@/lib/utils";
+
+/** The admin is English-only; the menu the sender's address opens on a
+ * computer (Gmail, Outlook, mail app, copy). */
+const replyMenu: EmailMenuLabels = {
+  label: "Ways to reply",
+  mailApp: "Email app",
+  copy: "Copy address",
+  copied: "Copied",
+};
 
 function formatDate(iso: string): string {
   const d = new Date(iso);
@@ -50,9 +60,7 @@ export async function SubmissionsTable() {
                   ) : null}
                 </p>
                 <p className="mt-1 text-meta text-ink-muted">
-                  <a href={`mailto:${s.email}`} className="hover:text-blue">
-                    {s.email}
-                  </a>
+                  <EmailLink email={s.email} labels={replyMenu} className="hover:text-blue" />
                   {s.phone ? <> · {s.phone}</> : null}
                   {s.service ? <> · {s.service}</> : null}
                 </p>

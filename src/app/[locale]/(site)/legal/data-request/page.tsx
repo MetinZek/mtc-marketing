@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Reveal } from "@/components/motion/Reveal";
 import { SplitWords } from "@/components/motion/SplitWords";
 import { DataRequestForm } from "@/components/sections/DataRequestForm";
+import { EmailLink } from "@/components/ui/EmailLink";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { getSiteSettings } from "@/lib/cms/localized";
@@ -46,12 +47,11 @@ export default async function DataRequestPage() {
             <p>{dr.verifyNote}</p>
             <p>
               {dr.orEmail}{" "}
-              <a
-                href={`mailto:${settings.email}`}
+              <EmailLink
+                email={settings.email}
+                labels={dict.emailMenu}
                 className="rounded-xs font-medium text-ink underline decoration-ink/30 underline-offset-2 transition-colors hover:decoration-ink"
-              >
-                {settings.email}
-              </a>
+              />
               .
             </p>
           </Reveal>

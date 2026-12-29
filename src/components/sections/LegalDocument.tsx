@@ -1,7 +1,9 @@
 import { type ReactNode } from "react";
 import { SplitWords } from "@/components/motion/SplitWords";
 import { Reveal } from "@/components/motion/Reveal";
+import { EmailLink } from "@/components/ui/EmailLink";
 import { businessDetails, contactDefaults } from "@/config/site";
+import { getDictionary } from "@/i18n/get-dictionary";
 import { cn } from "@/lib/utils";
 
 /**
@@ -23,7 +25,7 @@ export function LegalContact() {
           <br />
         </>
       )}
-      <LegalLink href={`mailto:${contactDefaults.email}`}>{contactDefaults.email}</LegalLink>
+      <LegalEmail />
       <br />
       <LegalLink href={`tel:${contactDefaults.phone.replace(/\s+/g, "")}`}>{contactDefaults.phone}</LegalLink>
     </p>
@@ -32,6 +34,13 @@ export function LegalContact() {
 
 const legalLinkClass =
   "text-blue underline decoration-blue/30 underline-offset-2 transition-colors hover:decoration-blue";
+
+/** The studio email inside legal copy: a LegalLink that opens the email
+ * menu on computers (see EmailLink). */
+export async function LegalEmail() {
+  const dict = await getDictionary();
+  return <EmailLink email={contactDefaults.email} labels={dict.emailMenu} className={legalLinkClass} />;
+}
 
 /** A mailto/tel-style inline link styled for use inside legal body copy. */
 export function LegalLink({

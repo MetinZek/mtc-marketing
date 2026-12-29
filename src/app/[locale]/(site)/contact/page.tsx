@@ -3,6 +3,7 @@ import { SplitWords } from "@/components/motion/SplitWords";
 import { Reveal } from "@/components/motion/Reveal";
 import { ContactForm } from "@/components/sections/ContactForm";
 import { CopyEmail } from "@/components/ui/CopyEmail";
+import { EmailLink } from "@/components/ui/EmailLink";
 import { Icon } from "@/components/ui/Icon";
 import type { SiteSettings } from "@/content/types";
 import { getDictionary, type Dictionary } from "@/i18n/get-dictionary";
@@ -61,9 +62,7 @@ function ContactDetails({ settings, dict }: { settings: SiteSettings; dict: Dict
         <div className="py-5">
           <dt className="text-[0.9375rem] text-ink-muted">{dict.contactPage.emailLabel}</dt>
           <dd className="mt-1.5">
-            <a href={`mailto:${settings.email}`} className={`${value} rounded-xs break-all`}>
-              {settings.email}
-            </a>
+            <EmailLink email={settings.email} labels={dict.emailMenu} className={`${value} rounded-xs break-all`} />
             <CopyEmail email={settings.email} label={dict.home.copyEmail} copiedLabel={dict.home.copied} className="mt-4 flex h-11 w-fit" />
           </dd>
         </div>

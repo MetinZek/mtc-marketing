@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Letters, useFitLetters, useLetterWeights } from "@/components/motion/FitLetters";
 import { CopyEmail } from "@/components/ui/CopyEmail";
+import { EmailLink, type EmailMenuLabels } from "@/components/ui/EmailLink";
 import { Sticker, StickerBubble, StickerEmoji, StickerPill, useStickers } from "@/components/ui/Sticker";
 import { splitLocaleFromPathname } from "@/i18n/paths";
 import { gsap, motionDisabled, ScrollTrigger } from "@/lib/gsap";
@@ -25,13 +26,15 @@ type SignOffProps = {
   phoneLabel: string;
   copyLabel: string;
   copiedLabel: string;
+  /** The email's menu on computers (Gmail, Outlook, mail app, copy). */
+  emailMenu: EmailMenuLabels;
 };
 
 /**
  * The close of the homepage (other pages end on the footer's index): a
  * quiet prompt, then the invitation in heavy capitals as wide as the page,
- * linking to the brief, then the direct lines: email (one click to copy)
- * and phone.
+ * linking to the brief, then the direct lines: email (one click to copy,
+ * or a menu of ways to write) and phone.
  *
  * The big line behaves like the hero's headline: fitted to the width (its
  * words stack on phones), letters thinning near the pointer (still on
@@ -60,6 +63,7 @@ function SignOffInner({
   phoneLabel,
   copyLabel,
   copiedLabel,
+  emailMenu,
 }: SignOffProps) {
   const rootRef = useRef<HTMLElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -137,9 +141,7 @@ function SignOffInner({
             <div>
               <dt className="sr-only">{emailLabel}</dt>
               <dd>
-                <a href={`mailto:${email}`} className="font-medium text-ink transition-colors hover:text-blue">
-                  {email}
-                </a>
+                <EmailLink email={email} labels={emailMenu} className="font-medium text-ink transition-colors hover:text-blue" />
               </dd>
             </div>
             <div>
