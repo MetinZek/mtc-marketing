@@ -21,7 +21,10 @@ const securityHeaders = [
  * site only (the server actions), and no other site may show these pages
  * in a frame. Scripts, styles, images and films are not restricted: the
  * measurement tools, the films on storage and later embeds keep working
- * without a list to maintain.
+ * without a list to maintain. If script-src, connect-src or default-src is
+ * ever added, allow https://dblscanner.com in script-src and connect-src:
+ * the DBLScanner tag (src/app/[locale]/layout.tsx) loads from there and
+ * posts its hits there.
  */
 const contentSecurityPolicy = [
   "base-uri 'self'",

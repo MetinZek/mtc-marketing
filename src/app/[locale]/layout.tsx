@@ -78,6 +78,14 @@ export default async function LocaleRootLayout({ children }: { children: React.R
     // this by default). suppressHydrationWarning: the boot script below
     // adds a class to <html> before React hydrates.
     <html lang={locale} className={inter.variable} data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        {/* DBLScanner tag, exactly as DBLScanner gives it: page views (in-app
+            route changes too) and phone, email and map link clicks. The id
+            only collects on mtcmarketing.co. Every public page shares this
+            layout, so it loads once per page; admin has its own layout and
+            no tag. */}
+        <script src="https://dblscanner.com/tag.js" data-site="DBL-9U3DWF6BPN" async />
+      </head>
       <body>
         <MotionBoot />
         {children}
