@@ -231,6 +231,7 @@ light, which is the motion blur.
 ```bash
 cd video/kinetic                              # needs: pip install skia-python numpy pillow scipy fonttools uharfbuzz
 python3 -B voice.py stop                      # voice/stop.json > voice/stop.wav and the second of every word
+python3 -B check.py stop                      # half a minute: does anything jump, is an edge bare, does it stand still?
 python3 -B render.py stop                     # out/stop.mp4, about 10 minutes
 python3 -B render.py stop --sheet 2 5 0.1     # a contact sheet of seconds 2 to 5
 python3 -B render.py stop --still 3.4         # one frame in full size

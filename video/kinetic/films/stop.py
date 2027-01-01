@@ -405,7 +405,7 @@ def moment(c, t):
             w, h = math.exp(mix(math.log(W + 90), math.log(side), p)), math.exp(mix(math.log(H + 90), math.log(side), p))
         else:
             w = h = side
-        q = (W + 90 - w) / (W + 90 - 104)
+        q = (W + 90 - w) / (W + 90 - 104) if p < 1 else 1.0  # once it is there, it grows where it stands
         x, y = mix(MX, SPOT[0], q), mix(MY, SPOT[1], q)
         rect = box(x, y, w, h)
         r = mix(70, side * CORNER, p) * (1 if p >= 1 else clamp(p * 6))
@@ -542,7 +542,7 @@ def cards(c, t):
         x0, y0, s = our_icon(TURN)
         ww, hh = mix(s, w, p), mix(s, h, p)
         rect = box(mix(x0 - x, 0, p), mix(y0 - y, 0, p), ww, hh)
-        r = mix(s * CORNER, 84, p)
+        r = mix(s * CORNER, 85 * CARD_K, p)
         show = soft(seg(t, TURN + 0.16, TURN + 0.44))
         icon(c, rect.centerX(), rect.centerY(), s, t, rect=rect, r=r, mark=0, shadow=1 - p, loud=V.level(t), waves=1 - seg(p, 0, 0.4))
         m = 1 - seg(t, TURN, TURN + 0.18)
@@ -592,7 +592,7 @@ def page(c, t):
         x, y = CARD[0] + 5 * math.sin(0.9 * t), CARD[1] + 9 * math.sin(1.25 * t + 1)
         rect = box(mix(x, MX, p), mix(y, MY, p), mix(w, W + 90, p), mix(h, H + 90, p))
         with layer(c, seg(t, PAGE_OPEN, PAGE_OPEN + 0.05)):
-            with iris(c, rect, mix(84, 60, p)):
+            with iris(c, rect, mix(85 * CARD_K, 60, p)):
                 white_page(c, t)
                 a = 1 - seg(t, PAGE_OPEN + 0.02, PAGE_OPEN + 0.24)
                 if a > 0:

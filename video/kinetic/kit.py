@@ -129,7 +129,8 @@ class Voice:
                 a = np.frombuffer(f.readframes(f.getnframes()), np.int16).reshape(-1, f.getnchannels()).astype(np.float32).mean(1) / 32768
             n = len(a) // 400
             e = np.sqrt((a[: n * 400].reshape(n, 400) ** 2).mean(1))
-            self.loud = np.convolve(e / np.percentile(e, 96), np.hanning(9) / np.hanning(9).sum(), "same")
+            # Over a quarter of a second: it swells with the syllables, where the bare loudness would flicker.
+            self.loud = np.convolve(e / np.percentile(e, 96), np.hanning(27) / np.hanning(27).sum(), "same")
         return float(np.interp(t * 120, np.arange(len(self.loud)), self.loud))
 
     @staticmethod
@@ -258,9 +259,11 @@ class Font:
 
     def path(self, gid):
         if gid not in self.paths:
-            pen = _Pen(self.k)
+            pen = _Pen(1)
             self.font.draw_glyph_with_pen(gid, pen)
-            self.paths[gid] = pen.p
+            # Letters of this font overlap themselves (the bar of an e): one outline, or a hairline shows when they turn.
+            self.paths[gid] = skia.Path(skia.Simplify(pen.p) if not pen.p.isEmpty() else pen.p)
+            self.paths[gid].transform(skia.Matrix.Scale(self.k, self.k))
         return self.paths[gid]
 
 
@@ -467,10 +470,14 @@ half4 main(float2 p){
   float a = 1.0 - smoothstep(0.0, 0.52, f); float b = smoothstep(0.48, 1.0, f); float w = 1.0 - a - b;
   float ph = 5.6 * p.x - 11.0 * t;
   float ridge = mid + high * sin(ph) * (0.55 + 0.45 * hump); float slope = high * 5.6 * cos(ph);
-  float e0 = mix(end0, end1, smoothstep(0.2, 0.9, f));
-  float d = (thick - abs(p.y - ridge) / sqrt(1.0 + slope * slope));
-  d = min(d, min(p.x - x0, e0 - p.x) + thick);
-  float v = s.r * a + s.g * b + d * w + 0.020 * hump;
+  // Where the wave ends. If the new word is the shorter one, its tail is pulled into the last letter.
+  float less = step(end1 + 0.02, end0);
+  float pull = smoothstep(end0 + 0.30 * zone, end1 + 1.35 * zone, front);
+  float e0 = mix(mix(end0, end1, smoothstep(0.2, 0.9, f)), mix(end0, end1 - 0.06, pull), less);
+  float d = thick * (1.0 - 0.35 * less * pull) - length(float2(max(p.x - e0, 0.0), abs(p.y - ridge) / sqrt(1.0 + slope * slope)));
+  d = min(d, p.x - x0 + thick);
+  float g2 = mix(s.g, max(s.g, d - 0.5 * (1.0 - smoothstep(end1 - 0.17, end1 - 0.03, p.x))), less);
+  float v = s.r * a + g2 * b + d * w + 0.020 * hump;
   float alpha = clamp(v / px + 0.5, 0.0, 1.0);
   float g = fract(0.18 * p.x - 0.22 * t); g = abs(2.0 * g - 1.0);
   float4 run = mix(mix(c1, c2, smoothstep(0.0, 0.55, g)), c3, smoothstep(0.5, 1.0, g));
@@ -482,11 +489,11 @@ half4 main(float2 p){
 
 
 @lru_cache(maxsize=None)
-def _field(a, b, res=150):
+def _field(a, b, res=300):
     """Two lines of text as distances to their edges, in em, left aligned: one picture with both."""
     from scipy.ndimage import distance_transform_edt as far
 
-    pad, top, low, over = 0.45, 1.05, 0.50, 4
+    pad, top, low, over = 0.45, 1.05, 0.50, 3
     w = max(a.right, b.right) + 2 * pad
     nx, ny = math.ceil(w * res), math.ceil((top + low) * res)
     out = []
@@ -507,17 +514,17 @@ def _field(a, b, res=150):
         out.append(d.reshape(ny, over, nx, over).mean((1, 3)))
     rgba = np.zeros((ny, nx, 4), np.float16)
     rgba[..., 0], rgba[..., 1], rgba[..., 3] = np.clip(out[0], -0.5, 0.5), np.clip(out[1], -0.5, 0.5), 1
-    return skia.Image.fromarray(rgba, skia.kRGBA_F16_ColorType), pad, top, w, top + low
+    return skia.Image.fromarray(rgba, skia.kRGBA_F16_ColorType), res, pad, top, w, top + low
 
 
 def melt(c, a, b, x, y, size, t, t0, dur=0.95, color=INK, colors=RUN, start=0.0, zone=1.25, cool=0.8, align="l", high=0.10, alpha=1.0):
     """Line a becomes line b: a wave runs through it from left to right, the letters melt into the wave and rise
     out of it as other letters. start (em) is where the wave begins: what lies before it stays as it is."""
-    im, pad, top, w, h = _field(a, b)
+    im, res, pad, top, w, h = _field(a, b)
     go_on = seg(t, t0, t0 + dur)
     front = start + (max(a.right, b.right) + zone + cool + 0.1 - start) * ease(go_on, 0.30, 0.08, 0.55, 0.95)
     f4 = lambda v: [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255, 1.0]
-    u = np.array([pad, top, im.height() / h, front, zone, t, 0.058, high, -0.27, 1.25 / size, start, 0, a.right, b.right,
+    u = np.array([pad, top, res, front, zone, t, 0.058, high, -0.27, 1.25 / size, start, 0, a.right, b.right,
                   *f4(color), *f4(colors[0]), *f4(colors[1]), *f4(colors[2]), cool], np.float32)
     two = im.makeShader(skia.TileMode.kClamp, skia.TileMode.kClamp, skia.SamplingOptions(skia.FilterMode.kLinear))
     sh = _MELT.makeShader(skia.Data.MakeWithCopy(u.tobytes()), two, 1)

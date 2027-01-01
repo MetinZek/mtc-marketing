@@ -230,6 +230,7 @@ def into_window(c, t):
     z = rect.width() / 15
     with cam(c, min(z, 30), WINDOW[0], WINDOW[1], rect.centerX(), rect.centerY()):
         somewhere(c, t)
+        our_light(c, t)
     on = V("somebody's") - 0.06
     a = seg(t, on, on + 0.07) * (1 - 0.75 * math.exp(-(((t - on - 0.16) / 0.035) ** 2)))
     if a <= 0:
@@ -314,7 +315,7 @@ SCREEN = (800, 491)  # the example website on it
 
 def desk_cam(t):
     """The laptop stands on the left; the camera comes closer all the time."""
-    z = 1.235 + 0.0155 * (t - WEB)
+    z = 1.268 + 0.0119 * (t - WEB)  # never less, or the upper edge of the photograph shows
     return z, 570, 546
 
 
@@ -452,7 +453,7 @@ def pieces(c, t):
             bubble(c, 640, 168, "Hello!", 92)
             sprite(c, media("waving-hand"), 218, 0, 124, rot=16 * math.sin(14 * (t - HELLO)) * math.exp(-0.8 * (t - HELLO)))
     # its best work: three pictures come out of the page
-    for k, (x, hue, rich, rot) in enumerate(((206, 246, 0.86, -4), (934, 197, 0.92, 4), (566, 316, 0.92, 0))):
+    for k, (x, hue, rich, rot) in enumerate(((240, 246, 0.86, -4), (932, 197, 0.92, 4), (584, 316, 0.92, 0))):
         come = WORK - 0.02 + 0.10 * k
         with pop(c, t, x - 16 * (t - WORK), 560 + (26 if k < 2 else -6), come, ASKS + 0.02 + 0.05 * (2 - k), rot=rot, small=0.3) as on:
             if on:
@@ -576,17 +577,21 @@ def sky_view(t):
     return flow(t, (RISE, 1.58), (OUT, FULL)), flow(t, (RISE, 742), (OUT, WALL_X + WALL_W / 2)), flow(t, (RISE, 1588), (V("up") + 0.1, 1850), (OUT, 1996))
 
 
+def sunlight(c, t, rect, x, y, k, light, a=1.0):
+    """The air around the sun shines, k times as large as in the full picture."""
+    r = k * (500 + 700 * light + 30 * math.sin(2.6 * t))
+    p = fill(WHITE, 1, shader=skia.GradientShader.MakeRadial((x, y), r, [fade(0xFFFFC06A, a * (0.50 + 0.25 * light)), fade(0xFFFF8F3A, a * (0.22 * light + 0.08)), 0x00FF8F3A], [0, 0.35, 1]))
+    p.setBlendMode(skia.BlendMode.kScreen)
+    c.drawRect(rect, p)
+
+
 def sunrise(c, t):
     s, cx, cy = sky_view(t)
     im = heaven()
     c.drawImageRect(im, skia.Rect.MakeXYWH(cx - MX / s, cy - MY / s, W / s, H / s), skia.Rect.MakeWH(W, H), SMOOTH, skia.Paint(AntiAlias=True))
     light = soft(seg(t, RISE, V("up") + 0.5))
     c.drawRect(skia.Rect.MakeWH(W, H), fill(0xFF050A2A, 0.50 * (1 - light)))
-    x, y = MX + (SUN[0] - cx) * s, MY + (SUN[1] - cy) * s
-    r = 500 + 700 * light + 30 * math.sin(2.6 * t)
-    p = fill(WHITE, 1, shader=skia.GradientShader.MakeRadial((x, y), r, [fade(0xFFFFC06A, 0.50 + 0.25 * light), fade(0xFFFF8F3A, 0.22 * light + 0.08), 0x00FF8F3A], [0, 0.35, 1]))
-    p.setBlendMode(skia.BlendMode.kScreen)
-    c.drawRect(skia.Rect.MakeWH(W, H), p)
+    sunlight(c, t, skia.Rect.MakeWH(W, H), MX + (SUN[0] - cx) * s, MY + (SUN[1] - cy) * s, 1, light)
     with cam(c, 1 + 0.014 * (OUT - t), MX, MY):
         V.row(c, t, mid("the sun is"), MX, 268, 124, V.at("the", 18.8), WAKE - 0.26, align="c", color=WHITE, light=SUNNY)
         V.row(c, t, big("coming up!"), MX, 556, 318, V("coming"), WAKE - 0.26, align="c", color=WHITE, light=SUNNY, lead=0.22)
@@ -599,13 +604,13 @@ def good_morning(c, t):
 
 # ---------- 9. "You've got a message, you've got a meeting, you've got a brand new customer"
 
-STAND = (1424, 552)
+STAND = (1452, 540)
 BED = V.at("and", 24.9) - 0.20
 
 
 def day_cam(t):
     p = ease(seg(t, OUT, OUT + 0.76), 0.5, 0.0, 0.14, 1.0)
-    z0, z1 = W / PHONE[2], 1.25 - 0.016 * (t - OUT)
+    z0, z1 = W / PHONE[2], 1.25 - 0.0145 * (t - OUT)  # above 1.182 the photograph fills the picture
     z, q = both_logs(z0, z1, p)
     look = sky_view(OUT)[2] / TALL * 852 * U  # the middle of the sky, on the phone
     return z, mix(MX, STAND[0], q), mix(MY + (PHONE[3] / 2 - look) * z0, STAND[1], q)
@@ -623,12 +628,15 @@ def morning(c, t):
             image(c, im, skia.Rect.MakeWH(PW, PH), cover=False)
             c.restore()
         c.save()
-        c.rotate(-0.2, x + w / 2, y + h / 2)
+        c.rotate(-0.2 * soft(seg(t, OUT, OUT + 0.5)), x + w / 2, y + h / 2)
         c.drawRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(x - 1.5, y - 1.5, w + 3, h + 3), r + 1.5, r + 1.5), fill(0xFF0D0B0B))
         c.clipRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(x, y, w, h), r, r), True)
         c.translate(x, y)
         c.scale(U, U)
         wallpaper(c, t, False)
+        shine = 1 - soft(seg(t, OUT + 0.10, OUT + 0.95))
+        if shine > 0:
+            sunlight(c, t, skia.Rect.MakeWH(390, 852), (SUN[0] - WALL_X) / WALL_W * 390, SUN[1] / TALL * 852, 390 / W, 1, shine)
         put(c, words("Good morning", wght=600, track=-0.02), 195, 124, 20, WHITE)
         clock(c, t, "7:30")
         c.restore()
@@ -654,8 +662,8 @@ def morning_words(c, t):
         V.row(c, t, mid("you’ve got a"), x, 430, 88, you[1], you[2] - 0.22)
         V.row(c, t, mid("you’ve got a brand new"), x, 430, 88, you[2])
         one, two, three = (big(s, 800) for s in ("message", "meeting", "customer"))
-        y, size, a, b = 664, 202, *MELTS
-        calm = 1 - sum(math.exp(-(((t - m - 0.42) / 0.42) ** 4)) for m in MELTS)  # the melting word lies still, so it fits
+        y, size, a, b = 658, 191, *MELTS
+        calm = math.prod(1 - go(t, m - 0.35, m, soft) * (1 - go(t, m + 0.95, m + 1.35, soft)) for m in MELTS)  # the melting word lies still, so it fits
         if t < a:
             V.row(c, t, one, x - 6, y, size, V("message"), lead=0.20, much=calm)
         elif t < a + 0.90:
@@ -665,7 +673,7 @@ def morning_words(c, t):
         elif t < b + 0.95:
             melt(c, two, three, x - 6, y, size, t, b, 0.95)
         else:
-            surf(c, three, x - 6, y, size, t, align="l", much=calm)
+            surf(c, three, x - 6 + (three.left - two.left) * size, y, size, t, align="l", much=calm)  # where the wave left it
 
 
 def note(c, k, t):
@@ -795,6 +803,7 @@ def wall(c, t):
     p = ease(seg(t, WALL, WALL + 0.86), 0.55, 0.0, 0.16, 1.0)
     z, q = both_logs(1.0, 0.262 - 0.007 * (t - WALL), p)
     u = t - WALL
+    v = u * u / (u + 0.22) if u > 0 else 0.0  # it sets off gently
     c.save()
     c.translate(mix(MX, 1480, q), mix(MY, 540, q))
     tilt(c, 0, 0, 20 * p, -17 * p, -7 * p)
@@ -804,12 +813,12 @@ def wall(c, t):
         if abs(r) > far_:
             continue
         way = -1 if r % 2 else 1
-        drift = way * (760 * u + 2400 * (1 - math.exp(-2.2 * u)) * 0.35) * (0.8 + 0.12 * (r % 3)) + (0 if r == 0 else TILE_X / 2 + 400 * r)
+        drift = way * (760 * v + 840 * (1 - math.exp(-2.2 * v))) * (0.8 + 0.12 * (r % 3)) + (0 if r == 0 else TILE_X / 2 + 400 * r)
         first = math.floor(-drift / TILE_X) - 3
         for k in range(first, first + 8):
             x, y = k * TILE_X + drift, r * TILE_Y
             rect = box(x, y, W, H)
-            if p >= 1 and (abs(x) > 6400 or abs(y) > 4700):
+            if c.quickReject(rect.makeOutset(20, 20)):
                 continue
             round_ = 110 * min(1, p * 4)
             if r == 0 and k == 0:
@@ -869,9 +878,6 @@ def draw(c, t):
         if a > 0:
             with layer(c, soft(a)):
                 somewhere(c, t)
-        our_light(c, t)
-    elif t < PUSH:
-        into_window(c, t)
         our_light(c, t)
     elif t < PUSH + 0.62:
         into_window(c, t)
