@@ -206,36 +206,43 @@ is on none of them: that is why a parcel stands in front of it.
 
 ## The kinetic films (`kinetic`)
 
-Five short films about MTC for social media (9:16, 1080 x 1920, 60 fps, about 15 seconds each), with a voice
-and without music. One shot each, no cuts: a blue silk ball is a full stop, then an eye, a button, a pen, a
-moon, and in the end always the address under the MTC logo. The words on the picture are the words of the
-voice, and each of them does what it says.
+Two films about MTC for social media (16:9, 1920 x 1080, 60 fps, a good 30 seconds each), with a voice and
+without music. One shot each, no cuts, and nothing in them ever stands still: one thing becomes the next, the
+voice talks from the first second to the last, and the words on the picture are its words.
 
 | Film | Idea |
 | --- | --- |
-| `stop` | Scroll, scroll, scroll, stop. A stranger looks, gets curious, clicks, becomes a customer |
-| `everything` | A chat: a logo? a website? a video? Three typing dots become what the client asks for. Just us |
-| `line` | One line: a messy idea is cleaned up, gets a face, a voice, a home and the world |
-| `page` | A premium logo, a website from 2009, an empty Instagram: one look, one voice, one team |
-| `night` | It's 2 a.m., you're asleep, your website is awake. Good morning, a new customer |
+| `stop` | A thumb flies past a hundred posts that all look the same, until one of them makes it stop. Make them stop, with MTC |
+| `night` | It's two in the morning, you sleep, and your website says hello, shows your work and books the call. Sleep well, with MTC |
+
+They live in the world of the promo film: its photographs, cards, glass button, hand, stickers and colours (the
+finished pieces are in `media`), and the MTC icon as the one who speaks. Three rules hold for every next one:
+our own brand and never somebody else's look, never a ball or a circle as the hero (the icon is a blue square with
+round corners, its gradient may flow), and never a pause in picture or voice. An earlier version, five films of 15
+seconds with a blue ball, is in the history of this folder and was turned down for just that.
 
 They are not Remotion. A film is a Python file in `kinetic/films` with `draw(c, t)`, the whole picture at any
-moment; `kit.py` holds letters, ball, shapes, pointer and the common ending. `render.py` adds up 3 to 28
-moments for every frame in linear light, which is the motion blur.
+moment. `kit.py` holds what they share. Words come and go like a wave runs through them (`surf`), melt into a
+blue wave and rise out of it as another word (`melt`, for two words that begin alike: same, stop), and a wave
+can carry the next scene in (`tide`). `icon` is our icon with its gradient alive and the voice as small waves on
+its outline; openings are rounded squares (`iris`). `render.py` adds up 3 to 28 moments for every frame in linear
+light, which is the motion blur.
 
 ```bash
-cd video/kinetic                              # needs: pip install skia-python numpy pillow fonttools uharfbuzz
+cd video/kinetic                              # needs: pip install skia-python numpy pillow scipy fonttools uharfbuzz
 python3 -B voice.py stop                      # voice/stop.json > voice/stop.wav and the second of every word
-python3 -B render.py stop                     # out/stop.mp4, 2 to 3 minutes
+python3 -B render.py stop                     # out/stop.mp4, about 10 minutes
 python3 -B render.py stop --sheet 2 5 0.1     # a contact sheet of seconds 2 to 5
 python3 -B render.py stop --still 3.4         # one frame in full size
 python3 -B ../scripts/pops.py out/stop.mp4 --calm   # does anything appear or vanish in one frame?
+python3 -B ../scripts/still.py out/stop.mp4         # does it ever stand still?
 ```
 
-Every movement is tied to a word (`V("click")`), so a changed text or pause in `voice/<film>.json` moves the
-picture with it. The voice files are not in git: `voice.py` makes the same ones again (it needs the packages
-of `scripts/voice.py`). Fonts: Inter, Instrument Serif, JetBrains Mono, Cinzel, Comic Neue, Lobster, Press
-Start 2P (all OFL) and DejaVu Sans (free licence). The Leo GmbH page in `media` comes from our own recording.
+Every movement is tied to a word (`V("website")`, `V.row(...)`), so a changed text in `voice/<film>.json` moves
+the picture with it. The voice files are not in git: `voice.py` makes the same ones again. It speaks with
+Supertonic 3 (Supertone, OpenRAIL-M), a voice of our own mixed from two of the model's, cuts every rest to about
+a tenth of a second and takes the times of the words from Whisper (pip install onnxruntime faster-whisper).
+Fonts: Inter (OFL).
 
 ## Storyboard (`src/design/story`)
 

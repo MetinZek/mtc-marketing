@@ -1,408 +1,912 @@
-"""
-Film 5, "Good night."  You sleep, your website works. The ball is the moon, a full stop, a torch, the eye of a window,
-an answer, a day in the calendar, the sun, and the "1" of a new customer.
-
-Voice: It's two a.m. You're asleep. Somebody out there is looking for you. Your website is awake. It says hello. It
-answers. It books the call. Good morning. You've got a new customer. MTC.
-"""
+"""Good night: you sleep, the phone is off, and your website says hello, answers and books the call."""
 from kit import *
 
 V = Voice("night")
-SECONDS = V("mtc") + 2.3
-SLEEP = V("you're") - 0.32
-TORCH = V("somebody") - 0.36
-LIDS = V("your") - 0.32
-AWAKE = V("awake") - 0.08
-HI = V("it") - 0.28
-ANSWER = V("it", 1) - 0.26
-BOOK = V("it", 2) - 0.28
-LAND = V("call") - 0.02
-DAWN = V("good") - 0.38
-NEWS = V("you've") - 0.34
-OFF = V("mtc") - 0.52
-ICE = 0xFF7F93CF
-EMERGE = lambda p: ease(p, 0.55, 0, 0.3, 1)
+SECONDS = 33.4
+K = W / PW
+U = PHONE[2] / 390  # the phone's screen is drawn 390 x 852
 
 
-# ---------- the night
-
-rng = np.random.default_rng(11)
-STARS = [(float(x), float(y), float(s), float(f)) for x, y, s, f in zip(rng.uniform(0, W, 90), rng.uniform(0, 1700, 90), rng.uniform(0.9, 3.4, 90) ** 1.25, rng.uniform(0, 6.3, 90))]
-
-
-def night(c, t):
-    c.drawPaint(fill(WHITE, shader=down((0xFF040714, 0xFF081031, 0xFF10226B), 0, H, (0, 0.52, 1))))
-    for x, y, s, f in STARS:
-        a = 0.30 + 0.45 * (0.5 + 0.5 * math.sin(t * (1.6 + s * 0.3) + f))
-        disc(c, x - t * s * 3.4 + 20, y - t * s * 1.2, s, 0xFFDCE6FF, a * clamp(1.25 - y / 1900))
+def both_logs(a, b, p):
+    """From one zoom to another so that it looks even; also how far that is as a plain mix, for the place."""
+    z = math.exp(mix(math.log(a), math.log(b), p))
+    return z, (z - a) / (b - a)
 
 
-def white(t, l, starts, size, end=None, **k):
-    f = spoken(t, l, starts, size, pale=ICE, color=WHITE, **k)
-    return both(f, leave(t, end, size)) if end else f
-
-
-# ---------- 1  it's 2 a.m.
-
-ITS, AM = words("It's"), words("a.m.")
-HOURS = [words(s) for s in ("11", "12", "1", "2")]
-S1, B1 = 205, 1165
-WHOLE = words("It's 2 a.m.")
-MOON = (MX, 728, 196)
-
-
-def clock(c, t):
-    left = WHOLE.at(MX, S1)
-    put(c, WHOLE, MX, B1, S1, WHITE, fn=white(t, WHOLE, [V("it's"), 9, V("a.m.")], S1, SLEEP - 0.04), skip=(5,))
-    g = WHOLE.g[5]
-    x, size = left + (g.x + g.cx) * S1, S1
-    q = 3 * ease(seg(t, V("it's") - 0.05, V("two") + 0.30), 0.35, 0.1, 0.3, 1)
-    gone = leave(t, SLEEP - 0.04, S1)(0, g, x)
-    come = go(t, V("it's") - 0.10, V("it's") + 0.12, soft)
-    c.save()
-    c.translate(0, gone["dy"])
-    if q >= 2.999:
-        put(c, HOURS[3], x, B1, size, WHITE, a=gone["a"], fn=lambda i, g, x: {"blur": gone["blur"]})
-    else:
-        with window(c, x, B1 - 0.36 * size, 250, 1.35 * size):
-            for k, l in enumerate(HOURS):
-                w = (k - q) * 62
-                if abs(w) < 86:
-                    c.save()
-                    c.translate(0, B1 - 0.36 * size + math.sin(math.radians(w)) * 205)
-                    c.scale(1, math.cos(math.radians(w)))
-                    put(c, l, x, 0.36 * size, size, WHITE, a=come)
-                    c.restore()
+@lru_cache(maxsize=None)
+def lit(name, light, x, y, r, screen, glows):
+    """A photograph by night with a screen that shines: what its light reaches is the photograph itself, brighter."""
+    file = PUBLIC / f"story/{name}.jpg"
+    s = skia.Surface(2508, round(2508 * PH / PW))
+    c, full = s.getCanvas(), skia.Rect.MakeWH(PW, PH)
+    c.scale(2508 / PW, 2508 / PW)
+    image(c, graded(file, width=2508), full, cover=False)
+    c.saveLayer(full)
+    image(c, graded(file, light, 0.30, width=2508), full, cover=False)
+    c.drawRect(full, skia.Paint(BlendMode=skia.BlendMode.kDstIn, Shader=skia.GradientShader.MakeRadial((x, y), r, [WHITE, fade(WHITE, 0.55), fade(WHITE, 0)], [0, 0.45, 1])))
     c.restore()
+    g = skia.Paint(AntiAlias=True, BlendMode=skia.BlendMode.kPlus)
+    for blur, much, col in glows:
+        g.setColor(fade(col, much))
+        g.setMaskFilter(skia.MaskFilter.MakeBlur(skia.kOuter_BlurStyle, blur))
+        c.drawRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(screen[0] - 7, screen[1] - 7, screen[2] + 14, screen[3] + 14), screen[4] + 7, screen[4] + 7), g)
+    return s.makeImageSnapshot()
 
 
-# ---------- 2  you're asleep
-
-YOURE, ASLEEP = words("You're"), words("asleep")
-S2, B2, B3 = 250, 890, 1160
-NOD = V.end("asleep") - 0.06
+LIT_PHONE = ("phone-16x9", (0.10, 0.17, 0.36), PHONE[0] + PHONE[2] / 2, PHONE[1] + PHONE[3] / 2, 560, PHONE, ((90, 0.34, 0xFF2F6BE8), (26, 0.20, 0xFF2F6BE8)))
+LIT_ROOM = ("laptop-16x9", (0.34, 0.22, 0.17), LAPTOP[0] + LAPTOP[2] / 2, LAPTOP[1] + LAPTOP[3] + 20, 640, LAPTOP, ((90, 0.16, 0xFF9A4A1E), (30, 0.18, 0xFFB9622C)))
 
 
-def sleepy(c, t):
-    put(c, YOURE, MX, B2, S2, WHITE, fn=white(t, YOURE, [V("you're")], S2, TORCH - 0.06))
-    left, bx = beside(ASLEEP, S2)
-    f = white(t, ASLEEP, [V("asleep")], S2, TORCH - 0.06)
+# ---------- the sky over our meadow: also the wallpaper of the phone
 
-    def nod(i, g, x):
-        """One letter after another falls against the next one."""
-        d = f(i, g, x)
-        p = ease(seg(t, NOD + 0.055 * i, NOD + 0.42 + 0.055 * i), 0.6, 0, 0.3, 1)
-        a = (15.5 - 0.5 * i) * p + 1.3 * math.sin((t - NOD) * 3.2) * p
-        w, h = (g.box[2] - g.box[0]) * S2, -g.box[1] * S2
-        k, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        d["rot"] = a
-        d["dx"] = d.get("dx", 0) + (-w / 2 * k + h / 2 * s) + w / 2 + 3 * i * p - 12 * p
-        d["dy"] = d.get("dy", 0) + (-w / 2 * s - h / 2 * k) + h / 2
-        return d
-
-    put(c, ASLEEP, left, B3, S2, WHITE, "l", fn=nod)
-    z = words("z", SERIF)
-    for k in range(3):  # three of them float away
-        u = seg(t, NOD + 0.10 + 0.26 * k, NOD + 1.35 + 0.26 * k)
-        if 0 < u < 1:
-            a = clamp(u * 7) * clamp((1 - u) * 3) * (1 - go(t, TORCH - 0.06, TORCH + 0.16, soft))
-            put(c, z, bx - 40 + 74 * u + 22 * math.sin(u * 6 + 2 * k), B3 - 84 - 470 * u, mix(96, 250, u), 0xFFC9D6FF, a=a * 0.95, fn=lambda i, g, x: {"rot": 11 * math.sin(u * 7)})
+ABOVE, OVER = 1300, 420
+TALL = ABOVE + H + H - OVER
+WALL_X, WALL_W = 110, TALL * 390 / 852  # the part of it the phone shows
 
 
-# ---------- 3  somebody out there is looking for you
+@lru_cache(maxsize=None)
+def heaven(night=False):
+    """Night sky, clouds with the sun between them, and the meadow: one tall picture."""
+    from PIL import Image
 
-DARK = [(words(s), y, n) for s, y, n in (("Somebody", 690, 1), ("out there", 880, 2), ("is looking", 1070, 2), ("for you", 1260, 2))]
-S3 = 172
+    get = lambda n: np.asarray(Image.open(PUBLIC / f"story/{n}-16x9.jpg").convert("RGB").resize((W, H), Image.LANCZOS)).astype(np.float32)
+    clouds, meadow = get("clouds"), get("meadow")
+    if night:
+        clouds, meadow = (relight(a, (0.045, 0.085, 0.22)) for a in (clouds, meadow))
+    first = clouds[:6].mean((0, 1))
+    top = np.array([3, 5, 26], np.float32)
+    k = np.linspace(0, 1, ABOVE, dtype=np.float32)[:, None, None] ** 2.1
+    up = np.repeat(top * (1 - k) + first * k, W, 1)
+    n = 260  # the uneven first rows of the clouds come out of the even sky slowly
+    m = np.linspace(0, 1, n, dtype=np.float32)[:, None, None]
+    m = m * m * (3 - 2 * m)
+    clouds[:n] = first * (1 - m) + clouds[:n] * m
+    m = np.linspace(0, 1, OVER, dtype=np.float32)[:, None, None]
+    m = m * m * (3 - 2 * m)
+    return to_skia(np.concatenate([up, clouds[:-OVER], clouds[-OVER:] * (1 - m) + meadow[:OVER] * m, meadow[OVER:]]))
 
 
-def light(t):
-    """Where the torch shines, and how wide."""
-    _, bx = beside(ASLEEP, S2)
-    a = V("somebody")
-    x = flow(t, (a - 0.02, 330), (a + 0.36, 760), (V("out") + 0.10, 480), (V("there") + 0.08, 660), (V("is", 0) + 0.02, 420), (V("looking") + 0.16, 680), (V("for") + 0.02, 520), (V("you") + 0.06, 668), (V("you") + 0.4, 672))
-    y = flow(t, (a - 0.02, 632), (a + 0.30, 640), (V("out") + 0.12, 822), (V("there") + 0.08, 826), (V("is", 0) + 0.06, 1008), (V("looking") + 0.14, 1016), (V("for") + 0.06, 1196), (V("you") + 0.06, 1206), (V("you") + 0.4, 1206))
-    p = go(t, TORCH, a)
-    return mix(bx, x, p), mix(B3 - DOT * S2, y, p), mix(DOT * S2, 285, p), p
+def clock(c, t, text, before=None, at=0.0, size=92, y=206, a=1.0):
+    """The time on the lock screen; its digits roll."""
+    l = words(text, wght=620, track=-0.05)
+    if before:
+        b = words(before, wght=620, track=-0.05)
+        surf(c, b, 195, y, size, t, go_=sweep(at, 100, 290, 0.16), color=WHITE, light=None, much=0.5)
+        surf(c, l, 195, y, size, t, come=sweep(at + 0.05, 100, 290, 0.18), color=WHITE, light=GLOW, much=0.5)
+    else:
+        put(c, l, 195, y, size, WHITE, a=a)
+
+
+def wallpaper(c, t, night):
+    c.drawImageRect(heaven(night), skia.Rect.MakeXYWH(WALL_X, 0, WALL_W, TALL), skia.Rect.MakeWH(390, 852), QUICK, skia.Paint(AntiAlias=True))
+
+
+# ---------- 1. "It's two in the morning, the phone is off"
+
+PULL = V("morning") + 0.26
+OFF = V("off") + 0.06
+LOOKS = 168  # where on the screen the camera looks at first
+
+
+def night_cam(t):
+    """Out of the clock until the phone is seen in the hand; never in again."""
+    p = ease(seg(t, PULL, PULL + 0.72), 0.5, 0.0, 0.14, 1.0)
+    z0, z1 = W / PHONE[2] * (1.05 - 0.045 * t), 1.27 - 0.022 * (t - PULL)
+    z, q = both_logs(z0, z1, p)
+    x, y, w, h, r = PHONE
+    return z, mix(MY + (h / 2 - LOOKS * U) * z0, MY, q)
+
+
+def phone_by_night(c, t):
+    z, py = night_cam(t)
+    x, y, w, h, r = PHONE
+    on = 1 - soft(seg(t, OFF, OFF + 0.13))
+    c.drawColor(0xFF03051A)
+    with cam(c, z, x + w / 2, y + h / 2, MX, py):
+        if z < 4.9:  # from there on the screen fills the picture
+            if on < 1:
+                image(c, graded(PUBLIC / "story/phone-16x9.jpg", width=2508), skia.Rect.MakeWH(PW, PH), cover=False)
+                c.drawRect(skia.Rect.MakeWH(PW, PH), fill(0xFF02030D, 0.62))
+            image(c, lit(*LIT_PHONE), skia.Rect.MakeWH(PW, PH), a=on, cover=False)  # the screen is the only light in the room
+        c.save()
+        c.rotate(-0.2, x + w / 2, y + h / 2)
+        c.drawRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(x - 1.5, y - 1.5, w + 3, h + 3), r + 1.5, r + 1.5), fill(0xFF020308))
+        c.clipRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(x, y, w, h), r, r), True)
+        if on > 0:
+            c.translate(x, y)
+            c.scale(U, U)
+            with layer(c, on):
+                wallpaper(c, t, True)
+                for u, v, s, k in STARS:  # the same small lights, in the picture on the screen
+                    c.drawCircle((u * 410 - 1.6 * (1 + s) * t) % 410 - 10, v * 330, 0.20 + 0.34 * s * s, fill(0xFFDCE8FF, 0.45 + 0.35 * math.sin(2.4 * t + 40 * k)))
+                l = mid("It’s two in the morning", 560)
+                V.row(c, t, l, 195, 124, 17.6, V("It's"), align="c", color=WHITE, light=GLOW, lead=0.30)
+                clock(c, t, "2:00", "1:59", V("two") - 0.14)
+        c.restore()
+
+
+def off_words(c, t):
+    dim = soft(seg(t, OFF, OFF + 0.16))
+    V.row(c, t, mid("the phone is"), 636, 590, 112, V("the", 1), OFF + 0.16, align="r", color=WHITE, light=GLOW)
+    V.row(c, t, big("off"), 1336, 590, 216, V("off"), OFF + 0.30, color=tone(WHITE, 0xFF2A3350, dim), light=[tone(v, 0xFF2A3350, dim) for v in GLOW], lead=0.20)
+
+
+# ---------- 2. "and you're finally, finally asleep. Good night!"
+
+DARK = OFF + 0.16
+SLEEP = V("asleep")
+AWAY = V("But") - 0.18
+NEST = (MX, 318)
+
+
+def asleep(c, t):
+    ground(c, t, 0.90)
+    with cam(c, 1 - 0.010 * (t - DARK), MX, MY):
+        V.row(c, t, mid("and you’re"), MX, 590, 112, V("and"), V("Good") - 0.22, align="c", color=WHITE, light=GLOW)
+        one, two = V("finally"), V("finally", 1)
+        V.row(c, t, big("finally,"), MX, 830, 270, one, two - 0.26, align="c", color=WHITE, light=GLOW, lead=0.20)
+        V.row(c, t, big("finally"), MX, 830, 270, two, SLEEP - 0.24, align="c", color=WHITE, light=GLOW, lead=0.20)
+        # it breathes
+        V.row(c, t, big("asleep"), MX, 830, 300, SLEEP, V("Good") - 0.26, align="c", color=WHITE, light=GLOW, lead=0.20, much=2.6)
+        for k in range(4):
+            u = (t - SLEEP - 0.10 - 0.17 * k) / 1.0
+            if 0 < u < 1:
+                l = big("z")
+                put(c, l, MX + 450 + 92 * k + 70 * u, 660 - 66 * k - 130 * u, 104 + 34 * k, LIGHT, fn=lambda i, g, x: {"rot": 12 - 10 * u}, a=math.sin(math.pi * u) * 0.95 * (1 - seg(t, V("Good") - 0.1, V("Good") + 0.1)))
+        V.row(c, t, big("Good night!"), MX, 800, 268, V("Good"), AWAY + 0.06, align="c", color=WHITE, light=GLOW, lead=0.20)
+
+
+def night_light(t):
+    """Where our icon is by night, and how large: it wakes up on the dark phone, watches, and becomes a star."""
+    p = ease(seg(t, OFF + 0.10, OFF + 0.64), 0.5, 0.0, 0.14, 1.0)
+    q = ease(seg(t, AWAY, AWAY + 0.80), 0.55, 0.0, 0.25, 1.0)
+    x, y, s = mix(MX, NEST[0], p), mix(MY, NEST[1], p), mix(132, 226, p)
+    return mix(x, 1608, q), mix(y, 196, q), math.exp(mix(math.log(s), math.log(13), q)), q
+
+
+def our_light(c, t):
+    b = spring(t, OFF + 0.05, 10, 12)
+    if b <= 0:
+        return
+    x, y, s, q = night_light(t)
+    s *= 0.4 + 0.6 * b
+    a = seg(t, OFF + 0.05, OFF + 0.16)
+    rest = 0.45 * soft(seg(t, SLEEP - 0.1, SLEEP + 0.5)) * (1 - soft(seg(t, V("Good") - 0.15, V("Good") + 0.10)))
+    glow = (0.50 - 0.30 * rest) * a * (1 + 0.10 * math.sin(3 * t))
+    r = mix(s * 2.1, 110, q)
+    c.drawRect(box(x, y, 2 * r, 2 * r), fill(WHITE, 1, shader=skia.GradientShader.MakeRadial((x, y), r, [fade(0xFF2C7BFF, glow), fade(0xFF2C7BFF, glow * 0.35), 0x002C7BFF], [0, 0.45, 1])))
+    icon(c, x, y, s, t, loud=V.level(t), a=a, waves=(1 - q) * soft(seg(t, OFF + 0.3, OFF + 0.7)), shadow=0, night=rest, mark=1 - seg(q, 0.72, 0.95))
+
+
+# ---------- 3. "But somewhere out there, somebody's wide awake": one window on the earth is lit
+
+PUSH = V("looking") - 0.34
+WINDOW = (1296, 958)
+
+
+@lru_cache(maxsize=None)
+def edge_color():
+    a = np.array(photo("earth-16x9", 400).toarray()[0, :, :3])
+    r, g, b = a.mean(0)
+    return 0xFF000000 | int(r) << 16 | int(g) << 8 | int(b)
+
+
+def far(c, t):
+    y = mix(980, 84, ease(seg(t, AWAY, AWAY + 0.95), 0.45, 0.0, 0.15, 1.0)) - 13 * (t - AWAY)
+    c.drawColor(edge_color())
+    stars(c, t, 1.0, y=-y, low=H)
+    im = photo("earth-16x9")
+    c.save()
+    c.clipRect(skia.Rect.MakeLTRB(0, y, W, H + 10))
+    p = skia.Paint(AntiAlias=True, BlendMode=skia.BlendMode.kLighten)
+    c.drawImageRect(im, skia.Rect.MakeWH(im.width(), im.height()), skia.Rect.MakeXYWH(0, y, W, H), QUICK, p)
+    c.restore()
+    if y + H < H:  # the ground below the picture, once the camera has gone on
+        c.drawRect(skia.Rect.MakeLTRB(0, y + H, W, H), fill(0xFF03050F))
+
+
+def somewhere(c, t):
+    far(c, t)
+    x = 150
+    with cam(c, 1 + 0.012 * (t - AWAY), x, MY):
+        who = V("somebody's")
+        V.row(c, t, mid("But somewhere"), x, 384, 118, V("But"), who - 0.24, color=WHITE, light=GLOW)
+        V.row(c, t, big("out there,"), x - 6, 640, 280, V("out"), who - 0.18, color=WHITE, light=GLOW, lead=0.20)
+        V.row(c, t, mid("somebody’s"), x, 384, 118, who, PUSH + 0.10, color=WHITE, light=GLOW)
+        l, size = big("wide awake,"), 246
+        wide = 0.052 * size * ease(seg(t, V("wide") + 0.02, V("wide") + 0.62), 0.3, 0.0, 0.3, 1.0)  # "wide" is wide
+        V.row(c, t, l, x - 6, 640, size, V("wide"), PUSH + 0.14, color=WHITE, light=GLOW, lead=0.20, each=lambda i, g, px: {"dx": wide * min(i, 4)})
+
+
+def window_at(t):
+    p = ease(seg(t, PUSH, PUSH + 0.62), 0.62, 0.0, 0.20, 1.0)
+    w, h = math.exp(mix(math.log(15), math.log(W + 110), p)), math.exp(mix(math.log(17), math.log(H + 110), p))
+    return p, box(mix(WINDOW[0], MX, p), mix(WINDOW[1], MY, p), w, h)
+
+
+def into_window(c, t):
+    """The camera goes to the one window with light in it."""
+    p, rect = window_at(t)
+    z = rect.width() / 15
+    with cam(c, min(z, 30), WINDOW[0], WINDOW[1], rect.centerX(), rect.centerY()):
+        somewhere(c, t)
+    on = V("somebody's") - 0.06
+    a = seg(t, on, on + 0.07) * (1 - 0.75 * math.exp(-(((t - on - 0.16) / 0.035) ** 2)))
+    if a <= 0:
+        return
+    r = 78 + 10 * math.sin(7 * t) + rect.width() * 0.8
+    x, y = rect.centerX(), rect.centerY()
+    c.drawRect(box(x, y, 2 * r, 2 * r), fill(WHITE, 1, shader=skia.GradientShader.MakeRadial((x, y), r, [fade(0xFFFFC46B, 0.85 * a), fade(0xFFFF9A3D, 0.28 * a), 0x00FF9A3D], [0, 0.35, 1])))
+    rr = min(rect.width(), rect.height()) * mix(0.27, 0.05, p)
+    with layer(c, a):
+        with iris(c, rect, rr):
+            show = soft(seg(p, 0.30, 0.72))
+            if show > 0:
+                with cam(c, rect.width() / (W + 110), MX, MY, x, y):
+                    search(c, t)
+            if show < 1:
+                c.drawRect(rect, fill(0xFFFFE9C8, 1 - show))
+
+
+# ---------- 4. "looking for exactly what you do"
+
+DUSK = V("and", 1) - 0.20
 
 
 def search(c, t):
-    x, y, r, p = light(t)
-    end = go(t, LIDS - 0.02, LIDS + 0.20, soft)
-    for l, by, _ in DARK:
-        put(c, l, MX, by, S3, 0xFF8FA6E8, a=0.085 * p * (1 - end))
-    if p <= 0:
-        return
-    k = 1 - end
-    g = skia.GradientShader.MakeRadial((x, y), r * 1.75, [0x8C4C86FF, 0x3A2F5FE8, 0x002F5FE8], [0, 0.5, 1])
-    c.drawCircle(x, y, r * 1.75, fill(WHITE, p * k, shader=g))
-    c.saveLayer(box(x, y, 2.1 * r, 2.1 * r))
-    for l, by, _ in DARK:
-        put(c, l, MX, by, S3, WHITE, a=k * clamp(p * 2 - 1))
-    m = skia.GradientShader.MakeRadial((x, y), r, [0xFF000000, 0xFF000000, 0x00000000], [0, 0.62, 1])
-    c.drawRect(box(x, y, 2.1 * r, 2.1 * r), skia.Paint(Shader=m, BlendMode=skia.BlendMode.kDstIn))
-    c.restore()
+    c.drawColor(WHITE)
+    living_light(c, t, 0.85)
+    with cam(c, 1 + 0.030 * (t - PUSH), MX, MY):
+        V.row(c, t, mid("looking for"), MX, 388, 124, V("looking"), DUSK + 0.02, align="c")
+        w, h = 1600, 236
+        r = box(MX, 612, w, h)
+        card(c, r, h / 2, WHITE, shadow=0.9, lift=1.3, tint=0xFF0A3CE0)
+        c.drawRRect(skia.RRect.MakeRectXY(r.makeInset(1.5, 1.5), h / 2, h / 2), line(0xFFBFD6FF, 3))
+        x = r.left() + 112
+        c.save()
+        c.translate(x, 606)
+        c.rotate(3 * math.sin(3.1 * t))
+        c.drawCircle(-4, -4, 27, line(MUTED, 9))
+        c.drawLine(17, 17, 36, 36, line(MUTED, 10))
+        c.restore()
+        # typed as it is said
+        l, size, x0 = words("exactly what you do", wght=620, track=-0.035), 120, r.left() + 190
+        come = V.line(l, V("exactly"), lead=0.05, step=0.040)
+        surf(c, l, x0, 654, size, t, come=come, dur=0.20, settle=0.35, much=0.5, reach=0.4, align="l")
+        k = sum(g.adv * seg(t, come(i, 0) - 0.01, come(i, 0) + 0.05) for i, g in enumerate(l.g))
+        busy = any(0 < t - come(i, 0) < 0.25 for i in range(l.n))
+        blink = 1.0 if busy else 0.35 + 0.65 * (math.sin(9 * t) > -0.2)
+        c.drawRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(x0 + k * size + 7, 612 - 70, 9, 140), 4, 4), fill(BLUE, blink))
+        press = math.exp(-(((t - DUSK - 0.02) / 0.06) ** 2))
+        s = 158 * (1 - 0.10 * press)
+        bx, by = r.right() - h / 2 - 2, 612
+        icon(c, bx, by, s, t, mark=0, shadow=0.7, seed=1.3)
+        a = 24
+        c.drawLine(bx - a, by, bx + a, by, line(WHITE, 11))
+        for d in (-1, 1):
+            c.drawLine(bx + a, by, bx + 2, by + d * 22, line(WHITE, 11))
 
 
-# ---------- 4  your website is awake
+# ---------- 5. "and guess who else never sleeps?"
 
-WIN = (MX, 1112, 800, 916)
-SITE, ISA = words("Your website"), words("is awake.")
-S4 = 132
+WEB = V.at("your", 10)
 
 
-def almond(b, o):
-    """An eye that is b high above and below its middle. Wide open its corners are outside the window."""
-    x, y, w, _ = WIN
-    w *= 1 + 1.5 * clamp(o * 1.5 - 0.5)
-    p = skia.Path()
-    p.moveTo(x - w / 2, y)
-    p.quadTo(x, y - 2 * b, x + w / 2, y)
-    p.quadTo(x, y + 2 * b, x - w / 2, y)
-    p.close()
-    return p
+def hop(t, x, every=1.05, high=0.075, size=260):
+    """A small jump that runs through the letters again and again."""
+    u = ((t - x / 2600) % every) / every
+    return -high * size * math.exp(-(((u - 0.35) / 0.085) ** 2))
 
 
-def opened(t):
-    a = LIDS + 0.42
-    return keys(t, (a, 0), (a + 0.17, 0.55, soft), (a + 0.32, 0.03, soft), (AWAKE, 0.03), (AWAKE + 0.50, 1, lambda p: ease(p, 0.42, 0, 0.3, 1)))
+def never(c, t):
+    ground(c, t, 0.80, seed=3.0)
+    with cam(c, 1 + 0.018 * (t - DUSK), MX, MY):
+        V.row(c, t, mid("and guess who else"), MX, 396, 128, V.at("and", 8.8), WEB - 0.46, align="c", color=WHITE, light=GLOW)
+        V.row(c, t, big("never sleeps?"), MX, 690, 284, V("never"), WEB - 0.42, align="c", color=WHITE, light=GLOW, lead=0.20, each=lambda i, g, x: {"dy": hop(t, x)})
 
 
-def lids(c, t):
-    """The torch becomes a line of light, and the line opens like an eye. Inside is the website."""
-    x, y, w, h = WIN
-    p = go(t, LIDS, LIDS + 0.42)
-    if p < 1:
-        lx, ly, lr, _ = light(t)
-        ex, ey = mix(lx, x, p), mix(ly, y, p)
-        rx, ry = mix(lr * 0.7, w / 2, p), mix(lr * 0.7, 4, p)
-        c.drawOval(box(ex, ey, 2 * rx, 2 * ry), fill(0xFF9DBBFF, 0.75 * clamp(p * 1.6), mix(90, 6, p)))
-        c.drawOval(box(ex, ey, 2 * rx, 2 * ry), fill(WHITE, clamp(p * 2 - 1), mix(20, 0, p)))
-        return
-    o = opened(t)
-    b = math.exp(mix(math.log(4), math.log(660), o))
-    rr = skia.RRect.MakeRectXY(box(x, y, w, h), 46, 46)
-    shape = almond(b, o)
-    c.save()
-    c.clipRRect(skia.RRect.MakeRectXY(box(x, y, w + 500, h + 500), 260, 260), True)
-    lid = box(x, y, w * 0.98, min(2 * b, h * 0.96))
-    c.drawRRect(skia.RRect.MakeRectXY(lid, min(200, lid.height() / 2), min(200, lid.height() / 2)), fill(0xFF6F9BFF, 0.55, 70))
-    c.restore()
-    c.save()
-    c.clipRRect(rr, True)
-    c.clipPath(shape, skia.ClipOp.kIntersect, True)
-    site(c, t)
-    c.restore()
+# ---------- 6. "Your website!": a light goes on, and 7. it says hello, shows, answers and books
+
+HELLO, WORK, ASKS, ROLL, BOOKS = V("hello"), V("best"), V("answers"), V("roll"), V("books")
+MORNING = V.at("and", 18)
+SCREEN = (800, 491)  # the example website on it
 
 
-def awake(c, t):
-    put(c, SITE, MX, 410, S4, WHITE, fn=white(t, SITE, [V("your"), V("website")], S4, HI - 0.10))
-    put(c, ISA, MX, 410 + 1.08 * S4, S4, WHITE, fn=white(t, ISA, [V("is", 1), V("awake")], S4, HI - 0.10))
+def desk_cam(t):
+    """The laptop stands on the left; the camera comes closer all the time."""
+    z = 1.235 + 0.0155 * (t - WEB)
+    return z, 570, 546
 
 
-# ---------- 5  it says hello, it answers, it books the call
-
-SAYS, ANSWERS, BOOKS = words("It says hello."), words("It answers."), words("It books the call.")
-S5, B5 = 120, 500
-HITHERE, SH, BH = words("Hi there"), 196, 1176
-ASK, REPLY = words("Are you free tomorrow?", track=-0.03), words("Yes. 8:00 works.", track=-0.03)
-SA = 57
-PILLY, PILLW = 1196, 548
-DAY = 18
-GX, GY, CX, CY = 240, 935, 100, 128  # the month: first column, first row, distances
-
-
-def cell(n):
-    return GX + ((n - 1) % 7) * CX, GY + ((n - 1) // 7) * CY
-
-
-def talk(c, t):
-    put(c, SAYS, MX, B5, S5, WHITE, fn=white(t, SAYS, [V("it"), V("says"), V("hello")], S5, ANSWER - 0.08))
-    put(c, ANSWERS, MX, B5, S5, WHITE, fn=white(t, ANSWERS, [V("it", 1), V("answers")], S5, BOOK - 0.08))
-    put(c, BOOKS, MX, B5, S5, WHITE, fn=white(t, BOOKS, [V("it", 2), V("books"), V("the"), V("call")], S5))
-
-
-def dot(t):
-    """The ball inside the website: middle, radius, and how much of it is a speech bubble."""
-    x, y, *_ = WIN
-    look = keys(t, (AWAKE + 0.10, -62), (AWAKE + 0.34, -62), (AWAKE + 0.62, 0), how=out)
-    _, hx = beside(HITHERE, SH)
-    gx, gy = cell(DAY)
-    a = go(t, HI, HI + 0.44)
-    b = go(t, ANSWER, ANSWER + 0.42)
-    d = go(t, LAND - 0.42, LAND)
-    px = mix(mix(mix(x + look, hx, a), 232, b), gx, d)
-    py = mix(mix(mix(y + 24 - 0.3 * look * 0, BH - DOT * SH, a), PILLY, b), gy, d)
-    r = mix(mix(mix(178, DOT * SH, a), 56, b), 50, d)
-    wide = go(t, V("answers") - 0.02, V("answers") + 0.36) - go(t, BOOK, BOOK + 0.34)
-    return px, py, r, wide
+def screen_rect(t):
+    z, px, py = desk_cam(t)
+    x, y, w, h, r = LAPTOP
+    return box(px, py, w * z, h * z)
 
 
 def site(c, t):
-    x, y, w, h = WIN
-    ground(c, WHITE)
-    c.drawRect(box(x, y, w, h), fill(WHITE, shader=down((0xFFFFFFFF, 0xFFF2F6FF), y - h / 2, y + h / 2)))
-    top = y - h / 2
-    bar = box(x, top + 50, 330, 44)
-    c.drawRRect(skia.RRect.MakeRectXY(bar, 22, 22), line(0xFFE0E6F2, 2.5))
-    put(c, words("yourwebsite.com", track=-0.01), x, top + 58, 26, 0xFF6B7690)
-    for i, col in enumerate((0xFFFF5F57, 0xFFFEBC2E, 0xFF28C840)):
-        disc(c, x - w / 2 + 48 + i * 34, top + 50, 11, col)
-    bx, by, r, wide = dot(t)
-    # hello
-    put(c, HITHERE, beside(HITHERE, SH)[0], BH, SH, INK, "l", fn=both(rise(t, V("says") + 0.02, SH, span=0.22), leave(t, ANSWER - 0.20, SH)))
-    # the question of somebody who can't sleep
-    p, q = go(t, ANSWER + 0.12, ANSWER + 0.48, out), go(t, BOOK - 0.02, BOOK + 0.22, into)
-    if 0 < p and q < 1:
-        bw, bh = ASK.width * SA + 92, 112
+    """Its page: first the welcome, then it scrolls to the work."""
+    y = 491 * ease(seg(t, WORK - 0.30, WORK + 0.34), 0.5, 0.0, 0.16, 1.0)
+    c.drawColor(0xFF0F0C0B)
+    c.save()
+    c.translate(0, -y)
+    c.drawImageRect(media("site"), skia.Rect.MakeXYWH(12, 12, 2400, 1473), skia.Rect.MakeWH(*SCREEN), QUICK, skia.Paint(AntiAlias=True))
+    if y > 0:
+        image(c, macro(), skia.Rect.MakeXYWH(0, 491, 800, 492), zoom=1.02 + 0.02 * (t - WORK))
+    c.restore()
+
+
+def room(c, t, day=0.0):
+    """The desk of the first film by night: the screen is the only light. day: how far the morning has come."""
+    z, px, py = desk_cam(t)
+    x, y, w, h, r = LAPTOP
+    on = soft(seg(t, WEB - 0.05, WEB + 0.16)) * (1 - 0.6 * math.exp(-(((t - WEB - 0.10) / 0.03) ** 2)))
+    file = PUBLIC / "story/laptop-16x9.jpg"
+    with cam(c, z, x + w / 2, y + h / 2, px, py):
+        dark, bright, dawn = graded(file, width=2508), lit(*LIT_ROOM), graded(file, (0.52, 0.24, 0.17), 0.35, width=2508)
+        for im, a in ((dark, 1.0 if on < 1 else 0), (bright, on), (dawn, day)):
+            if a <= 0:
+                continue
+            for flip in (False, True):  # past its right edge the picture goes on as in a mirror
+                c.save()
+                if flip:
+                    c.translate(2 * PW, 0)
+                    c.scale(-1, 1)
+                image(c, im, skia.Rect.MakeWH(PW, PH), a=a, cover=False)
+                c.restore()
+        c.drawRect(skia.Rect.MakeXYWH(x - 1.5, y - 1.5, w + 3, h + 3), fill(0xFF050506))
+        if on > 0:
+            c.save()
+            c.clipRect(skia.Rect.MakeXYWH(x, y, w, h), True)
+            c.translate(x, y)
+            c.scale(w / SCREEN[0], h / SCREEN[1])
+            with layer(c, on):
+                site(c, t)
+            c.restore()
+    talks = soft(seg(t, HELLO - 0.3, HELLO)) * (1 - soft(seg(t, MORNING - 0.1, MORNING + 0.2)))
+    ripple(c, screen_rect(t).makeOutset(3, 3), 10, t, V.level(t), a=talks, width=3.6, reach=22)
+
+
+RX = 1166
+
+
+def site_words(c, t):
+    veil(c, 0xFF040714, 0.86, 950, 1340)
+    with cam(c, 1 + 0.008 * (t - WEB), RX, MY):
+        small = [("Your", WEB), ("It says", V("says")), ("it shows your", V("shows")), ("it answers the", ASKS), ("and before you even", V.at("and", 14.5)), ("it books", V.at("it", 16.9)), ("And look", MORNING)]
+        small = [(s, V.at(s.split()[0], a - 0.25)) for s, a in small]
+        for k, (s, at) in enumerate(small):
+            n = small[k + 1][1] - 0.24 if k + 1 < len(small) else None
+            V.row(c, t, mid(s), RX, 452, 74 if k == 4 else 92, at, n, color=WHITE, light=GLOW)
+        large = [("website!", 172, 0), ("hello,", 236, 0), ("best work,", 141, 0), ("questions,", 140, 0), ("roll over,", 181, 0), ("the call!", 192, 0), ("at that,", 210, 0)]
+        at = WEB
+        times = []
+        for s, *_ in large:
+            at = V.at(s.split()[0], at)
+            times.append(at)
+        for k, (s, size, _) in enumerate(large):
+            n = times[k + 1] - 0.26 if k + 1 < len(large) else None
+            if s == "roll over,":  # and it does: once more round
+                again = V("over") + 0.24
+                V.row(c, t, big(s), RX - 4, 654, size, times[k], again, color=WHITE, light=GLOW, lead=0.20, away=0.34)
+                w = big(s).width * size
+                surf(c, big(s), RX - 4, 654, size, t, come=sweep(again + 0.10, RX, RX + w, 0.20), go_=sweep(n, RX, RX + w, 0.18), color=WHITE, light=GLOW, align="l", dur=0.42)
+                continue
+            V.row(c, t, big(s), RX - 4, 654, size, times[k], n, color=WHITE, light=GLOW, lead=0.20)
+
+
+class pop:
+    """with pop(c, t, x, y, come, go): something springs out of the screen, hangs there, and is pulled back in."""
+
+    def __init__(self, c, t, x, y, come, go_=None, source=(570, 560), rot=0.0, small=0.45):
+        b = spring(t, come, 9.5, 11.0)
+        q = into(seg(t, go_, go_ + 0.24)) if go_ else 0.0
+        self.on = b > 0 and q < 1
+        self.c, k = c, clamp(b, 0, 1.3)
+        sway_ = 5 * math.sin(1.9 * t + x)
+        self.place = (mix(source[0], x, k), mix(source[1], y, k) + sway_ * min(1, b) - 60 * q, rot * k, mix(small, 1, k) * (1 - 0.35 * q))
+        self.a = clamp((t - come) / 0.09) * (1 - q)
+
+    def __enter__(self):
+        x, y, rot, s = self.place
+        if self.on and self.a < 0.999:
+            self.c.saveLayerAlpha(None, round(255 * clamp(self.a)))
+        else:
+            self.c.save()
+        self.c.translate(x, y)
+        self.c.rotate(rot)
+        self.c.scale(s, s)
+        return self.on
+
+    def __exit__(self, *_):
+        self.c.restore()
+
+
+def brand_mark(c, x, y, s):
+    """The sign of the example brand: orange square, white Y."""
+    r = box(x, y, s, s)
+    c.drawRRect(skia.RRect.MakeRectXY(r, s * 0.28, s * 0.28), fill(WHITE, 1, shader=down((0xFFFF8A3A, 0xFFFF6A13), r.top(), r.bottom())))
+    put(c, words("Y", wght=750, track=0), x, y + s * 0.235, s * 0.64, WHITE)
+
+
+def bubble(c, w, h, text, size, blue=False, t=0.0, mark=True, extra=None):
+    """A message: white from the website, our living blue from the one who asks."""
+    r = box(0, 0, w, h)
+    card(c, r, h * 0.42, WHITE, shadow=1.0, lift=1.0, tint=0xFF000000)
+    if blue:
         c.save()
-        c.translate(x + w / 2 - 44, 1010 + 90 * (1 - p) - 70 * q)
-        k = mix(0.78, 1, p)
-        c.scale(k, k)
-        rr = skia.RRect()
-        rr.setRectRadii(skia.Rect.MakeXYWH(-bw, -bh / 2, bw, bh), [(56, 56), (56, 56), (16, 16), (56, 56)])
-        with layer(c, clamp(p * 2.2) * (1 - q)):
-            c.drawRRect(rr, fill(INK))
-            put(c, ASK, -bw / 2, SA * 0.35, SA, WHITE)
+        c.clipRRect(skia.RRect.MakeRectXY(r, h * 0.42, h * 0.42), True)
+        living(c, r, t, seed=0.7)
         c.restore()
-    # the month
-    if t > BOOK:
-        for i, ch in enumerate("MTWTFSS"):
-            k = go(t, BOOK + 0.10 + 0.02 * i, BOOK + 0.46 + 0.02 * i, out)
-            put(c, words(ch), GX + i * CX, GY - 92 + 30 * (1 - k), 34, 0xFF9AA5BC, a=k)
-        for n in range(1, 29):
-            cx, cy = cell(n)
-            far = math.hypot((n - 1) % 7 - 3, (n - 1) // 7 - 2)
-            k = go(t, BOOK + 0.12 + 0.045 * far, BOOK + 0.50 + 0.045 * far, out)
-            hit = go(t, LAND - 0.10, LAND + 0.02, soft) if n == DAY else 0
-            put(c, words(str(n)), cx, cy + 17 + 34 * (1 - k), 50, tone(INK, 0xFFB6BFD0, (n - 1) % 7 > 4), a=k * (1 - hit))
-    # the ball, and what it has to say
-    if wide > 0:
-        ww = mix(2 * r, PILLW, wide)
-        rect = skia.Rect.MakeXYWH(bx - r, by - r, ww, 2 * r)
-        c.drawRRect(skia.RRect.MakeRectXY(rect.makeOffset(0, 22), r, r), fill(BLUE, 0.24 * wide, 24))
-        ball(c, bx, by, r, turn(20, 30 + 260 * wide), 2.0)
-        card(c, rect, r, BLUE, a=clamp(wide * 5), shader=down((0xFF2E86FF, 0xFF1D4BFF), by - r, by + r))
-        u = seg(t, V("answers") + 0.12, V("answers") + 0.44) if t < BOOK else 1 - seg(t, BOOK - 0.02, BOOK + 0.12)
-        put(c, REPLY, bx - r + PILLW / 2, by + SA * 0.35, SA, WHITE, fn=lambda i, g, lx: {"a": clamp((u * 1.9 - (lx - bx) / PILLW * 0.9) * 1.3)})
-    else:
-        spin = 300 * go(t, HI, HI + 0.44) + 300 * go(t, ANSWER, ANSWER + 0.42) + 360 * go(t, LAND - 0.42, LAND)
-        ball(c, bx, by, r, turn(20, 30 + spin + 20 * (t - AWAKE)), 2.0, shadow=0.9 * (1 - go(t, HI, HI + 0.3)))
-    k = go(t, LAND + 0.02, LAND + 0.28, out)
-    if k > 0:
-        m = skia.Path()
-        m.moveTo(bx - 20, by + 2)
-        m.lineTo(bx - 6, by + 16)
-        m.lineTo(bx + 21, by - 14)
-        meas = skia.PathMeasure(m, False)
-        seg_ = skia.Path()
-        meas.getSegment(0, meas.getLength() * k, seg_, True)
-        c.drawPath(seg_, line(WHITE, 9))
-        v = seg(t, LAND, LAND + 0.55)
-        ring(c, bx, by, r + 60 * out(v), 5 * (1 - v), BLUE, 0.55 * (1 - v))
+    x = -w / 2 + 44
+    if mark:
+        brand_mark(c, x + 42, 0, 84)
+        x += 112
+    put(c, words(text, wght=680, track=-0.035), x, size * 0.34, size, WHITE if blue else INK, "l")
 
 
-# ---------- 6  good morning
+def pieces(c, t):
+    """What the website does, in front of the laptop."""
+    with pop(c, t, 740, 236, HELLO - 0.10, WORK - 0.34, rot=-2) as on:
+        if on:
+            bubble(c, 640, 168, "Hello!", 92)
+            sprite(c, media("waving-hand"), 218, 0, 124, rot=16 * math.sin(14 * (t - HELLO)) * math.exp(-0.8 * (t - HELLO)))
+    # its best work: three pictures come out of the page
+    for k, (x, hue, rich, rot) in enumerate(((206, 246, 0.86, -4), (934, 197, 0.92, 4), (566, 316, 0.92, 0))):
+        come = WORK - 0.02 + 0.10 * k
+        with pop(c, t, x - 16 * (t - WORK), 560 + (26 if k < 2 else -6), come, ASKS + 0.02 + 0.05 * (2 - k), rot=rot, small=0.3) as on:
+            if on:
+                w, h = (344, 470) if k < 2 else (404, 548)
+                r = box(0, 0, w, h)
+                card(c, r, 44, 0xFF000000, shadow=1.3, lift=1.1, tint=0xFF000000)
+                image(c, macro(hue, rich), r, r=44, zoom=1.10 + 0.05 * (t - come), focus=(0.52, 0.4))
+                c.drawRRect(skia.RRect.MakeRectXY(r.makeInset(1.5, 1.5), 43, 43), line(WHITE, 3, 0.28))
+    with pop(c, t, 676, 318, ASKS + 0.16, V.at("and", 14.5) - 0.06, rot=1) as on:
+        if on:
+            bubble(c, 800, 158, "Are you free next week?", 62, blue=True, t=t, mark=False)
+    with pop(c, t, 420, 560, ASKS + 0.62, V.at("and", 14.5) + 0.02, rot=-1) as on:
+        if on:
+            bubble(c, 660, 168, "Yes! Pick a day.", 62)
+    calendar(c, t)
 
-GOOD, MORNING = words("Good"), words("morning")
-S6, B61, B62 = 232, 905, 1150
-SUN = GOOD.find("o")
-GOLD = (0xFFFFF6DE, 0xFFFFD98A)
+
+DAYS, HOURS = ("Mon", "Tue", "Wed", "Thu", "Fri"), ("9:00", "10:00", "11:30", "14:00", "15:30", "17:00")
+TAP_DAY, TAP_HOUR = V("even") + 0.16, BOOKS + 0.06
+CAL = (556, 560)
 
 
-def sky(c, t):
-    day = go(t, NEWS - 0.1, NEWS + 0.7, soft)
-    cols = [tone(a, PAPER, day) for a in (0xFF9CCBFF, 0xFFD9EBFF, 0xFFFFEFD9, 0xFFFFD3A6)]
-    c.drawPaint(fill(WHITE, shader=down(cols, 0, H, (0, 0.42, 0.74, 1))))
+def chip(c, x, y, w, h, text, size, t, on=0.0, press=0.0):
+    k = 1 - 0.06 * press
+    r = box(x, y, w * k, h * k)
+    c.drawRRect(skia.RRect.MakeRectXY(r, 26, 26), fill(0xFFF0F3FA))
+    if on > 0:
+        c.save()
+        c.clipRRect(skia.RRect.MakeRectXY(r, 26, 26), True)
+        living(c, r.makeOutset(w * 0.1, h * 0.1), t, seed=x * 0.01, a=on)
+        c.restore()
+    put(c, words(text, wght=640, track=-0.03), x, y + size * 0.35, size, tone(INK, WHITE, on))
 
 
-S7, B7, L7 = 180, 800, 195
+def calendar(c, t):
+    """The visitor picks a day and an hour, and the call is booked."""
+    come, leave_ = V.at("and", 14.5) + 0.10, MORNING - 0.08
+    with pop(c, t, *CAL, come, leave_) as on:
+        if not on:
+            return
+        w, h = 820, 640
+        r = box(0, 0, w, h)
+        card(c, r, 62, WHITE, shadow=1.4, lift=1.3, tint=0xFF000000)
+        done = V("call") - 0.02
+        p = seg(t, done - 0.20, done + 0.14)
+        c.save()
+        c.clipRRect(skia.RRect.MakeRectXY(r, 62, 62), True)
+        if p < 1:
+            c.save()
+            rolled(c, 0, 0, h, 92 * ease(p, 0.55, 0.0, 0.75, 0.9), reach=0.8)
+            put(c, words("Pick a time", wght=720, track=-0.04), -w / 2 + 62, -h / 2 + 108, 68, INK, "l")
+            brand_mark(c, w / 2 - 100, -h / 2 + 86, 76)
+            day, hour = seg(t, TAP_DAY, TAP_DAY + 0.16), seg(t, TAP_HOUR, TAP_HOUR + 0.14)
+            for k, d in enumerate(DAYS):
+                chip(c, -w / 2 + 62 + 64 + k * 142, -h / 2 + 222, 128, 104, d, 42, t, soft(day) if k == 2 else 0, math.exp(-(((t - TAP_DAY) / 0.06) ** 2)) if k == 2 else 0)
+            for k, d in enumerate(HOURS):
+                chip(c, -w / 2 + 62 + 112 + k % 3 * 236, -h / 2 + 376 + k // 3 * 136, 224, 118, d, 54, t, soft(hour) if k == 1 else 0, math.exp(-(((t - TAP_HOUR) / 0.06) ** 2)) if k == 1 else 0)
+            c.restore()
+        q = seg(t, done - 0.10, done + 0.42)
+        if q > 0:
+            c.save()
+            rolled(c, 0, 0, h, -92 * (1 - ease(q, 0.22, 0.9, 0.30, 1.0)), reach=0.8)
+            s = 210
+            icon(c, 0, -122, s, t, mark=0, seed=1.7)
+            tick = skia.Path()
+            tick.moveTo(-50, -118)
+            tick.lineTo(-14, -84)
+            tick.lineTo(54, -160)
+            way, part = skia.PathMeasure(tick, False), skia.Path()
+            way.getSegment(0, way.getLength() * ease(seg(t, done + 0.12, done + 0.42), 0.4, 0, 0.3, 1), part, True)
+            c.drawPath(part, line(WHITE, 22))
+            put(c, words("Call booked", wght=740, track=-0.045), 0, 112, 104, INK)
+            put(c, words("Wednesday, 10:00", wght=560, track=-0.03), 0, 196, 56, MUTED)
+            c.restore()
+        c.restore()
+        b = spring(t, done + 0.16, 9, 13)
+        if b > 0:
+            sprite(c, media("party"), w / 2 - 40, -h / 2 + 34, 230, rot=14 - 26 * (1 - clamp(b, 0, 1.2)) + 4 * math.sin(5 * t), s=b)
+    hand(c, t, come, leave_)
 
 
-def badge():
-    l = words("customer")
-    return MX + l.width * S7 / 2 + 26, B7 + 2 * L7 - 0.60 * S7 - 38, 62
+def hand(c, t, come, leave_):
+    """The visitor's hand: from place to place on arcs, it presses where it stops."""
+    x0, y0 = CAL
+    day, hour = (x0 + 8 + 14, y0 - 98 + 26), (x0 + 30, y0 + 56 + 34)
+    p1 = ease(seg(t, come + 0.14, TAP_DAY - 0.04), 0.42, 0.0, 0.25, 1.0)
+    p2 = ease(seg(t, TAP_DAY + 0.34, TAP_HOUR - 0.05), 0.5, 0.0, 0.25, 1.0)
+    p3 = into(seg(t, TAP_HOUR + 0.16, TAP_HOUR + 0.48))
+    x, y = arc(p1, (1120, 1180), day, -0.16)
+    if p2 > 0:
+        x, y = arc(p2, day, hour, 0.9)
+    x, y = x + 110 * p3, y + 640 * p3
+    press = math.exp(-(((t - TAP_DAY) / 0.055) ** 2)) + math.exp(-(((t - TAP_HOUR) / 0.055) ** 2))
+    im, s = media("hand"), 0.42 * (1 - 0.10 * press)
+    c.save()
+    c.translate(x + 3 * math.sin(2.3 * t), y + 3 * math.cos(2.9 * t))
+    c.rotate(-6 - 5 * press)
+    c.scale(s, s)
+    image(c, im, skia.Rect.MakeXYWH(-165, -44, im.width(), im.height()), a=seg(t, come + 0.12, come + 0.2) * (1 - seg(p3, 0.85, 1)), cover=False)
+    c.restore()
 
 
-NEWSL = [(words(s), n) for s, n in (("You've got", ("you've", "got")), ("a new", ("a", "new")), ("customer", ("customer",)))]
+def website_works(c, t):
+    room(c, t, day=soft(seg(t, MORNING - 0.10, MORNING + 0.75)))
+    site_words(c, t)
+    pieces(c, t)
 
 
-def sun(t):
-    """Out of the calendar into the word, and from there to the corner of the customer."""
-    bx, by, br, _ = dot(t)
-    sx, sy = GOOD.spot(SUN, MX, B61, S6)
-    p, q = go(t, DAWN, DAWN + 0.50), go(t, NEWS, NEWS + 0.46)
-    nx, ny, nr = badge()
-    return mix(mix(bx, sx, p), nx, q), mix(mix(by, sy, p), ny, q), mix(mix(br, 0.30 * S6, p), nr, q), p, q
+# ---------- 8. "the sun is coming up! Good morning!"
+
+RISE = V("sun") - 0.26
+WAKE = V("Good", 1)
+OUT = V.at("you've", 21) - 0.24  # out of the sky: it is the picture on the phone
+SUNNY = (0xFFFF7A1A, 0xFFFF9D3C, 0xFFFFC98A, 0xFFFFF4E2)
+FULL = W / WALL_W  # how large the sky is when it fills the picture as the phone's wallpaper
+SUN = (294, ABOVE + 632)
+
+
+def sky_view(t):
+    """Scale and middle of what is seen of the tall picture: the camera goes down, so the sun comes up."""
+    return flow(t, (RISE, 1.58), (OUT, FULL)), flow(t, (RISE, 742), (OUT, WALL_X + WALL_W / 2)), flow(t, (RISE, 1588), (V("up") + 0.1, 1850), (OUT, 1996))
+
+
+def sunrise(c, t):
+    s, cx, cy = sky_view(t)
+    im = heaven()
+    c.drawImageRect(im, skia.Rect.MakeXYWH(cx - MX / s, cy - MY / s, W / s, H / s), skia.Rect.MakeWH(W, H), SMOOTH, skia.Paint(AntiAlias=True))
+    light = soft(seg(t, RISE, V("up") + 0.5))
+    c.drawRect(skia.Rect.MakeWH(W, H), fill(0xFF050A2A, 0.50 * (1 - light)))
+    x, y = MX + (SUN[0] - cx) * s, MY + (SUN[1] - cy) * s
+    r = 500 + 700 * light + 30 * math.sin(2.6 * t)
+    p = fill(WHITE, 1, shader=skia.GradientShader.MakeRadial((x, y), r, [fade(0xFFFFC06A, 0.50 + 0.25 * light), fade(0xFFFF8F3A, 0.22 * light + 0.08), 0x00FF8F3A], [0, 0.35, 1]))
+    p.setBlendMode(skia.BlendMode.kScreen)
+    c.drawRect(skia.Rect.MakeWH(W, H), p)
+    with cam(c, 1 + 0.014 * (OUT - t), MX, MY):
+        V.row(c, t, mid("the sun is"), MX, 268, 124, V.at("the", 18.8), WAKE - 0.26, align="c", color=WHITE, light=SUNNY)
+        V.row(c, t, big("coming up!"), MX, 556, 318, V("coming"), WAKE - 0.26, align="c", color=WHITE, light=SUNNY, lead=0.22)
+        good_morning(c, t)
+
+
+def good_morning(c, t):
+    V.row(c, t, big("Good morning!"), MX, 610, 266, WAKE, OUT - 0.06, align="c", lead=0.20, each=lambda i, g, x: {"dy": hop(t, x, 1.1, 0.06)})
+
+
+# ---------- 9. "You've got a message, you've got a meeting, you've got a brand new customer"
+
+STAND = (1424, 552)
+BED = V.at("and", 24.9) - 0.20
+
+
+def day_cam(t):
+    p = ease(seg(t, OUT, OUT + 0.76), 0.5, 0.0, 0.14, 1.0)
+    z0, z1 = W / PHONE[2], 1.25 - 0.016 * (t - OUT)
+    z, q = both_logs(z0, z1, p)
+    look = sky_view(OUT)[2] / TALL * 852 * U  # the middle of the sky, on the phone
+    return z, mix(MX, STAND[0], q), mix(MY + (PHONE[3] / 2 - look) * z0, STAND[1], q)
 
 
 def morning(c, t):
-    sky(c, t)
-    with cam(c, zoom(t), MX, MY):
-        x, y, r, p, q = sun(t)
-        warm = clamp(p * 1.3 - 0.2) * (1 - clamp(q * 1.4))
-        if warm > 0:
-            disc(c, x, y, r * 2.3, 0xFFFFC55A, 0.34 * warm, r * 0.9)
-            for k in range(2):  # the light goes round and round out of it
-                u = ((t - DAWN) * 0.55 + 0.5 * k) % 1
-                disc(c, x, y, r * (1.2 + 5.2 * u), 0xFFFFE2A8, 0.20 * warm * (1 - u) * clamp(u * 5), 30)
-        put(c, GOOD, MX, B61, S6, INK, fn=both(spoken(t, GOOD, [V("good")], S6, each=0.03, pale=0xFF9DB4D6), leave(t, NEWS - 0.06, S6)), skip=(SUN,))
-        put(c, MORNING, MX, B62, S6, INK, fn=both(spoken(t, MORNING, [V("morning")], S6, each=0.022, pale=0xFFB9B6C0), leave(t, NEWS - 0.06, S6)))
-        for i, (l, said) in enumerate(NEWSL):
-            put(c, l, MX, B7 + i * L7, S7, INK, fn=both(spoken(t, l, [V(w, 0) if w != "a" else V("a") for w in said], S7), leave(t, OFF - 0.04, S7)))
-        if t < OFF:
-            one = go(t, V("customer") + 0.06, V("customer") + 0.34, out)
-            hit = V("customer") + 0.10
-            for k in range(2):
-                v = seg(t, hit + 0.18 * k, hit + 0.75 + 0.18 * k)
-                if 0 < v < 1:
-                    ring(c, x, y, r + 70 * out(v), 5 * (1 - v), BLUE, 0.5 * (1 - v))
-            pop = 1 + 0.10 * math.sin(math.pi * seg(t, hit - 0.06, hit + 0.26))
-            ball(c, x, y, r * pop, turn(20 + 120 * p, 30 + 200 * p + 340 * q + 16 * (t - DAWN)), 2.0, gold=warm, pale=0.55 * math.sin(math.pi * warm) if q > 0 else 0)
-            flat = go(t, V("customer") - 0.10, V("customer") + 0.16, soft)  # a clean blue under the number
-            disc(c, x, y, r * pop, BLUE, flat)
-            put(c, words("1", wght=640), x - 2, y + 31 + 20 * (1 - one), 86, WHITE, a=one)
+    z, px, py = day_cam(t)
+    x, y, w, h, r = PHONE
+    with cam(c, z, x + w / 2, y + h / 2, px, py):
+        im = photo("phone-16x9")
+        for flip in (True, False):
+            c.save()
+            if flip:
+                c.scale(-1, 1)
+            image(c, im, skia.Rect.MakeWH(PW, PH), cover=False)
+            c.restore()
+        c.save()
+        c.rotate(-0.2, x + w / 2, y + h / 2)
+        c.drawRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(x - 1.5, y - 1.5, w + 3, h + 3), r + 1.5, r + 1.5), fill(0xFF0D0B0B))
+        c.clipRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(x, y, w, h), r, r), True)
+        c.translate(x, y)
+        c.scale(U, U)
+        wallpaper(c, t, False)
+        put(c, words("Good morning", wght=600, track=-0.02), 195, 124, 20, WHITE)
+        clock(c, t, "7:30")
+        c.restore()
+    veil(c, 0xFFFDFBF7, 0.95 * soft(seg(t, OUT + 0.16, OUT + 0.70)), 1130, 420)
+    morning_words(c, t)
+    notes(c, t)
+
+
+MELTS = (V("meeting") - 0.34, V("customer") - 0.36)
+
+
+def after_me():
+    """"message" and "meeting" both begin with "me": the wave begins behind it."""
+    a, b = big("message", 800), big("meeting", 800)
+    return (max(l.g[1].x + l.g[1].box[2] for l in (a, b)) + min(l.g[2].x + l.g[2].box[0] for l in (a, b))) / 2
+
+
+def morning_words(c, t):
+    x = 112
+    with cam(c, 1 + 0.011 * (t - OUT), x, MY):
+        you = [V.at("you've", v) for v in (21, 22, 23)]
+        V.row(c, t, mid("You’ve got a"), x, 430, 88, you[0], you[1] - 0.22)
+        V.row(c, t, mid("you’ve got a"), x, 430, 88, you[1], you[2] - 0.22)
+        V.row(c, t, mid("you’ve got a brand new"), x, 430, 88, you[2])
+        one, two, three = (big(s, 800) for s in ("message", "meeting", "customer"))
+        y, size, a, b = 664, 202, *MELTS
+        calm = 1 - sum(math.exp(-(((t - m - 0.42) / 0.42) ** 4)) for m in MELTS)  # the melting word lies still, so it fits
+        if t < a:
+            V.row(c, t, one, x - 6, y, size, V("message"), lead=0.20, much=calm)
+        elif t < a + 0.90:
+            melt(c, one, two, x - 6, y, size, t, a, 0.90, start=after_me())
+        elif t < b:
+            surf(c, two, x - 6, y, size, t, align="l", much=calm)
+        elif t < b + 0.95:
+            melt(c, two, three, x - 6, y, size, t, b, 0.95)
         else:
-            sign(c, t, OFF, V("mtc"), x, y, r, rot=(140, 30 + 540 + 16 * (OFF - DAWN)))
-            gone = 1 - go(t, OFF, OFF + 0.12, soft)
-            disc(c, x, y, r, BLUE, gone)
-            put(c, words("1", wght=640), x - 2, y + 31, 86, WHITE, a=gone)
+            surf(c, three, x - 6, y, size, t, align="l", much=calm)
 
 
-# ---------- the whole film
+def note(c, k, t):
+    """A message from the phone, large enough to read."""
+    w, h = 704, 172
+    card(c, box(0, 0, w, h), 50, WHITE, shadow=1.0, lift=1.2)
+    s, x = 112, -w / 2 + 34 + 56
+    if k < 2:
+        icon(c, x, 0, s, t, mark=0, shadow=0.5, seed=1.1 * k)
+    if k == 0:
+        c.drawRRect(skia.RRect.MakeRectXY(box(x, -4, 62, 46), 15, 15), fill(WHITE))
+        tail = skia.Path()
+        tail.addPoly([skia.Point(x - 16, 14), skia.Point(x - 20, 34), skia.Point(x + 6, 16)], True)
+        c.drawPath(tail, fill(WHITE))
+    elif k == 1:
+        c.drawRRect(skia.RRect.MakeRectXY(box(x, 4, 62, 54), 12, 12), fill(WHITE))
+        for d in (-14, 14):
+            c.drawLine(x + d, -32, x + d, -22, line(WHITE, 8))
+        c.drawRect(box(x, -8, 62, 6), fill(BLUE))
+        for d in (-15, 0, 15):
+            c.drawRRect(skia.RRect.MakeRectXY(box(x + d, 11, 9, 9), 2.5, 2.5), fill(BLUE))
+    else:
+        sprite(c, media("star-struck"), x, 0, 136, rot=6 * math.sin(4 * t))
+    title, under = (("New message", "Hi! Can we work together?"), ("Meeting booked", "Wednesday, 10:00"), ("New customer", "Let’s start!"))[k]
+    put(c, words(title, wght=720, track=-0.035), x + 84, -12, 50, INK, "l")
+    put(c, words(under, wght=520, track=-0.02), x + 84, 42, 37, MUTED, "l")
 
-def zoom(t):
-    return flow(t, (0, 1.0), (SLEEP, 1.055), (SLEEP + 0.45, 1.0), (TORCH, 1.05), (TORCH + 0.4, 1.0), (LIDS, 1.05), (LIDS + 0.45, 1.0), (HI, 1.03), (HI + 0.4, 1.02),
-                (ANSWER, 1.05), (ANSWER + 0.4, 1.03), (BOOK, 1.06), (BOOK + 0.45, 1.03), (DAWN, 1.07), (DAWN + 0.5, 1.0), (NEWS, 1.055), (NEWS + 0.46, 1.0),
-                (OFF, 1.06), (OFF + 0.5, 1.0), (SECONDS, 1.03))
+
+def notes(c, t):
+    for k, at in enumerate((V("message"), V("meeting"), V("customer"))):
+        with pop(c, t, STAND[0] + 4, 446 + 192 * k, at - 0.08, source=(STAND[0], 420 + 150 * k), small=0.5) as on:
+            if on:
+                note(c, k, t)
+
+
+# ---------- 10. "and you didn't even get out of bed!"
+
+WALL = V("That's") - 0.18
+DROP = V("bed") - 0.20
+
+
+def in_bed(c, t):
+    """The word is the bed: its b and its d are the posts, and our icon lies between them."""
+    c.drawColor(WHITE)
+    living_light(c, t, 0.9)
+    with cam(c, 1 - 0.012 * (t - BED), MX, MY):
+        out_ = V.at("get", 25.5)
+        V.row(c, t, mid("and you"), MX, 262, 136, V.at("and", 24.9), out_ - 0.22, align="c")
+        V.row(c, t, mid("get out of"), MX, 262, 136, out_, align="c")
+        V.row(c, t, big("didn’t even"), MX, 760, 346, V("didn't"), V("bed") - 0.34, align="c", lead=0.22)
+        l, size, y = big("bed!"), 690, 918
+        V.row(c, t, l, MX, y, size, V("bed"), align="c", lead=0.30, step=0.030, much=0.35)
+        if t > DROP:
+            e = l.g[1]
+            x = l.at(MX, size) + (e.x + e.cx) * size
+            s = 206
+            top = y + e.box[1] * size - s / 2 + 4
+            p = seg(t, DROP, DROP + 0.30)
+            u = max(0.0, t - DROP - 0.30)
+            hopped = 46 * abs(math.sin(11 * u)) * math.exp(-5.5 * u)
+            flat = 1 - 0.10 * math.exp(-9 * u) * math.cos(22 * u) * (u > 0) + 0.018 * math.sin(4.4 * t)  # lands, and breathes
+            c.save()
+            c.translate(x, mix(-260, top, p * p) - hopped + s / 2)
+            c.rotate(mix(28, -6, soft(p)))
+            c.scale(2 - flat, flat)
+            icon(c, 0, -s / 2, s, t, loud=V.level(t), waves=seg(t, DROP + 0.4, DROP + 0.6), shadow=0.35 * p)
+            c.restore()
+
+
+# ---------- 11. "That's what happens when your brand works as hard as you do"
+
+END = V.at("so", 29.4) - 0.18
+TILE_X, TILE_Y = W + 150, H + 150
+
+
+@lru_cache(maxsize=None)
+def tiles():
+    """What a brand is made of: pictures of the first film, 960 x 540 each."""
+    def made(fn):
+        s = skia.Surface(960, 540)
+        c = s.getCanvas()
+        fn(c)
+        return s.makeImageSnapshot()
+
+    full = skia.Rect.MakeWH(960, 540)
+
+    def photo_with(name, inside, place, r):
+        def fn(c):
+            z = 1.35
+            x, y, w, h = place[:4]
+            c.translate(480, 285 if name.startswith("laptop") else 300)
+            c.scale(z * 960 / PW, z * 960 / PW)
+            c.translate(-(x + w / 2), -(y + h / 2) + (0 if name.startswith("laptop") else 120))
+            image(c, photo(name), skia.Rect.MakeWH(PW, PH), cover=False)
+            c.clipRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(x, y, w, h), r, r), True)
+            inside(c, skia.Rect.MakeXYWH(x, y, w, h))
+        return fn
+
+    def brand(c):
+        c.drawRect(full, fill(WHITE, 1, shader=down((0xFFFFE9DA, 0xFFFFCFAE), 0, 540, x1=960)))
+        brand_mark(c, 300, 270, 128)
+        put(c, words("Your Brand", wght=760, track=-0.045), 392, 300, 92, INK, "l")
+
+    def loud(c):
+        c.drawColor(0xFF0F0C0B)
+        put(c, caps("STAND"), 480, 262, 190, WHITE)
+        put(c, caps("OUT."), 480, 436, 190, 0xFFFF6A13)
+
+    def ours(c):
+        living(c, full, 2.0, seed=1.0)
+        m = picture(PUBLIC / "m-mark-white.png")
+        image(c, m, box(480, 270, 330, 330 * m.height() / m.width()), cover=False)
+
+    site_ = lambda c, r: c.drawImageRect(media("site"), skia.Rect.MakeXYWH(12, 12, 2400, 1473), r, QUICK, skia.Paint(AntiAlias=True))
+    post_ = lambda c, r: c.drawImageRect(media("post"), skia.Rect.MakeWH(1170, 2556), r, QUICK, skia.Paint(AntiAlias=True))
+    plain = lambda im, **k: lambda c: image(c, im, full, **k)
+    return [made(f) for f in (
+        photo_with("laptop-16x9", site_, LAPTOP, 2), plain(photo("meadow-16x9")), loud, plain(macro(316, 0.92)), brand, plain(photo("clouds-16x9")),
+        ours, plain(photo("poppy")), photo_with("phone-16x9", post_, PHONE, PHONE[4]), plain(macro(197, 0.92)), plain(photo("earth-16x9"), focus=(0.5, 1), zoom=1.3),
+        lambda c: c.drawImageRect(media("site"), skia.Rect.MakeXYWH(12, 12, 2400, 1350), full, QUICK, skia.Paint(AntiAlias=True)))]
+
+
+def wall(c, t):
+    """The page gets small and is one of many, and all of them are at work."""
+    c.drawColor(WHITE)
+    living_light(c, t, 0.9)
+    p = ease(seg(t, WALL, WALL + 0.86), 0.55, 0.0, 0.16, 1.0)
+    z, q = both_logs(1.0, 0.262 - 0.007 * (t - WALL), p)
+    u = t - WALL
+    c.save()
+    c.translate(mix(MX, 1480, q), mix(MY, 540, q))
+    tilt(c, 0, 0, 20 * p, -17 * p, -7 * p)
+    c.scale(z, z)
+    far_ = 5 if p > 0.25 else 1
+    for r in range(-4, 5):
+        if abs(r) > far_:
+            continue
+        way = -1 if r % 2 else 1
+        drift = way * (760 * u + 2400 * (1 - math.exp(-2.2 * u)) * 0.35) * (0.8 + 0.12 * (r % 3)) + (0 if r == 0 else TILE_X / 2 + 400 * r)
+        first = math.floor(-drift / TILE_X) - 3
+        for k in range(first, first + 8):
+            x, y = k * TILE_X + drift, r * TILE_Y
+            rect = box(x, y, W, H)
+            if p >= 1 and (abs(x) > 6400 or abs(y) > 4700):
+                continue
+            round_ = 110 * min(1, p * 4)
+            if r == 0 and k == 0:
+                c.save()
+                c.clipRRect(skia.RRect.MakeRectXY(rect, round_, round_), True)
+                c.translate(x - MX, y - MY)
+                in_bed(c, t)
+                c.restore()
+                c.drawRRect(skia.RRect.MakeRectXY(rect, round_, round_), line(0xFFD9E2F5, 6, min(1, p * 3)))
+            else:
+                image(c, tiles()[(r * 5 + k * 3 + 40) % 12], rect, r=round_, cover=False)
+    c.restore()
+    veil(c, WHITE, 0.97 * soft(seg(t, WALL + 0.10, WALL + 0.70)), 1590, 860)
+    x = 112
+    with cam(c, 1 - 0.008 * u, x, MY):
+        V.row(c, t, mid("That’s what happens when"), x, 424, 92, V("That's"), V("hard") + 0.02)
+        V.row(c, t, big("your brand"), x - 6, 650, 214, V.at("your", 27.5), V("works") - 0.24, lead=0.20)
+        V.row(c, t, big("works as hard"), x - 6, 650, 166, V("works"), V.at("as", 29) - 0.24, lead=0.20)
+        V.row(c, t, big("as you do."), x - 6, 650, 232, V.at("as", 29), lead=0.20)
+
+
+# ---------- 12. "So sleep well, with MTC!"
+
+def sleep_well(c, t):
+    ground(c, t, 0.80, seed=5.0)
+    glow = soft(seg(t, END, END + 1.0))
+    c.drawRect(skia.Rect.MakeWH(W, H), fill(WHITE, 1, shader=skia.GradientShader.MakeRadial((MX, 1240), 980, [fade(0xFF2C7BFF, 0.55 * glow), fade(0xFF2C7BFF, 0.16 * glow), 0x002C7BFF], [0, 0.5, 1])))
+    with cam(c, 1 + 0.010 * (t - END), MX, MY):
+        one, two, wide = caps("SLEEP"), caps("WELL."), 980
+        s1, s2 = one.fit(wide), two.fit(wide)
+        last = V.end("MTC")
+        slow = lambda i, g, x: {"dy": -24 * math.exp(-(((x - mix(200, 2100, seg(t, last - 0.1, last + 1.1))) / 140) ** 2))}
+        y = 352
+        V.row(c, t, one, MX, y, s1, V("sleep"), align="c", color=WHITE, light=GLOW, lead=0.38, step=0.040, much=1.3, each=slow)
+        V.row(c, t, two, MX, y + 44 + 0.727 * s2, s2, V("well"), align="c", color=WHITE, light=GLOW, lead=0.22, step=0.040, much=1.3, each=slow)
+        q = out(seg(t, V("with") - 0.04, V("with") + 0.55))
+        logo(c, MX, 824 + 70 * (1 - q), 380, a=clamp(q * 1.5), white=True)
+        q = out(seg(t, V("MTC") - 0.05, V("MTC") + 0.5))
+        put(c, words("mtcmarketing.co", wght=600, track=-0.02), MX, 960 + 50 * (1 - q), 44, WHITE, a=0.86 * clamp(q * 1.5))
+
+
+LAMP = WEB - 0.26
 
 
 def draw(c, t):
-    z = zoom(t)
-    if t < DAWN + 0.55:
-        night(c, t)
-        with cam(c, z, MX, MY):
-            if t < SLEEP + 0.5:
-                clock(c, t)
-            if SLEEP - 0.1 < t < TORCH + 0.5:
-                sleepy(c, t)
-            if TORCH <= t < LIDS + 0.45:
-                search(c, t)
-            if t < TORCH + 0.40:
-                p, q = go(t, SLEEP, SLEEP + 0.46), go(t, TORCH, TORCH + 0.34)
-                _, bx = beside(ASLEEP, S2)
-                x, y, r = mix(MOON[0], bx, p), mix(MOON[1] - 7 * t, B3 - DOT * S2, p), mix(MOON[2], DOT * S2, p)
-                if q > 0:
-                    x, y, r0, _ = light(t)
-                    r = mix(r, r0 * 0.6, q)
-                disc(c, x, y, r * 1.55, 0xFF6C98FF, 0.34 * (1 - q), r * 0.55)
-                ball(c, x, y, r, turn(14 + 9 * t, 200 + 26 * t - 420 * p), 6.0, pale=mix(0.66, 0.5, p), a=1 - q)
-            if LIDS <= t:
-                lids(c, t)
-                awake(c, t)
-            if t > HI - 0.1:
-                talk(c, t)
-    if t >= DAWN:
-        x, y, r, p, _ = sun(t)
-        x, y = MX + (x - MX) * z, MY + (y - MY) * z
-        with hole(c, x, y, mix(r * 0.5, 1800, go(t, DAWN, DAWN + 0.55, EMERGE))) if t < DAWN + 0.55 else layer(c):
-            morning(c, t)
+    if t < DARK + 0.45:
+        phone_by_night(c, t)
+        off_words(c, t)
+        a = seg(t, DARK, DARK + 0.40)
+        if a > 0:
+            with layer(c, soft(a)):
+                asleep(c, t)
+        our_light(c, t)
+    elif t < AWAY + 0.5:
+        asleep(c, t)
+        a = seg(t, AWAY, AWAY + 0.34)
+        if a > 0:
+            with layer(c, soft(a)):
+                somewhere(c, t)
+        our_light(c, t)
+    elif t < PUSH:
+        into_window(c, t)
+        our_light(c, t)
+    elif t < PUSH + 0.62:
+        into_window(c, t)
+    elif t < DUSK + 0.66:
+        search(c, t)
+        p = ease(seg(t, DUSK, DUSK + 0.66), 0.45, 0.0, 0.35, 1.0)
+        if p > 0:
+            with tide(c, p, t, "right"):
+                never(c, t)
+    elif t < LAMP:
+        never(c, t)
+    elif t < RISE + 0.70:
+        website_works(c, t)
+        a = 1 - soft(seg(t, LAMP, LAMP + 0.26))
+        if a > 0:
+            with layer(c, a):
+                never(c, t)
+        if t > RISE:
+            with tide(c, ease(seg(t, RISE, RISE + 0.70), 0.40, 0.0, 0.35, 1.0), t, "low", glow=(0xFFFF9A3D, 0xFFFFD9A0)):
+                sunrise(c, t)
+    elif t < OUT:
+        sunrise(c, t)
+    elif t < BED + 0.62:
+        morning(c, t)
+        if t < OUT + 0.4:  # the last of "Good morning!" goes over the top
+            good_morning(c, t)
+        if t > BED:
+            with tide(c, ease(seg(t, BED, BED + 0.62), 0.40, 0.0, 0.35, 1.0), t, "low", glow=None, shade=0.5):
+                in_bed(c, t)
+    elif t < WALL:
+        in_bed(c, t)
+    elif t < END + 0.66:
+        wall(c, t)
+        if t > END:
+            with tide(c, ease(seg(t, END, END + 0.66), 0.40, 0.0, 0.35, 1.0), t, "top"):
+                sleep_well(c, t)
+    else:
+        sleep_well(c, t)

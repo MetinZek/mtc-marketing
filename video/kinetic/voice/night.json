@@ -1,1 +1,4 @@
-{"speakers": [{"voice": "heart", "tempo": 1.03, "at": 0.45, "say": ["It's two a.m.", "@1.65", "You're asleep.", "@3.27", "Somebody out there is looking for you.", "@5.27", "Your website is awake.", "@6.87", "It says hello.", "@8.07", "It answers.", "@9.17", "It books the call.", "@10.57", "Good morning.", "@11.72", "You've got a new customer.", "@13.52", "MTC."]}]}
+{"mix": {"F2": 0.5, "F3": 0.5}, "speed": 1.0, "rest": [0.08, 0.13], "say": [
+["It's two in the morning, the phone is off, and you're finally, finally asleep. Good night! But somewhere out there, somebody's wide awake, looking for exactly what you do, and guess who else never sleeps? Your website!", 3],
+["It says hello, it shows your best work, it answers the questions, and before you even roll over, it books the call! And look at that, the sun is coming up! Good morning!", 6],
+["You've got a message, you've got a meeting, you've got a brand new customer, and you didn't even get out of bed! That's what happens when your brand works as hard as you do. So sleep well, with M T C!", 8]]}

@@ -1,7 +1,7 @@
 """
 Turns a film into pictures and puts its voice under it.
 
-    python3 -B render.py stop                    the whole film: out/stop.mp4 (1080 x 1920, 60 frames a second)
+    python3 -B render.py stop                    the whole film: out/stop.mp4 (1920 x 1080, 60 frames a second)
     python3 -B render.py stop --sheet 2 5 0.1    a contact sheet from second 2 to 5, a picture every 0.1 s
     python3 -B render.py stop --still 3.4 3.5    single frames in full size, with their motion blur
     python3 -B render.py stop --part 2 5         only these seconds, for a quick look at the movement

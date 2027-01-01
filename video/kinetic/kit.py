@@ -1,15 +1,20 @@
 """
-The drawing kit of the kinetic films: one shot, letters that turn into things, everything always in motion.
+The drawing kit of MTC's kinetic films: one shot, our own brand, and nothing that ever stands still.
 
 A film is a Python file in films/ with SECONDS and draw(c, t): the whole picture at any moment, as a function
 of the time and nothing else. render.py takes many of these moments for every frame and adds them up in
 linear light, which is real motion blur: whatever is fast is soft, whatever rests is sharp.
 
-Lengths are pixels of a 1080 x 1920 picture, y goes down. Text sizes are in pixels per em.
+What makes them ours: the MTC icon (blue rounded square, white M) with a gradient that flows inside it, words
+that arrive in our blue and settle to ink, the photographs, stickers, glass button and hand of the first film.
+Lines change like a wave runs through them: surf(), melt(). Openings are rounded squares, never circles.
+
+Lengths are pixels of a 1920 x 1080 picture (FORMAT=9x16: 1080 x 1920), y goes down. Text sizes are pixels per em.
 """
 import io
 import json
 import math
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -19,12 +24,16 @@ import uharfbuzz as hb
 from fontTools.ttLib import TTFont
 
 HERE = Path(__file__).resolve().parent
-W, H = 1080, 1920
-MX, MY = 540, 940  # the middle of the picture inside the free area (250 px above, 350 px below)
+PUBLIC = HERE.parent / "public"
+WIDE = os.environ.get("FORMAT", "16x9") == "16x9"
+W, H = (1920, 1080) if WIDE else (1080, 1920)
+MX, MY = W / 2, H / 2
 
-INK, PAPER, GREY = 0xFF0B0D14, 0xFFF7F8FB, 0xFFA9AFBD
-BLUE, SKY, DEEP = 0xFF1D4BFF, 0xFF229CFF, 0xFF0A1E8C
-WHITE = 0xFFFFFFFF
+# The colours of the first film (src/design/tokens.ts).
+INK, WHITE, MIST, MUTED = 0xFF1D1D1F, 0xFFFFFFFF, 0xFFF5F5F7, 0xFF6E6E73
+STRONG, BLUE, SKY, LIGHT = 0xFF0034D1, 0xFF0B45FF, 0xFF2997FF, 0xFF6EA4FF
+RUN = (0xFF0034D1, 0xFF0B45FF, 0xFF2997FF, 0xFF6CC4FF)  # the blue a word arrives in
+GLOW = (0xFF6CC8FF, 0xFF2997FF, 0xFFB9E2FF, 0xFFFFFFFF)  # the same on dark ground
 
 
 # ---------- time
@@ -123,15 +132,37 @@ class Voice:
             self.loud = np.convolve(e / np.percentile(e, 96), np.hanning(9) / np.hanning(9).sum(), "same")
         return float(np.interp(t * 120, np.arange(len(self.loud)), self.loud))
 
+    @staticmethod
+    def _plain(w):
+        return "".join(ch for ch in w.lower().replace("’", "'") if ch.isalnum() or ch == "'")
+
     def _find(self, word, nth):
-        plain = lambda w: "".join(ch for ch in w.lower() if ch.isalnum() or ch == "'")
-        return [w for w in self.said if plain(w[0]) == plain(word)][nth]
+        return [w for w in self.said if self._plain(w[0]) == self._plain(word)][nth]
 
     def __call__(self, word, nth=0):
         return self._find(word, nth)[1]
 
     def end(self, word, nth=0):
         return self._find(word, nth)[2]
+
+    def at(self, word, t0):
+        """When a word is said for the first time from second t0 on."""
+        return next(a for w, a, _ in self.said if self._plain(w) == self._plain(word) and a > t0 - 0.02)
+
+    def line(self, l, t0, lead=0.18, step=0.026):
+        """come() of surf() for a line of text the voice says from second t0 on: every word with its word."""
+        starts = []
+        for w in l.text.split():
+            starts.append(self.at(w, t0))
+            t0 = starts[-1] + 0.03
+        return said(l, starts, lead, step)
+
+    def row(self, c, t, l, x, y, size, at, gone=None, align="l", lead=0.18, step=0.026, **more):
+        """A line that comes with the words of the voice from second at on, and that a wave takes away at second gone."""
+        w = l.width * size
+        x0 = x - {"l": 0, "c": w / 2, "r": w}[align]
+        away = sweep(gone, x0, x0 + w, min(0.24, w / 3400)) if gone else None
+        surf(c, l, x, y, size, t, come=self.line(l, at, lead, step), go_=away, align=align, **more)
 
 
 # ---------- colour
@@ -219,11 +250,11 @@ class Glyph:
 
 
 class Font:
-    def __init__(self, file, track=0.0, lift=1.0, **axes):
+    def __init__(self, file, track=0.0, **axes):
         self.font = hb.Font(_face(file))
         if axes:
             self.font.set_variations(axes)
-        self.k, self.track, self.paths, self.lift = lift / _face(file).upem, track, {}, lift
+        self.k, self.track, self.paths = 1 / _face(file).upem, track, {}
 
     def path(self, gid):
         if gid not in self.paths:
@@ -233,16 +264,12 @@ class Font:
         return self.paths[gid]
 
 
-INTER, ITALIC, SERIF, MONO = "inter.woff2", "inter-italic.woff2", "serif-italic.woff2", "mono.woff2"
+INTER = "inter.woff2"
 
 
 @lru_cache(maxsize=None)
-def font(file=INTER, wght=500, track=None):
-    if file == SERIF:
-        return Font(file, -0.02 if track is None else track, 1.12)  # its letters are small for their size
-    if file not in (INTER, ITALIC):
-        return Font(file, {MONO: -0.02}.get(file, 0.0) if track is None else track)
-    return Font(file, -0.045 if track is None else track, wght=wght, opsz=32)
+def font(file, wght, track):
+    return Font(file, track, wght=wght, opsz=32)
 
 
 class Line:
@@ -282,8 +309,21 @@ class Line:
 
 
 @lru_cache(maxsize=None)
-def words(text, file=INTER, wght=500, track=None):
-    return Line(text, font(file, wght, track))
+def words(text, wght=500, track=-0.045):
+    return Line(text, font(INTER, wght, track))
+
+
+def big(s, wght=750):
+    return words(s, wght=wght, track=-0.048)
+
+
+def mid(s, wght=560):
+    return words(s, wght=wght, track=-0.04)
+
+
+def caps(s):
+    """The heavy capitals of the first film's titles."""
+    return words(s, wght=900, track=-0.035)
 
 
 def letter(c, g, x, y, size, color=INK, a=1.0, sx=1.0, sy=1.0, rot=0.0, blur=0.0, shader=None, skew=0.0, paint=None):
@@ -318,165 +358,418 @@ def put(c, l, x, y, size, color=INK, align="c", fn=None, skip=(), a=1.0):
         letter(c, g, gx, gy, size * d.pop("s", 1), col, d.pop("a", 1) * a, **d)
 
 
-def wave(x, span):
-    """When it is the turn of a letter at x: letters come and go from left to right, span seconds over the free width."""
-    return (x - 150) / 780 * span
+# ---------- words on a wave
+
+def sway(x, t, much=1.0):
+    """What a word does while it is held: it lies on water. Up or down in em, and the turn in degrees."""
+    k = 2 * math.pi * (x / 1150 - t / 2.9)
+    return 0.016 * much * math.sin(k), 1.15 * much * math.cos(k)
 
 
-def rise(t, t0, size=200, span=0.24, dur=0.44, up=0.17, pale=GREY, color=INK):
-    """Letters that come up out of a pale grey, one after another."""
-
-    def fn(i, g, x):
-        p = seg(t, t0 + wave(x, span), t0 + wave(x, span) + dur)
-        q = out(p)
-        return {"dy": (1 - q) * up * size, "a": clamp(p * 2.6), "color": tone(pale, color, clamp(p * 1.7 - 0.25)), "blur": (1 - q) * 0.035 * size}
-
-    return fn
+def _wheel(th, reach, far=5.2):
+    """A letter on a wheel whose axis lies behind the line: turned by th degrees, in em around the middle of the line.
+    Below 0 it is still under the line and comes up, above 0 it has gone over the top."""
+    s, k = math.sin(math.radians(th)), math.cos(math.radians(th))
+    return np.array([[far, 0, 0], [0, far * k, -far * reach * s], [0, -s, far - reach * k + reach]])
 
 
-def leave(t, t0, size=200, span=0.14, dur=0.24, up=-0.22):
-    """Letters that go, quicker than they came."""
-
-    def fn(i, g, x):
-        p = seg(t, t0 + wave(x, span), t0 + wave(x, span) + dur)
-        q = into(p)
-        return {"dy": q * up * size, "a": 1 - clamp(p * 1.25 - 0.1), "blur": q * 0.06 * size}
-
-    return fn
+def band(l, colors, t, settle=0.0, color=INK, run=0.22):
+    """The blue that runs through a line of text: colours along x (in em of the line), on their way to a plain colour."""
+    w = max(l.right - l.left, 1.2) * 1.25
+    x0 = l.left - 0.1 * w + run * 0.25 * w * math.sin(1.9 * t)
+    return x0, x0 + w, [tone(v, color, settle) for v in colors]
 
 
-def spoken(t, l, starts, size=200, lead=0.12, each=0.016, dur=0.40, up=0.16, pale=GREY, color=INK):
-    """Every word of a line comes when the voice says it: starts has the second of each word."""
-    nth, at, k = [], -1, 0
+def surf(c, l, x, y, size, t, come=None, go_=None, color=INK, light=RUN, align="c", a=1.0, dur=0.50, away=0.40, settle=0.55,
+         reach=0.66, middle=-0.34, much=1.0, skip=(), each=None):
+    """A line of text that a wave brings and another wave takes: every letter rolls up from below, stands, and tips
+    away over the top, one a little later than the other. come(i, x) and go_(i, x) say at which second letter i
+    begins to do so (None: it is there from the start, or stays). It arrives in our blue and settles to its colour."""
+    if a <= 0.004:
+        return
+    x0 = l.at(x, size, align)
+    eye = l.left + l.width / 2
     for i, g in enumerate(l.g):
-        if g.ch != " " and (i == 0 or l.g[i - 1].ch == " "):
-            at, k = at + 1, 0
-        nth.append((min(at, len(starts) - 1), k))
-        k += 1
-
-    def fn(i, g, x):
-        w, k = nth[i]
-        p = seg(t, starts[w] - lead + k * each, starts[w] - lead + k * each + dur)
-        q = out(p)
-        return {"dy": (1 - q) * up * size, "a": clamp(p * 2.8), "color": tone(pale, color, clamp(p * 1.8 - 0.25)), "blur": (1 - q) * 0.035 * size}
-
-    return fn
-
-
-def both(f, g):
-    """Two movements on the same letters."""
-
-    def fn(i, l, x):
-        a, b = dict(f(i, l, x) or {}), dict(g(i, l, x) or {})
-        r = {**a, **b}
-        for k in ("dx", "dy", "rot", "blur", "skew"):
-            if k in a and k in b:
-                r[k] = a[k] + b[k]
-        for k in ("a", "sx", "sy", "s"):
-            if k in a and k in b:
-                r[k] = a[k] * b[k]
-        if "color" in a and "color" not in b:
-            r["color"] = a["color"]
-        return r
-
-    return fn
-
-
-def drum(c, cells, x, y, size, q, color=INK, reach=0.78, band=0.36, a=1.0):
-    """A letter on a drum, like the wheels of a slot machine. cells: (glyph or None, colour) in order, q: which
-    of them is in front, also in between. x is the middle of the column, y the baseline."""
-    for k in range(math.floor(q) - 1, math.floor(q) + 3):
-        if not 0 <= k < len(cells) or cells[k] is None:
+        if g.ch == " " or i in skip:
             continue
-        w = (k - q) * 90
-        if abs(w) >= 88:
+        px = x0 + (g.x + g.cx) * size
+        t0 = come(i, px) if come else None
+        t1 = go_(i, px) if go_ else None
+        th, q, s = 0.0, 1.0, 1.0
+        if t0 is not None:
+            p = seg(t, t0, t0 + dur)
+            if p <= 0:
+                continue
+            q = ease(p, 0.22, 0.9, 0.30, 1.0)
+            th = -92 * (1 - q)
+            s = seg(t, t0 + dur * 0.55, t0 + dur * 0.55 + settle)
+        if t1 is not None and t > t1:
+            p = seg(t, t1, t1 + away)
+            if p >= 1:
+                continue
+            th += 92 * ease(p, 0.55, 0.0, 0.75, 0.9)
+        k = math.cos(math.radians(th))
+        see = clamp((k - 0.04) * 2.4) * a
+        if see <= 0.004:
             continue
-        g, col = cells[k] if isinstance(cells[k], tuple) else (cells[k], color)
-        s, co = math.sin(math.radians(w)), math.cos(math.radians(w))
+        up, turn_ = sway(px, t, much * min(1.0, q))
+        extra = (each(i, g, px) or {}) if each else {}
         c.save()
-        c.translate(x, y - band * size + s * reach * size)
-        c.scale(size, size * co)
-        c.translate(-g.cx, band)
-        c.drawPath(g.path, fill(col, a * clamp(co * 1.9 - 0.25)))
+        c.translate(x0 + eye * size + extra.get("dx", 0), y + up * size + extra.get("dy", 0))
+        c.scale(size, size)
+        if abs(th) > 0.05:
+            m = np.array([[1, 0, 0], [0, 1, middle], [0, 0, 1]]) @ _wheel(th, reach) @ np.array([[1, 0, 0], [0, 1, -middle], [0, 0, 1]])
+            c.concat(skia.Matrix.MakeAll(*m.ravel().tolist()))
+        c.translate(g.x - eye + g.cx, g.cy)
+        c.rotate(turn_ + extra.get("rot", 0))
+        if "s" in extra or "sy" in extra:
+            c.scale(extra.get("s", 1), extra.get("s", 1) * extra.get("sy", 1))
+        c.translate(-g.cx, -g.cy)
+        s = ease(s, 0.4, 0, 0.6, 1)
+        col = extra.get("color", color)
+        if light is None or s >= 1:
+            p_ = fill(col, see * extra.get("a", 1))
+        else:
+            xa, xb, cols = band(l, light, t, s, col)
+            p_ = fill(WHITE, see * extra.get("a", 1), shader=skia.GradientShader.MakeLinear([(xa - g.x, 0), (xb - g.x, 0)], cols))
+        c.drawPath(g.path, p_)
         c.restore()
 
 
-# ---------- the ball: silk in MTC blue
+def sweep(t0, x0, x1, span=0.28):
+    """A wave front that runs from x0 to x1 in span seconds: for come and go_ of surf()."""
+    return lambda i, x: t0 + span * (x - x0) / max(x1 - x0, 1)
 
-_BALL = skia.RuntimeEffect.MakeForShader("""
-uniform float3 a; uniform float3 b; uniform float3 d; uniform float s; uniform float pale; uniform float grey; uniform float night; uniform float gold;
-float h(float3 p){ p = fract(p * 0.3183099 + float3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float n(float3 x){ float3 i = floor(x); float3 f = fract(x); f = f*f*f*(f*(f*6.0-15.0)+10.0);
-  return mix(mix(mix(h(i), h(i+float3(1,0,0)), f.x), mix(h(i+float3(0,1,0)), h(i+float3(1,1,0)), f.x), f.y),
-             mix(mix(h(i+float3(0,0,1)), h(i+float3(1,0,1)), f.x), mix(h(i+float3(0,1,1)), h(i+float3(1,1,1)), f.x), f.y), f.z); }
-half4 main(float2 q){
-  float rr = min(dot(q, q), 1.0); float3 w = float3(q, sqrt(1.0 - rr)); float3 v = float3(dot(a, w), dot(b, w), dot(d, w));
-  float3 m = v * 0.85 + float3(s, 3.1, 7.7);
-  float f = n(m * 1.25); float g = n(m * 1.25 + float3(4.0, 1.0, 2.0)); float e = n(m * 1.25 + float3(8.3, 2.1, 5.0));
-  float k = 0.5 + 0.5 * dot(v + 1.3 * float3(f - 0.5, g - 0.5, e - 0.5), normalize(float3(0.35, -0.8, 0.45)));
-  k = clamp(k + 0.55 * (n(m * 2.2 + 2.6 * float3(f, g, e)) - 0.5), 0.0, 1.0);
-  float3 col = mix(float3(0.00, 0.06, 0.62), float3(0.03, 0.22, 1.0), smoothstep(0.02, 0.36, k));
-  col = mix(col, float3(0.13, 0.58, 1.0), smoothstep(0.36, 0.70, k)); col = mix(col, float3(0.84, 0.95, 1.0), smoothstep(0.66, 0.98, k));
-  col = mix(col, float3(0.00, 0.06, 0.62), smoothstep(0.15, 1.05, dot(w, normalize(float3(0.30, 0.80, -0.10)))) * 0.50);
-  col = mix(col, float3(0.02, 0.16, 0.86), smoothstep(0.70, 1.0, rr) * 0.35);
-  col += float3(0.10, 0.26, 0.30) * smoothstep(0.66, 1.0, dot(w, normalize(float3(-0.42, -0.66, 0.62))));
-  float lum = dot(col, float3(0.25, 0.6, 0.15)); col = mix(col, float3(0.66, 0.68, 0.73) + 0.30 * lum, grey);
-  col = mix(col, float3(0.012, 0.035, 0.20) + col * float3(0.10, 0.16, 0.30), night);
-  float3 au = mix(float3(0.24, 0.12, 0.01), float3(0.78, 0.53, 0.14), smoothstep(0.04, 0.40, lum));
-  au = mix(au, float3(1.0, 0.86, 0.50), smoothstep(0.36, 0.72, lum)); au = mix(au, float3(1.0, 0.98, 0.88), smoothstep(0.72, 0.98, lum));
-  col = mix(col, au, gold);
-  return half4(half3(clamp(mix(col, float3(1.0), pale), 0.0, 1.0)), 1.0); }
+
+def said(l, starts, lead=0.16, step=0.022):
+    """Every word of a line comes when the voice says it: starts has the second of each word."""
+    when, at, k = [], -1, 0
+    for i, g in enumerate(l.g):
+        if g.ch != " " and (i == 0 or l.g[i - 1].ch == " "):
+            at, k = at + 1, 0
+        when.append(starts[min(at, len(starts) - 1)] - lead + k * step)
+        k += 1
+    return lambda i, x: when[i]
+
+
+# ---------- a word that melts into a wave and comes out of it as another word
+
+_MELT = skia.RuntimeEffect.MakeForShader("""
+uniform shader two; uniform float2 off; uniform float res; uniform float front; uniform float zone; uniform float t; uniform float thick;
+uniform float high; uniform float mid; uniform float px; uniform float x0; uniform float x1; uniform float end0; uniform float end1;
+uniform float4 ink; uniform float4 c1; uniform float4 c2; uniform float4 c3; uniform float cool;
+half4 main(float2 p){
+  float f = clamp((front - p.x) / zone, 0.0, 1.0);
+  float free = x0 > 0.0 ? step(x0, p.x) : 1.0; f *= free;
+  float hump = sin(3.14159 * f);
+  float yy = p.y + 0.05 * hump * sin(7.0 * p.x - 9.0 * t);
+  float4 s = two.eval(float2(p.x + off.x, yy + off.y) * res);
+  float a = 1.0 - smoothstep(0.0, 0.52, f); float b = smoothstep(0.48, 1.0, f); float w = 1.0 - a - b;
+  float ph = 5.6 * p.x - 11.0 * t;
+  float ridge = mid + high * sin(ph) * (0.55 + 0.45 * hump); float slope = high * 5.6 * cos(ph);
+  float e0 = mix(end0, end1, smoothstep(0.2, 0.9, f));
+  float d = (thick - abs(p.y - ridge) / sqrt(1.0 + slope * slope));
+  d = min(d, min(p.x - x0, e0 - p.x) + thick);
+  float v = s.r * a + s.g * b + d * w + 0.020 * hump;
+  float alpha = clamp(v / px + 0.5, 0.0, 1.0);
+  float g = fract(0.18 * p.x - 0.22 * t); g = abs(2.0 * g - 1.0);
+  float4 run = mix(mix(c1, c2, smoothstep(0.0, 0.55, g)), c3, smoothstep(0.5, 1.0, g));
+  float wet = free * smoothstep(0.02, 0.35, f) * (1.0 - smoothstep(0.0, cool, front - zone - p.x));
+  float4 col = mix(ink, run, wet);
+  return half4(half3(col.rgb * alpha), alpha);
+}
 """)
 
 
-def turn(ax, ay, az=0.0):
-    """How the ball is turned, in degrees around the three axes."""
-    x, y, z = (math.radians(v) for v in (ax, ay, az))
-    cx, sx, cy, sy, cz, sz = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
-    rx = np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])
-    ry = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
-    rz = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]])
-    return rz @ ry @ rx
+@lru_cache(maxsize=None)
+def _field(a, b, res=150):
+    """Two lines of text as distances to their edges, in em, left aligned: one picture with both."""
+    from scipy.ndimage import distance_transform_edt as far
+
+    pad, top, low, over = 0.45, 1.05, 0.50, 4
+    w = max(a.right, b.right) + 2 * pad
+    nx, ny = math.ceil(w * res), math.ceil((top + low) * res)
+    out = []
+    for l in (a, b):
+        m = np.zeros((ny * over, nx * over), np.uint8)
+        s = skia.Surface.MakeRasterDirect(skia.ImageInfo.MakeA8(nx * over, ny * over), m, nx * over)
+        k = s.getCanvas()
+        k.scale(res * over, res * over)
+        k.translate(pad, top)
+        for g in l.g:
+            k.save()
+            k.translate(g.x, 0)
+            k.drawPath(g.path, skia.Paint(AntiAlias=False, Color=0xFFFFFFFF))
+            k.restore()
+        s.flushAndSubmit()
+        on = m > 127
+        d = (far(on) - far(~on)) / (res * over)
+        out.append(d.reshape(ny, over, nx, over).mean((1, 3)))
+    rgba = np.zeros((ny, nx, 4), np.float16)
+    rgba[..., 0], rgba[..., 1], rgba[..., 3] = np.clip(out[0], -0.5, 0.5), np.clip(out[1], -0.5, 0.5), 1
+    return skia.Image.fromarray(rgba, skia.kRGBA_F16_ColorType), pad, top, w, top + low
 
 
-def ball(c, x, y, r, rot=None, seed=0.0, sx=1.0, sy=1.0, pale=0.0, grey=0.0, night=0.0, a=1.0, shadow=0.0, gold=0.0):
-    """The silk ball. rot comes from turn()."""
-    if r < 0.3 or a <= 0.004:
-        return
-    if shadow:
-        c.drawOval(skia.Rect.MakeXYWH(x - r * 0.72, y + r * 0.9, r * 1.44, r * 0.22), fill(0xFF0A1E6C, 0.22 * shadow, r * 0.16))
-    m = np.eye(3) if rot is None else rot
-    u = np.array([*m[0], *m[1], *m[2], seed, pale, grey, night, gold], np.float32)
+def melt(c, a, b, x, y, size, t, t0, dur=0.95, color=INK, colors=RUN, start=0.0, zone=1.25, cool=0.8, align="l", high=0.10, alpha=1.0):
+    """Line a becomes line b: a wave runs through it from left to right, the letters melt into the wave and rise
+    out of it as other letters. start (em) is where the wave begins: what lies before it stays as it is."""
+    im, pad, top, w, h = _field(a, b)
+    go_on = seg(t, t0, t0 + dur)
+    front = start + (max(a.right, b.right) + zone + cool + 0.1 - start) * ease(go_on, 0.30, 0.08, 0.55, 0.95)
+    f4 = lambda v: [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255, 1.0]
+    u = np.array([pad, top, im.height() / h, front, zone, t, 0.058, high, -0.27, 1.25 / size, start, 0, a.right, b.right,
+                  *f4(color), *f4(colors[0]), *f4(colors[1]), *f4(colors[2]), cool], np.float32)
+    two = im.makeShader(skia.TileMode.kClamp, skia.TileMode.kClamp, skia.SamplingOptions(skia.FilterMode.kLinear))
+    sh = _MELT.makeShader(skia.Data.MakeWithCopy(u.tobytes()), two, 1)
     c.save()
-    c.translate(x, y)
-    c.scale(r * sx, r * sy)
-    p = skia.Paint(AntiAlias=True, Shader=_BALL.makeShader(skia.Data.MakeWithCopy(u.tobytes())))
-    if a < 1:
-        p.setAlphaf(a)
-    c.drawCircle(0, 0, 1, p)
+    c.translate(a.at(x, size, align), y)
+    c.scale(size, size)
+    p = skia.Paint(Shader=sh)
+    if alpha < 1:
+        p.setAlphaf(alpha)
+    c.drawRect(skia.Rect.MakeLTRB(-pad, -top, w - pad, h - top), p)
     c.restore()
 
 
-DOT, GAP = 0.118, 0.055  # the ball as a full stop, in em
+# ---------- our blue, alive
+
+_LIVING = skia.RuntimeEffect.MakeForShader("""
+uniform float2 size; uniform float t; uniform float night; uniform float seed;
+half4 main(float2 q){
+  float2 p = (q / size.y - float2(0.5 * size.x / size.y, 0.5)) * 1.55 + float2(seed, seed * 0.7);
+  float2 o = p;
+  for (int i = 1; i < 5; i++) { float k = float(i);
+    p.x += 0.52 / k * sin(k * 1.55 * p.y + 0.85 * t + k * 1.3 + seed);
+    p.y += 0.46 / k * cos(k * 1.35 * p.x - 0.70 * t + k * 2.1); }
+  float a = 0.5 + 0.5 * sin(1.7 * p.x + 1.1 * p.y); float b = 0.5 + 0.5 * cos(1.9 * p.y - 0.8 * p.x + 0.8);
+  float3 col = mix(float3(0.00, 0.17, 0.80), float3(0.02, 0.27, 1.00), smoothstep(0.05, 0.55, a));
+  col = mix(col, float3(0.13, 0.61, 1.00), smoothstep(0.35, 0.95, b) * 0.95);
+  col = mix(col, float3(0.50, 0.83, 1.00), smoothstep(0.80, 1.0, a * b) * 0.85);
+  col = mix(col, float3(0.20, 0.20, 1.00), smoothstep(0.62, 1.0, (1.0 - a) * b) * 0.55);
+  col = mix(col, float3(0.008, 0.012, 0.05) + col * float3(0.10, 0.13, 0.30), night);
+  return half4(half3(col), 1.0);
+}
+""")
 
 
-def beside(l, size, x=MX, r=DOT):
-    """A word with the ball behind it, centred together: where the word begins, where the middle of the ball is."""
-    left = x - (l.width + GAP + 2 * r) * size / 2
-    return left, left + (l.width + GAP + r) * size
+@lru_cache(maxsize=96)
+def _living(frame, w, h, night, seed):
+    s = skia.Surface.MakeRaster(skia.ImageInfo.Make(w, h, skia.kRGBA_F16_ColorType, skia.kPremul_AlphaType))
+    u = np.array([w, h, frame / 60, night, seed], np.float32)
+    s.getCanvas().drawPaint(skia.Paint(Shader=_LIVING.makeShader(skia.Data.MakeWithCopy(u.tobytes()))))
+    return s.makeImageSnapshot()
+
+
+@lru_cache(maxsize=4)
+def _living_full(frame, night, seed, shade):
+    """The same over the whole picture, kept for all the moments of one frame."""
+    s = skia.Surface(W, H)
+    c, full = s.getCanvas(), skia.Rect.MakeWH(W, H)
+    im = _living(frame, 128 if WIDE else 72, 72 if WIDE else 128, night, seed)
+    c.drawImageRect(im, skia.Rect.MakeXYWH(1, 1, im.width() - 2, im.height() - 2), full, skia.SamplingOptions(skia.CubicResampler.Mitchell()))
+    if shade:
+        c.drawRect(full, fill(WHITE, 1, shader=skia.GradientShader.MakeRadial((MX, MY), 0.62 * max(W, H), [0x4002030D, 0x8802030D, 0xE002030D], [0, 0.5, 1])))
+    return s.makeImageSnapshot()
+
+
+def living(c, rect, t, night=0.0, seed=0.0, a=1.0, speed=1.0, shade=False):
+    """The gradient of our icon, flowing: small, as it has no edges, and drawn large. shade: darker to the sides."""
+    if rect == skia.Rect.MakeWH(W, H):
+        p = skia.Paint()
+        p.setAlphaf(clamp(a))
+        c.drawImage(_living_full(round(t * speed * 60), round(night, 2), seed, shade), 0, 0, QUICK, p)
+        return
+    wide = rect.width() / max(rect.height(), 1)
+    n = 72 if rect.height() < 700 else 108
+    im = _living(round(t * speed * 60), max(8, round(n * wide)), n, round(night, 2), seed)
+    p = skia.Paint()
+    p.setAlphaf(clamp(a))
+    c.drawImageRect(im, skia.Rect.MakeXYWH(1, 1, im.width() - 2, im.height() - 2), rect, skia.SamplingOptions(skia.CubicResampler.Mitchell()), p)
+
+
+CORNER = 0.27  # of the icon's side
+
+
+def _edge(rect, r, n=320):
+    """Points along the outline of a rounded box, clockwise from the top middle, and the way out at each."""
+    w, h = rect.width() / 2, rect.height() / 2
+    r = min(r, w, h)
+    sides = [w - r, math.pi / 2 * r, 2 * (h - r), math.pi / 2 * r, 2 * (w - r), math.pi / 2 * r, 2 * (h - r), math.pi / 2 * r, w - r]
+    at = np.cumsum([0, *sides])
+    s = np.linspace(0, at[-1], n, endpoint=False)
+    k = np.clip(np.searchsorted(at, s, side="right") - 1, 0, 8)
+    d = s - at[k]
+    g = np.where(r > 0, d / max(r, 1e-6), 0)
+    x = np.choose(k, [d, w - r + r * np.sin(g), np.full(n, w), w - r + r * np.cos(g), w - r - d, -w + r - r * np.sin(g), np.full(n, -w), -w + r - r * np.cos(g), -w + r + d])
+    y = np.choose(k, [np.full(n, -h), -h + r - r * np.cos(g), -h + r + d, h - r + r * np.sin(g), np.full(n, h), h - r + r * np.cos(g), h - r - d, -h + r - r * np.sin(g), np.full(n, -h)])
+    nx = np.choose(k, [np.zeros(n), np.sin(g), np.ones(n), np.cos(g), np.zeros(n), -np.sin(g), -np.ones(n), -np.cos(g), np.zeros(n)])
+    ny = np.choose(k, [-np.ones(n), -np.cos(g), np.zeros(n), np.sin(g), np.ones(n), np.cos(g), np.zeros(n), -np.sin(g), -np.ones(n)])
+    return x + rect.centerX(), y + rect.centerY(), nx, ny, s / at[-1] * 2 * math.pi
+
+
+def ripple(c, rect, r, t, loud, a=1.0, width=3.4, reach=15.0, white=False):
+    """Someone speaks: small glowing waves on the outline of a box, as high as the voice is loud."""
+    if a <= 0.004:
+        return
+    x, y, nx, ny, s = _edge(rect, r)
+    for k, (col, f, v) in enumerate(((0xFF8F8DFF, 9, 5.0), (0xFF6CC8FF, 7, -4.2), (0xFF2F97FF, 12, 6.6))):
+        d = 2.0 + reach * loud * (0.5 * np.sin(f * s + v * t + 1.7 * k) + 0.32 * np.sin((f + 5) * s - 0.8 * v * t + 2.9 * k) + 0.25)
+        p = skia.Path()
+        p.addPoly([skia.Point(float(u), float(v_)) for u, v_ in zip(x + nx * d, y + ny * d)], True)
+        col = WHITE if white else col
+        c.drawPath(p, line(col, width * 3.2, 0.36 * a, blur=width * 2.6))
+        c.drawPath(p, line(col, width, 0.92 * a))
+
+
+@lru_cache(maxsize=None)
+def _mark():
+    return picture(PUBLIC / "m-mark-white.png")
+
+
+def icon(c, x, y, s, t, loud=0.0, a=1.0, mark=1.0, shadow=1.0, waves=0.0, rect=None, r=None, night=0.0, seed=0.0, speed=1.0):
+    """The MTC icon: our blue square with the white M, whole and still, and the blue alive behind it. rect: when it
+    is on its way to something larger than an icon."""
+    if a <= 0.004 or s <= 0.5:
+        return
+    rect = box(x, y, s, s) if rect is None else rect
+    r = s * CORNER if r is None else r
+    rr = skia.RRect.MakeRectXY(rect, r, r)
+    if shadow > 0:
+        c.drawRRect(skia.RRect.MakeRectXY(rect.makeOffset(0, s * 0.085).makeInset(s * 0.06, s * 0.05), r, r), fill(0xFF0A3CE0, 0.42 * shadow * a, s * 0.085))
+    if waves > 0:
+        ripple(c, rect, r, t, loud, a * waves, width=max(1.6, s * 0.0085), reach=s * 0.05)
+    c.save()
+    c.clipRRect(rr, True)
+    living(c, rect, t, a=a, night=night, seed=seed, speed=speed)
+    c.restore()
+    # light from above, and a fine bright edge, like the glass button
+    w = max(1.2, s * 0.008)
+    edge = skia.Paint(AntiAlias=True, Style=skia.Paint.kStroke_Style, StrokeWidth=w)
+    edge.setShader(down((fade(WHITE, 0.75 * a), fade(WHITE, 0.10 * a), fade(WHITE, 0.34 * a)), rect.top(), rect.bottom(), (0, 0.5, 1)))
+    c.drawRRect(skia.RRect.MakeRectXY(rect.makeInset(w / 2, w / 2), r - w / 2, r - w / 2), edge)
+    if mark > 0:
+        m = _mark()
+        mw = s * 682 / 1024
+        mh = mw * m.height() / m.width()
+        image(c, m, skia.Rect.MakeXYWH(x - 0.0186 * s - mw / 2, y - mh / 2, mw, mh), a=a * mark, cover=False)
+
+
+# ---------- grounds that are never still
+
+def living_light(c, t, a=1.0):
+    """White, and two very soft lights of our blue wander over it."""
+    c.drawImage(_light(round(t * 60), round(a, 2)), 0, 0, QUICK)
+
+
+@lru_cache(maxsize=4)
+def _light(frame, a):
+    s, t = skia.Surface(W, H), frame / 60
+    c = s.getCanvas()
+    c.drawColor(WHITE)
+    for k, (col, r) in enumerate(((0xFFA6D0FF, 820), (0xFFCDBCFF, 700))):
+        x = MX + 620 * math.sin(0.55 * t + 2.6 * k) * (1 if k else -1)
+        y = MY + 330 * math.cos(0.43 * t + 1.9 * k)
+        c.drawRect(skia.Rect.MakeWH(W, H), fill(WHITE, 1, shader=skia.GradientShader.MakeRadial((x, y), r, [fade(col, 0.42 * a), fade(col, 0.16 * a), fade(col, 0)], [0, 0.5, 1])))
+    return s.makeImageSnapshot()
+
+
+STARS = np.random.default_rng(11).random((130, 4))
+
+
+def stars(c, t, a=1.0, y=0.0, low=H, fade_=220, speed=1.0):
+    """Small lights that drift and twinkle; y moves them with the camera, near ones more than far ones."""
+    if a <= 0.004:
+        return
+    for u, v, s, k in STARS:
+        px = (u * (W + 40) - (5 + 12 * s) * speed * t) % (W + 40) - 20
+        py = (v * (low + 40) - y * (0.25 + 0.75 * s)) % (low + 40) - 20
+        c.drawCircle(px, py, 0.8 + 1.4 * s * s, fill(0xFFDCE8FF, a * (0.42 + 0.38 * math.sin(2.4 * t + 40 * k)) * clamp((low - py) / fade_)))
+
+
+def ground(c, t, deep=0.9, seed=0.0, star=1.0):
+    """Our blue by night: nearly black, and alive."""
+    living(c, skia.Rect.MakeWH(W, H), t, night=deep, seed=seed, speed=0.8, shade=True)
+    stars(c, t, star)
+
+
+class tide:
+    """with tide(c, p, t, side): a wave runs over the picture and brings what is drawn inside. p from 0 to 1, side is
+    where it comes from: left, right, low or top. glow: colours of the light on its edge; shade: a shadow before it."""
+
+    def __init__(self, c, p, t, side="left", high=64, glow=(0xFF2997FF, 0xFF9AD8FF), shade=0.0):
+        self.c, self.p, self.glow, self.shade = c, p, glow, shade
+        flat = side in ("left", "right")
+        far, across = (W, H) if flat else (H, W)
+        front = mix(-1.5 * high - 30, far + 1.5 * high + 30, p)
+        pts = []
+        for i in range(73):
+            v = i / 72
+            d = front + high * (0.66 * math.sin(2 * math.pi * (across / 1500) * 1.5 * v - 6.0 * t) + 0.34 * math.sin(2 * math.pi * (across / 1500) * 3.1 * v + 4.1 * t + 1.1))
+            d = far - d if side in ("right", "low") else d
+            pts.append((d, v * across) if flat else (v * across, d))
+        self.edge = skia.Path()
+        self.edge.addPoly([skia.Point(*q) for q in pts], False)
+        self.area = skia.Path(self.edge)
+        back = {"left": [(-200, H), (-200, 0)], "right": [(W + 200, H), (W + 200, 0)], "low": [(W, H + 200), (0, H + 200)], "top": [(W, -200), (0, -200)]}[side]
+        for q in back:
+            self.area.lineTo(*q)
+        self.area.close()
+
+    def __enter__(self):
+        if self.shade and self.p < 1:
+            self.c.drawPath(self.edge, line(0xFF0A1740, 60, self.shade, blur=40))
+        self.c.save()
+        if self.p < 1:
+            self.c.clipPath(self.area, True)
+
+    def __exit__(self, *_):
+        self.c.restore()
+        if self.glow and self.p < 1:
+            for w, a, b, col in ((54, 0.40, 26, self.glow[0]), (16, 0.75, 6, self.glow[1]), (4, 0.95, 0, WHITE)):
+                self.c.drawPath(self.edge, line(col, w, a, blur=b))
+
+
+NIGHT = (0.040, 0.070, 0.180)  # how much of red, green and blue is left by night
+
+
+@lru_cache(maxsize=None)
+def graded(path, light=NIGHT, grey=0.55, width=None):
+    """A photograph in another light: by night dark and blue, at dawn low and warm."""
+    from PIL import Image
+
+    im = Image.open(path).convert("RGB")
+    if width:
+        im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+    return to_skia(relight(np.asarray(im).astype(np.float32), light, grey))
+
+
+def relight(a, light=NIGHT, grey=0.55):
+    x = (a / 255) ** 2.2
+    l = (x @ np.array([0.2126, 0.7152, 0.0722], np.float32))[..., None]
+    x = (x * (1 - grey) + l * grey) * np.array(light, np.float32)
+    return x.clip(0, 1) ** (1 / 2.2) * 255
+
+
+def to_skia(a):
+    return skia.Image.fromarray(np.dstack([a.clip(0, 255).astype(np.uint8), np.full(a.shape[:2], 255, np.uint8)]))
+
+
+@lru_cache(maxsize=None)
+def macro(hue=0, rich=1.0):
+    """The poppy from close up, 1600 x 982, in another colour."""
+    from PIL import Image
+
+    im = Image.open(PUBLIC / "story/poppy.jpg").convert("RGB")
+    cx, cy, w = 1158, 318, 760
+    top = max(0, cy - w * 491 // 1600)
+    im = im.crop((cx - w // 2, top, cx + w // 2, top + w * 491 // 800)).resize((1600, 982), Image.LANCZOS)
+    a = np.asarray(im.convert("HSV")).astype(np.float32)
+    a[..., 0] = (a[..., 0] + hue * 255 / 360) % 256
+    a[..., 1] *= rich
+    return to_skia(np.asarray(Image.fromarray(a.astype(np.uint8), "HSV").convert("RGB")))
 
 
 # ---------- shapes and surfaces
-
-def disc(c, x, y, r, color, a=1.0, blur=0.0):
-    if r > 0:
-        c.drawCircle(x, y, r, fill(color, a, blur))
-
-
-def ring(c, x, y, r, width, color, a=1.0, blur=0.0):
-    if r > 0 and width > 0:
-        c.drawCircle(x, y, r, line(color, width, a, blur=blur))
-
 
 def box(x, y, w, h):
     """A rectangle around its middle."""
@@ -511,23 +804,6 @@ class layer:
         self.c.restore()
 
 
-class window:
-    """with window(c, x, y, w, h): a slot with soft upper and lower edges, like the one of a slot machine."""
-
-    def __init__(self, c, x, y, w, h, edge=0.3):
-        self.c, self.r, self.edge = c, box(x, y, w, h), edge
-
-    def __enter__(self):
-        self.c.saveLayer(self.r)
-        self.c.clipRect(self.r)
-
-    def __exit__(self, *_):
-        e, r = self.edge, self.r
-        p = skia.Paint(Shader=down((0x00000000, 0xFF000000, 0xFF000000, 0x00000000), r.top(), r.bottom(), (0, e, 1 - e, 1)), BlendMode=skia.BlendMode.kDstIn)
-        self.c.drawRect(r, p)
-        self.c.restore()
-
-
 class cam:
     """with cam(c, zoom, x, y): the camera looks at x, y. sx, sy is where that point is on the picture."""
 
@@ -547,16 +823,17 @@ class cam:
         self.c.restore()
 
 
-class hole:
-    """with hole(c, x, y, r): only what is inside the circle is seen. An iris."""
+class iris:
+    """with iris(c, rect, r): only what is inside the rounded square is seen. Our opening: an app that opens."""
 
-    def __init__(self, c, x, y, r, inside=True):
-        self.c, self.p, self.inside = c, skia.Path(), inside
-        self.p.addCircle(x, y, max(r, 0.001))
+    def __init__(self, c, rect, r, inside=True):
+        self.c, self.inside = c, inside
+        r = max(0.0, min(r, rect.width() / 2, rect.height() / 2))
+        self.r = skia.RRect.MakeRectXY(rect, r, r)
 
     def __enter__(self):
         self.c.save()
-        self.c.clipPath(self.p, skia.ClipOp.kIntersect if self.inside else skia.ClipOp.kDifference, True)
+        self.c.clipRRect(self.r, skia.ClipOp.kIntersect if self.inside else skia.ClipOp.kDifference, True)
 
     def __exit__(self, *_):
         self.c.restore()
@@ -564,15 +841,29 @@ class hole:
 
 @lru_cache(maxsize=None)
 def picture(path, width=None):
-    """A picture from the repo, made small once and well."""
+    """A picture, made smaller or larger once and well."""
     from PIL import Image
 
-    im = Image.open(HERE.parent.parent / path).convert("RGBA")
-    if width and width < im.width:
+    im = Image.open(path).convert("RGBA")
+    if width and width != im.width:
         im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
     a = np.asarray(im).copy()
     a[..., :3] = (a[..., :3].astype(np.uint16) * a[..., 3:] // 255).astype(np.uint8)
     return skia.Image.fromarray(a, skia.kRGBA_8888_ColorType, skia.kPremul_AlphaType)
+
+
+def media(name, width=None):
+    """A finished piece of the first film: a card, a sticker, the hand, the button."""
+    return picture(HERE / f"media/{name}.webp", width)
+
+
+# The photographs of the first film, 1672 x 941, and where the white screens are in them.
+PW, PH = 1672, 941
+PHONE, LAPTOP = (645, 45, 377, 824, 38), (432, 185, 807, 495, 2)
+
+
+def photo(name, width=2508):
+    return picture(PUBLIC / f"story/{name}.jpg", width)
 
 
 SMOOTH = skia.SamplingOptions(skia.CubicResampler.Mitchell())
@@ -599,6 +890,15 @@ def image(c, im, rect, r=0.0, a=1.0, cover=True, focus=(0.5, 0.5), zoom=1.0):
     c.restore()
 
 
+def turn(rx, ry, rz):
+    """Rotation around the three axes, in degrees."""
+    a, b, g = (math.radians(v) for v in (rx, ry, rz))
+    x = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
+    y = np.array([[math.cos(b), 0, math.sin(b)], [0, 1, 0], [-math.sin(b), 0, math.cos(b)]])
+    z = np.array([[math.cos(g), -math.sin(g), 0], [math.sin(g), math.cos(g), 0], [0, 0, 1]])
+    return z @ y @ x
+
+
 def tilt(c, x, y, rx=0.0, ry=0.0, rz=0.0, far=2600.0):
     """Turns what is drawn next in space, around x, y. Use between c.save() and c.restore()."""
     r = turn(rx, ry, rz)
@@ -610,31 +910,6 @@ def tilt(c, x, y, rx=0.0, ry=0.0, rz=0.0, far=2600.0):
 
 # ---------- the pointer
 
-_ARROW = skia.Path()
-for k, (px, py) in enumerate(((0, 0), (0, 17.2), (4.1, 13.5), (6.7, 19.6), (9.6, 18.4), (7.0, 12.4), (12.4, 12.0))):
-    (_ARROW.moveTo if not k else _ARROW.lineTo)(px, py)
-_ARROW.close()
-
-
-def arrow(c, x, y, size=4.4, color=INK, edge=WHITE, press=0.0, a=1.0, rot=0.0):
-    """The pointer, its tip at x, y."""
-    if a <= 0.004:
-        return
-    c.save()
-    c.translate(x, y)
-    c.scale(size * (1 - 0.12 * press), size * (1 - 0.12 * press))
-    c.rotate(rot - 4)
-    c.save()
-    c.translate(0.5, 1.6)
-    c.drawPath(_ARROW, fill(0xFF0A1030, 0.26 * a, 1.5))
-    c.restore()
-    p = line(edge, 2.5, a)
-    c.drawPath(_ARROW, p)
-    q = fill(color, a)
-    c.drawPath(_ARROW, q)
-    r = line(color, 0.7, a)
-    c.drawPath(_ARROW, r)
-    c.restore()
 
 
 def arc(p, a, b, bend=0.18):
@@ -645,36 +920,66 @@ def arc(p, a, b, bend=0.18):
     return x - dy * k, y + dx * k
 
 
-# ---------- the end
 
-LOGO = HERE.parent / "public/mtc-logo.png"
-LOGO_WHITE = HERE.parent / "public/mtc-logo-white.png"
+
+def spring(t, t0, damp=10.5, turn_=13.0):
+    """Comes with a little swing: 0 before t0, then past 1 and back to it."""
+    u = t - t0
+    return 0.0 if u <= 0 else 1 - math.exp(-damp * u) * math.cos(turn_ * u)
+
+
+def sprite(c, im, x, y, w, rot=0.0, a=1.0, s=1.0):
+    """A cut-out picture, w wide, around its middle."""
+    if a <= 0.004 or s <= 0.004:
+        return
+    c.save()
+    c.translate(x, y)
+    if rot:
+        c.rotate(rot)
+    c.scale(s, s)
+    image(c, im, box(0, 0, w, w * im.height() / im.width()), a=a, cover=False)
+    c.restore()
+
+
+def veil(c, color, a, x0, x1, y0=0, y1=0):
+    """Light (or shade) that lies over one side of a picture, so words can stand on it."""
+    c.drawRect(skia.Rect.MakeWH(W, H), fill(WHITE, 1, shader=down([fade(color, a * v) for v in (0, 0.30, 0.78, 1, 1)], y0, y1, (0, 0.28, 0.62, 0.85, 1), x0, x1)))
+
+
+_HEART = skia.Path()
+_HEART.moveTo(0, 0.86)
+_HEART.cubicTo(-0.50, 0.50, -1.0, 0.10, -1.0, -0.34)
+_HEART.cubicTo(-1.0, -0.66, -0.76, -0.88, -0.48, -0.88)
+_HEART.cubicTo(-0.26, -0.88, -0.10, -0.76, 0, -0.58)
+_HEART.cubicTo(0.10, -0.76, 0.26, -0.88, 0.48, -0.88)
+_HEART.cubicTo(0.76, -0.88, 1.0, -0.66, 1.0, -0.34)
+_HEART.cubicTo(1.0, 0.10, 0.50, 0.50, 0, 0.86)
+_HEART.close()
+
+
+def heart(c, x, y, r, color=WHITE, a=1.0, rot=0.0):
+    c.save()
+    c.translate(x, y)
+    c.rotate(rot)
+    c.scale(r, r)
+    c.drawPath(_HEART, fill(color, a))
+    c.restore()
+
+
+def rolled(c, x, y, h, th, reach=0.80, far=5.2):
+    """Between save and restore: what is drawn around 0, 0 (h high) sits on the same wheel as the words of surf()."""
+    c.translate(x, y)
+    c.scale(h, h)
+    c.concat(skia.Matrix.MakeAll(*_wheel(th, reach, far).ravel().tolist()))
+    c.scale(1 / h, 1 / h)
+
+
+def after(l, x, size):
+    """Where the next piece of a row begins, if this line begins at x (align l)."""
+    return x + (l.g[-1].x + l.g[-1].adv - l.left) * size
 
 
 def logo(c, x, y, width, a=1.0, white=False):
     """The MTC logo: always whole, never moved about."""
-    im = picture(LOGO_WHITE if white else LOGO, 1400)
-    h = width * im.height() / im.width()
-    image(c, im, box(x, y, width, h), a=a, cover=False)
-
-
-PILL = words("mtcmarketing.co", wght=560, track=-0.015)
-
-
-def sign(c, t, off, said, x0, y0, r0, rot=(20, 30), white=False):
-    """The end of every film. At second off the ball (at x0, y0, r0) leaves its place and becomes the address; when
-    the voice has said the name, the logo stands above it and doesn't move any more."""
-    p, w = go(t, off, off + 0.42), go(t, off + 0.34, off + 0.86)
-    x, y, r = mix(x0, MX, p), mix(y0, 1130, p), mix(r0, 56, p)
-    if w < 1:
-        ball(c, x, y, r, turn(rot[0], rot[1] + 360 * p), 2.0)
-    if w > 0:
-        sheet = down((WHITE, 0xFFF1F5FF), y - r, y + r) if white else down((0xFF2E86FF, 0xFF1D4BFF), y - r, y + r)
-        card(c, box(x, y, mix(2 * r, 590, w), 2 * r), r, BLUE, a=clamp(w * 6), shader=sheet)
-        q = seg(t, off + 0.46, off + 0.84)
-        put(c, PILL, MX, y + 17, 53, BLUE if white else WHITE, fn=lambda i, g, lx: {"a": clamp((q * 1.9 - abs(lx - MX) / 230 * 0.9) * 1.2)})
-    logo(c, MX, 840 + 16 * (1 - go(t, said - 0.06, said + 0.50, out)), 640, go(t, said - 0.06, said + 0.26, soft), white)
-
-
-def ground(c, color):
-    c.drawColor(color)
+    im = picture(PUBLIC / ("mtc-logo-white.png" if white else "mtc-logo.png"), 1200)
+    image(c, im, box(x, y, width, width * im.height() / im.width()), a=a, cover=False)

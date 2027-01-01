@@ -14,8 +14,10 @@ import sys
 
 import numpy as np
 
-W, H, TILE = 270, 480, 10
-film = sys.argv[1]
+film, TILE = sys.argv[1], 10
+size = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", film], capture_output=True, text=True, check=True)
+wide = int.__gt__(*map(int, size.stdout.strip().split(",")[:2]))
+W, H = (480, 270) if wide else (270, 480)
 calm = "--calm" in sys.argv
 
 raw = subprocess.run(
