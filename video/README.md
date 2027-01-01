@@ -221,6 +221,11 @@ our own brand and never somebody else's look, never a ball or a circle as the he
 round corners, its gradient may flow), and never a pause in picture or voice. An earlier version, five films of 15
 seconds with a blue ball, is in the history of this folder and was turned down for just that.
 
+**Almost** (`films/almost.py`, 21 s, 16:9, January 2027) is the newest: clean and white, real-looking 3D things next to
+plain words. The things are see-through picture sequences from `kinetic/blender` (its README says how to make them);
+its voice comes from a described person (`voice/people.py`, then `voice/finish.py`; jobs in `voice/almost.jobs.json`).
+All movements hang on `voice/almost.words.json`, so another voice only needs a new render.
+
 They are not Remotion. A film is a Python file in `kinetic/films` with `draw(c, t)`, the whole picture at any
 moment. `kit.py` holds what they share. Words come and go like a wave runs through them (`surf`), melt into a
 blue wave and rise out of it as another word (`melt`, for two words that begin alike: same, stop), and a wave

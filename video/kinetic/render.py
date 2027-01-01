@@ -66,7 +66,7 @@ class Camera:
         d = np.abs(a[::4, ::4].astype(np.int16) - b[::4, ::4]).max(2)
         much = float((d > 24).mean())
         n = 3 if much < 0.0008 else 6 if much < 0.004 else 12 if much < 0.012 else 20 if much < 0.05 else 28
-        n = max(n, getattr(self.film, "LEAST", 0))
+        n = min(max(n, getattr(self.film, "LEAST", 0)), getattr(self.film, "MOST", 99))
         self.sum[:] = LINEAR[a] * 0.5
         self.sum += LINEAR[b] * 0.5
         for k in range(1, n):
