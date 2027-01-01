@@ -204,6 +204,39 @@ beat too (`SCORE`).
 The app's screens show what our photos of it show and nothing else. The lower part of the home screen
 is on none of them: that is why a parcel stands in front of it.
 
+## The kinetic films (`kinetic`)
+
+Five short films about MTC for social media (9:16, 1080 x 1920, 60 fps, about 15 seconds each), with a voice
+and without music. One shot each, no cuts: a blue silk ball is a full stop, then an eye, a button, a pen, a
+moon, and in the end always the address under the MTC logo. The words on the picture are the words of the
+voice, and each of them does what it says.
+
+| Film | Idea |
+| --- | --- |
+| `stop` | Scroll, scroll, scroll, stop. A stranger looks, gets curious, clicks, becomes a customer |
+| `everything` | A chat: a logo? a website? a video? Three typing dots become what the client asks for. Just us |
+| `line` | One line: a messy idea is cleaned up, gets a face, a voice, a home and the world |
+| `page` | A premium logo, a website from 2009, an empty Instagram: one look, one voice, one team |
+| `night` | It's 2 a.m., you're asleep, your website is awake. Good morning, a new customer |
+
+They are not Remotion. A film is a Python file in `kinetic/films` with `draw(c, t)`, the whole picture at any
+moment; `kit.py` holds letters, ball, shapes, pointer and the common ending. `render.py` adds up 3 to 28
+moments for every frame in linear light, which is the motion blur.
+
+```bash
+cd video/kinetic                              # needs: pip install skia-python numpy pillow fonttools uharfbuzz
+python3 -B voice.py stop                      # voice/stop.json > voice/stop.wav and the second of every word
+python3 -B render.py stop                     # out/stop.mp4, 2 to 3 minutes
+python3 -B render.py stop --sheet 2 5 0.1     # a contact sheet of seconds 2 to 5
+python3 -B render.py stop --still 3.4         # one frame in full size
+python3 -B ../scripts/pops.py out/stop.mp4 --calm   # does anything appear or vanish in one frame?
+```
+
+Every movement is tied to a word (`V("click")`), so a changed text or pause in `voice/<film>.json` moves the
+picture with it. The voice files are not in git: `voice.py` makes the same ones again (it needs the packages
+of `scripts/voice.py`). Fonts: Inter, Instrument Serif, JetBrains Mono, Cinzel, Comic Neue, Lobster, Press
+Start 2P (all OFL) and DejaVu Sans (free licence). The Leo GmbH page in `media` comes from our own recording.
+
 ## Storyboard (`src/design/story`)
 
 The promo film, designed before it was animated: ten beats in MTC's own look (white
