@@ -221,7 +221,11 @@ our own brand and never somebody else's look, never a ball or a circle as the he
 round corners, its gradient may flow), and never a pause in picture or voice. An earlier version, five films of 15
 seconds with a blue ball, is in the history of this folder and was turned down for just that.
 
-**Almost** (`films/almost.py`, 21 s, 16:9, January 2027) is the newest: clean and white, real-looking 3D things next to
+**Follow the line** (`films/follow.py`) is being made: so far the first 9 s as a sample. One glossy black line bends like
+a wire (`wire.py`) and goes from letter to letter by melting into a wave; the words float on the same wave. Its voice
+talks as one talks to a friend (`voice/friend.py`).
+
+**Almost** (`films/almost.py`, 21 s, 16:9, January 2027) was turned down (too much "almost"): clean and white, real-looking 3D things next to
 plain words. The things are see-through picture sequences from `kinetic/blender` (its README says how to make them);
 its voice comes from a described person (`voice/people.py`, then `voice/finish.py`; jobs in `voice/almost.jobs.json`).
 All movements hang on `voice/almost.words.json`, so another voice only needs a new render.
