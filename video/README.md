@@ -221,7 +221,19 @@ our own brand and never somebody else's look, never a ball or a circle as the he
 round corners, its gradient may flow), and never a pause in picture or voice. An earlier version, five films of 15
 seconds with a blue ball, is in the history of this folder and was turned down for just that.
 
-**Look twice** (`films/twice.py`, 25 s, 16:9, January 2027) is the newest: the full stop of every sentence is our blue
+**Quick test** (`films/quick.py`, 27 s, 16:9, January 2027) is the newest: one long sunny studio in 3D with four small tests
+that everybody passes, so the one who watches feels clever. `blender/shapes.py` cuts our type into outlines,
+`blender/quick.py` is the whole world with its one camera move (Blender as a Python module, Cycles on the CPU, about 3.6 s a
+picture at 1600 x 900). It is rendered once, with guessed word times (`voice/quick.story.json`):
+
+    for k in 0 1 2 3; do env/bin/python -B blender/quick.py FOLDER 1600 900 4 --frames $((k*2)) 1606 8 & done; wait
+    python3 -B blender/between.py FOLDER --check    # pairs that are too far apart: render the odd pictures there too
+    python3 -B blender/between.py FOLDER            # every picture at 60 a second, bent to the times of the real voice
+    python3 -B render.py quick                      # the words on top
+
+A new voice (`voice/take_times.py quick take.wav`) needs only the last two steps, no new 3D.
+
+**Look twice** (`films/twice.py`, 25 s, 16:9, January 2027): the full stop of every sentence is our blue
 square, and nobody sees it until the text says "you missed something. Look again." and all sentences run back through it.
 At the end it is the MTC icon. `films/silk.py` makes the warm folds inside some letters. The voice comes from Google AI Studio:
 `voice/take_times.py twice take.wav` fits its rests and writes the word times (read by hand in `voice/twice.rests.json`).

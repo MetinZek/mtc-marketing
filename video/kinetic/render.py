@@ -58,7 +58,7 @@ class Camera:
         return self.one[..., :3]
 
     def frame(self, f, shutter=SHUTTER):
-        t = f / FPS
+        t = self.film.NOW = f / FPS
         if not shutter:
             return self.moment(t).copy()
         a = self.moment(t - shutter / 2 / FPS).copy()

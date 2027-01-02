@@ -1,0 +1,15 @@
+{
+ "words": "Quick test. You can read this, even with the letters in the wrong place. Most people see a mess here. Not you. You know what happens next. And you've already found the one that's off. Nobody taught you that. You've just got the eye. So look at your own brand the same way. You already know what to change.",
+ "rests": {
+  "1": 0.70,
+  "5": 0.30,
+  "13": 1.00,
+  "19": 0.70,
+  "21": 1.25,
+  "26": 1.65,
+  "34": 0.80,
+  "38": 0.50,
+  "43": 0.80,
+  "52": 0.65
+ }
+}
