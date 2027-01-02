@@ -1,25 +1,30 @@
 """
-"Don't read this": a text that plays with the one who reads it. The words themselves are the wave.
+"Don't read this": a text that plays with the one who reads it.
 
-The rhythm is measured on a film Musab loves: a sentence rests for about 0.6 s, a change takes 1 to 1.5 s, sets off
-softly, has most of its speed in the middle and runs out for a long time; the next one begins before the last has
-come to rest, in the same direction. So it is never fast and never stands still.
+Once, at the beginning, letters change places ("read" becomes "dare"); after that the words only come and go, simply,
+each sentence in its own way, and they lie straight when they rest. The rhythm is measured on a film Musab loves: a rest
+of about 0.6 s with a slow drift, a change of 1 to 1.5 s that sets off softly and runs out for a long time.
 
-Everything hangs on the words of the voice (T[i] = when word i is said).
+Everything hangs on the words of the voice (T[i] = when word i is said). media/eye.jpg is the one photo: an eye in the
+middle of a wide picture. Without it the film uses plain coral in its place.
 """
 import math
 
 import numpy as np
 import skia
 
-from cloth import Cloth, Front, Pair, flood, hang, knock, plus, sea
-from kit import H, MX, MY, W, Voice, box, cam, clamp, ease, fade, fill, flow, go, icon, mix, seg, soft, tone
+from cloth import Cloth, sea
+from kit import H, HERE, MX, MY, W, Voice, box, cam, clamp, ease, fade, fill, flow, go, icon, mix, seg, soft, tone
 
-PAGE, TEXT, PALE, HOT, PURE = 0xFFF6F5F2, 0xFF17181B, 0xFFCDCBC6, 0xFFFF5A36, 0xFFFFFFFF
+PAGE, TEXT, PALE, PURE = 0xFFF6F5F2, 0xFF17181B, 0xFFCDCBC6, 0xFFFFFFFF
+EYE = HERE / "media/eye.jpg"
+EYE = skia.Image.open(str(EYE)) if EYE.exists() else None
+IRIS = (0.5, 0.5, 0.17)  # where the iris is in the photo (of its width and height) and how wide its radius is (of its width)
+HOT = 0xFFE2701C if EYE else 0xFFFF5A36
 V = Voice("play")
 T = [w[1] for w in V.said]
 LAST = V.said[-1][2]
-SECONDS = math.ceil((LAST + 4.05) * 30) / 30
+SECONDS = math.ceil((LAST + 3.5) * 30) / 30
 LEAST, MOST = 8, 20
 LEAD = 0.24
 Y = 612
@@ -30,335 +35,430 @@ def glide(p):
     return ease(p, 0.52, 0.0, 0.24, 1.0)
 
 
-def roll(p):
-    """For a wave that runs through a line: nearly even, so the eye can follow it."""
-    return ease(p, 0.40, 0.08, 0.46, 0.94)
-
-
 def away(p):
     return p * p * (0.35 + 0.65 * p)
-
-
-# ---------- the sentences
-
-A = Cloth("Hey, don't read this.", 184)
-B = Cloth("I said don't!", 286)
-C = Cloth("And you're still here.", 176)
-D = Cloth("Okay, fine.", 250)
-E1, E2 = Cloth("But don't look", 196), Cloth("at this word.", 196)
-F = Cloth("You looked!", 318)
-G1, G2 = Cloth("See, I never told you", 158), Cloth("what this is about.", 158)
-H1 = Cloth("No offer.", 288)
-I1 = Cloth("No big promise.", 232)
-J = Cloth("And you still stayed, just to see how it ends.", 206)
-K1, K2 = Cloth("That's what", 196), Cloth("a good brand does.", 196)
-L = Cloth("It makes people want", 176)
-M = Cloth("one more second.", 212)
-MANY = Cloth("one more second one more second one more second", 212)
-N_ = Cloth("Now, imagine", 250)
-O1, O2 = Cloth("they felt that", 190), Cloth("about yours.", 262)
-P = Cloth("mtcmarketing.co", 60, 520, -0.02)
 
 
 def swell(u):
     return math.exp(-4.1 * u) * math.cos(5.4 * u)
 
 
-def come(l, t, k, gone=None, way=1.0, out_=1.0, color=TEXT, pale=PALE, side=0.0, far=78.0, hue=None, more=None):
+def waves(t, *hits, much=20.0, long=1250.0):
+    """The line rocks when something has come into it, and lies straight again a second later."""
+    a = 0.0
+    for t0 in hits:
+        u = t - t0
+        if u > 0:
+            a += (1 - math.exp(-u / 0.16)) * math.exp(-2.3 * u)
+    return sea(t, much * min(a, 1.0), long, 0.85) if a > 0.004 else None
+
+
+# ---------- the photo
+
+def photo(x, y, s, light=1.0):
+    """The photo as a shader: the iris at x, y; s = 1 means the photo fills the picture."""
+    k = s * max(W / EYE.width(), H / EYE.height()) * 1.04
+    m = skia.Matrix().setScale(k, k).postTranslate(x - IRIS[0] * EYE.width() * k, y - IRIS[1] * EYE.height() * k)
+    sh = EYE.makeShader(skia.TileMode.kClamp, skia.TileMode.kClamp, skia.SamplingOptions(skia.FilterMode.kLinear, skia.MipmapMode.kLinear), m)
+    return sh if light == 1 else sh.makeWithColorFilter(skia.ColorFilters.Matrix([light, 0, 0, 0, 0, 0, light, 0, 0, 0, 0, 0, light, 0, 0, 0, 0, 0, 1, 0]))
+
+
+def _night():
+    """The same photo, far out of focus and dark: the ground for one quiet sentence."""
+    s = skia.Surface(W // 8, H // 8)
+    c = s.getCanvas()
+    c.scale(1 / 8, 1 / 8)
+    c.drawPaint(skia.Paint(Shader=photo(MX, MY, 1.25), ImageFilter=skia.ImageFilters.Blur(150, 150, skia.TileMode.kClamp)))
+    c.drawPaint(fill(0xFF120B07, 0.58))
+    return s.makeImageSnapshot()
+
+
+NIGHT = _night() if EYE else None
+
+
+def ink(x, y, t):
+    """What fills the two letters that change places."""
+    if EYE:
+        return photo(x, y, 0.62, 0.85)
+    return skia.GradientShader.MakeLinear([(x - 260, y - 200), (x + 260, y + 120)], [0xFFFF8A3C, HOT, 0xFFE93A5C], [0, 0.5, 1])
+
+
+# ---------- the sentences
+
+A = Cloth("Hey, don't read this.", 184)
+B = Cloth("Don't you dare!", 236)
+C = Cloth("And you're still here.", 176)
+D = Cloth("Okay, fine.", 250)
+E1, E2 = Cloth("But don't look", 196), Cloth("at this word.", 196, step=0.006)
+F = Cloth("You looked!", 318)
+F2 = Cloth("You looked!", 210)
+G1, G2 = Cloth("See, I never told you", 158), Cloth("what this is about.", 158)
+H1, I1 = Cloth("No offer.", 232), Cloth("No big promise.", 232)
+J1, J2 = Cloth("And you still stayed,", 168), Cloth("just to see how it ends.", 168)
+K1, K2 = Cloth("That's what", 196), Cloth("a good brand does.", 196)
+L = Cloth("It makes people want", 176)
+M = Cloth("one more second.", 212)
+MANY = Cloth("one more second one more second one more second", 212)
+N_ = Cloth("Now, imagine", 236)
+O1, O2 = Cloth("they felt that", 190), Cloth("about yours.", 262)
+P = Cloth("mtcmarketing.co", 60, 520, -0.02)
+
+
+def come(l, t, k, gone=None, way=1.0, out_=1.0, color=TEXT, pale=PALE, far=70.0, hue=None, more=None, step=0.040, turn=5.0):
     """Every letter with its word (word 0 of the line is word k of the voice): up from below, pale first, and a long rest.
-    gone: when the line leaves, faster than it came. way, out_ = -1: from above, to below. side: comes from the right."""
+    gone: when the line leaves, faster than it came. way, out_ = -1: from above, to below."""
     def each(j, cx):
-        u = t - (T[k + l.word[j]] - LEAD + 0.040 * l.nth(j))
+        u = t - (T[k + l.word[j]] - LEAD + step * l.nth(j))
         if u <= 0:
             return None
         s = swell(u)
-        e = dict(dy=far * s * way, rot=-6.5 * s * way, a=soft(clamp(u / 0.30)), color=tone(pale, hue(j) if hue else color, soft(clamp((u - 0.04) / 0.50))))
-        if side:
-            e.update(dy=far * 0.25 * s, dx=side * math.exp(-4.6 * u), rot=0)
+        e = dict(dy=far * s * way, rot=-turn * s * way, a=soft(clamp(u / 0.30)), color=tone(pale, hue(j) if hue else color, soft(clamp((u - 0.04) / 0.50))))
         if gone is not None:
-            v = t - gone - 0.011 * j
+            v = t - gone
             if v > 0:
-                q = away(clamp(v / 0.46))
-                e["dy"] -= 235 * q * out_
-                e["rot"] += 7 * q * out_
-                e["a"] *= 1 - soft(clamp((v - 0.10) / 0.30))
+                e["dy"] -= 190 * away(clamp(v / 0.46)) * out_
+                e["a"] *= 1 - soft(clamp((v - 0.06) / 0.30))
         if more:
-            for name, value in more(j, cx).items():
-                e[name] = e.get(name, 1 if name[0] == "s" else 0) + (value - (1 if name[0] == "s" else 0))
+            e.update(more(j, cx, e) or {})
         return e
     return each
 
 
-def spoken(l, k, much=15.0):
-    """Every word knocks on the ground when it is said."""
-    return [(T[k + w] + 0.02, sum(l.spot(w)) / 2, much) for w in range(max(l.word) + 1)]
-
-
-SLOW = round(0.50 * SECONDS) / SECONDS  # whole waves from the first picture to the last
-
-
-def calm(t, high=11.0, long=1150.0, phase=0.0):
-    return sea(t, high, long, SLOW, phase)
-
-
 # ---------- the scenes, one after the other
 
-def one(c, t):
-    """Hey, don't read this. > I said don't!"""
-    f = Front(t, T[4] - 0.62, T[6] + 0.46, MX - 900, MX + 940, roll, y=Y + (A.mid + B.mid) / 2, wide=165, fat=19, high=36)
-    ya, yb = Y, Y + (A.mid - B.mid) / 2
-    ya, yb = f.y - A.mid, f.y - B.mid
-    ground = plus(calm(t, 15), knock(t, spoken(A, 0, 17)))
-    if t < T[4] + 1.2:
-        with f.right(c):
-            A.draw(c, MX, mix(Y, ya, go(t, 0.2, T[4] - 0.3, soft)), bend=ground, squash=f.squash(MX) if f.on else None)
-    if f.p > 0:
-        v = t - T[6] + 0.06  # the head that shakes: no, no, no
-        lo, hi = B.spot(2)
+SWAP = T[4] - 0.58  # read > dare
 
-        def each(j, cx):
-            e = {}
-            if B.word[j] == 2 and v > 0:
-                u = v - 0.028 * B.nth(j)
-                if u > 0:
-                    s = math.exp(-2.0 * u) * (1 - math.exp(-u / 0.10))
-                    e = dict(dx=34 * s * math.sin(2 * math.pi * 1.9 * u), rot=9 * s * math.sin(2 * math.pi * 1.9 * u - 0.7))
-            z = t - (T[7] - 0.50) - 0.012 * j
-            if z > 0:
-                q = away(clamp(z / 0.48))
-                e["dy"], e["a"], e["rot"] = -250 * q, 1 - soft(clamp((z - 0.12) / 0.30)), e.get("rot", 0) + 6 * q
-            return e
-        with f.left(c):
-            B.draw(c, MX, yb, bend=plus(calm(t, 9), knock(t, [(T[6], (lo + hi) / 2, 20)])), squash=f.squash(MX) if f.on else None, each=each)
-    f.band(c)
+
+def one(c, t):
+    """Hey, don't read this. > Don't you dare! The d and the a jump over their neighbours."""
+    gone = T[7] - 0.44
+    if t > gone + 0.5:
+        return
+    bend = waves(t, SWAP + 0.35, SWAP + 1.05, much=17)
+    if t < SWAP:
+        A.draw(c, MX, Y)
+        return
+    # What is not needed any more leaves upwards, one letter after the other.
+
+    def old(j, cx):
+        w = A.word[j]
+        if w == 2 or (w == 1 and A.nth(j) > 0):
+            return None
+        v = t - SWAP - (0.0 if w < 2 else 0.10) - 0.022 * A.nth(j)
+        q = clamp(v / 0.52)
+        return dict(dy=-120 * away(q), a=1 - soft(clamp((v - 0.05) / 0.36)), rot=5 * away(q), dx=(-60 if w == 0 else 40 if w == 3 else -30) * soft(q))
+    A.draw(c, MX, Y, bend=bend, each=old)
+    from_ = {1: (1, 1), 2: (1, 2), 3: (1, 3), 4: (1, 4)}
+    bd = [j for j in range(B.n) if B.word[j] == 2]
+    ad = [j for j in range(A.n) if A.word[j] == 2]
+    ak = [j for j in range(A.n) if A.word[j] == 1]
+    small = A.size / B.size
+    way = {bd[0]: (ad[3], 0.0, 1.30, 330), bd[1]: (ad[2], 0.20, 1.30, 150), bd[2]: (ad[0], 0.40, 1.02, -40), bd[3]: (ad[1], 0.32, 1.02, -36)}
+    for m, (_, n) in from_.items():
+        way[m] = (ak[n], 0.0, 1.15, 0)
+
+    def new(j, cx):
+        e = dict(s=1.0)
+        if j in way:
+            a, t0, dur, high = way[j]
+            p = clamp((t - SWAP - t0) / dur)
+            g = glide(p)
+            # Up first, then across: so they never touch the letters they jump over.
+            x = (glide(clamp((p - 0.02) / 0.66)) if high > 200 else glide(clamp((p - 0.16) / 0.80))) if high > 50 else g
+            e = dict(s=mix(small, 1, g), dx=(A.cx[a] - cx) * (1 - x), dy=(A.cy[a] - B.cy[j]) * (1 - g))
+            up = math.sin(math.pi * ease(p, 0.34, 0.0, 0.36, 1.0)) if high > 50 else math.sin(math.pi * g)
+            e["dy"] -= high * up ** 1.15
+            if high > 50:
+                e["dx"] += (-150 if high > 200 else 46) * math.sin(math.pi * ease(p, 0.30, 0.0, 0.46, 1.0))  # the d swings out to the left, over the a
+                v = math.sin(2 * math.pi * g)
+                e.update(rot=-13 * v - 8 * up, sx=1 + 0.20 * up, sy=1 - 0.24 * up, melt=(0.085 * up, 6.0 * g),
+                         light=soft(clamp((t - SWAP - t0 + 0.05) / 0.40)),
+                         shader=ink(MX + cx * 0.4 + e["dx"] * 0.5, Y - 90 + e["dy"] * 0.4, t))
+        elif j == 0:
+            v = t - SWAP - 0.16
+            if v <= 0:
+                return None
+            g = glide(clamp(v / 1.0))
+            e = dict(s=mix(small, 1, g), dx=(A.cx[ak[0]] - cx) * (1 - glide(clamp((t - SWAP) / 1.15))), dy=72 * swell(v), a=soft(clamp(v / 0.3)), color=tone(PALE, TEXT, soft(clamp(v / 0.45))))
+        else:
+            k = 5 if B.word[j] == 1 else 6
+            v = t - (T[k] - 0.22 + (0.16 + 0.055 * B.nth(j) if k == 5 else 0.34))
+            if v <= 0:
+                return None
+            e.update(dy=84 * swell(v), rot=-7 * swell(v), a=soft(clamp(v / 0.3)), color=tone(PALE, TEXT, soft(clamp(v / 0.45))))
+        v = t - gone
+        if v > 0:
+            e["dy"] = e.get("dy", 0) - 190 * away(clamp(v / 0.46))
+            e["a"] = e.get("a", 1) * (1 - soft(clamp((v - 0.06) / 0.30)))
+        return e
+    order = [j for j in range(B.n) if j not in (bd[0], bd[1])]
+    y = Y + 14 * go(t, SWAP, SWAP + 1.1, soft)
+    B.draw(c, MX, y, bend=bend, each=new, only=order)
+    B.draw(c, MX, y, bend=bend, each=new, only=(bd[1], bd[0]))
 
 
 def two(c, t):
-    """And you're still here. Okay, fine. (a sigh: the rope hangs)"""
-    if T[7] - 0.4 < t < T[11] + 0.6:
-        q = go(t, T[11] - 0.62, T[11] + 0.1, away)
-        C.draw(c, MX, Y, bend=plus(calm(t, 13, 1000), knock(t, spoken(C, 7, 9)), hang(150 * q, 900)), each=come(C, t, 7, T[11] - 0.44, out_=-1.0))
+    """And you're still here. It goes up and turns pale, and Okay, fine. comes from under it."""
+    if T[7] - 0.4 < t < T[11] + 1.0:
+        q = glide(seg(t, T[11] - 0.52, T[11] + 0.42))
+        pale = soft(clamp((t - T[11] + 0.45) / 0.5))
+        off = soft(clamp((t - T[11] - 0.10) / 0.45))
+
+        def more(j, cx, e):
+            e["color"] = tone(e["color"], PALE, pale)
+            e["a"] *= 1 - off
+        C.draw(c, MX, Y - 190 * q, bend=waves(t, T[7], much=15), each=come(C, t, 7, more=more))
     if T[11] - 0.4 < t < T[13] + 0.6:
-        u = max(0.0, t - T[11] + 0.1)
-        sag = 92 * math.exp(-1.9 * u) * math.cos(4.0 * u) * soft(clamp(u / 0.22 + 0.4)) + 12
-        D.draw(c, MX, Y - 6, bend=plus(calm(t, 7), hang(sag, 620)), each=come(D, t, 11, T[13] - 0.46, way=-1.0))
+        D.draw(c, MX, Y + 6, bend=waves(t, T[11], much=20), each=come(D, t, 11, T[13] - 0.46, far=110))
+
+
+# The o of "word": the camera goes through it.
+O_ = next(j for j in range(E2.n) if E2.word[j] == 2 and E2.ch[j] == "o")
+RING = min((E2.pts[O_][a:b] for a, b in zip(E2.cuts[O_], E2.cuts[O_][1:])), key=lambda p: np.ptp(p[:, 0]))
+OX, OY = MX + (RING[:, 0].min() + RING[:, 0].max()) / 2, Y + 112 + (RING[:, 1].min() + RING[:, 1].max()) / 2
+DIVE = (T[19] - 1.22, T[19] + 0.02)
+OPENS = T[18] + 0.20  # the o opens its eye
+TURN = T[21] - 0.50  # the picture turns into the letters of the next line
 
 
 def three(c, t):
-    """But don't look at this word. One word is warm, and waves, and waves."""
-    if not T[13] - 0.4 < t < T[19] + 0.7:
+    """But don't look at this word. All of it turns pale but the one word, and we fall into its o."""
+    if not T[13] - 0.4 < t < DIVE[1] + 0.02:
         return
-    tease = go(t, T[18] - 0.05, T[19] + 0.05, soft)
-    shy = go(t, T[18] + 0.16, T[18] + 0.80, soft)
-    grow = 1 + 0.34 * tease
-    lo, hi = E2.spot(2)
-    mid = (lo + hi) / 2
-    dim = tone(TEXT, PALE, 0.88 * shy)
+    g = ease(seg(t, *DIVE), 0.62, 0.0, 0.50, 0.96)
+    shy = go(t, T[18] + 0.10, T[18] + 0.75, soft)
+    dim = tone(TEXT, PALE, 0.9 * shy)
+    z = math.exp(math.log(52) * g)
+    sx, sy = mix(OX, MX, soft(clamp(g * 1.5))), mix(OY, MY, soft(clamp(g * 1.5)))
+    with cam(c, z, OX, OY, sx, sy):
+        E1.draw(c, MX, Y - 118, bend=waves(t, T[13], much=13), each=come(E1, t, 13, color=dim))
+        E2.draw(c, MX, Y + 112, bend=waves(t, T[16], much=13), each=come(E2, t, 16, hue=lambda j: HOT if E2.word[j] == 2 and E2.ch[j] != "." else dim))
+    wake = soft(clamp((t - OPENS) / 0.42))
+    if wake <= 0:
+        return
+    hole = skia.Path()
+    hole.addPoly([skia.Point(sx + (a + MX - OX) * z, sy + (b + Y + 112 - OY) * z) for a, b in RING.tolist()], True)
+    c.save()
+    c.clipPath(hole, True)
+    w, h = np.ptp(RING[:, 0]) * z, np.ptp(RING[:, 1]) * z
+    lid = skia.Path()
+    lid.addOval(box(sx, sy, w * 2.2, h * 2.2 * wake))
+    c.clipPath(lid, True)
+    c.drawPaint(ground(sx, sy, mix_log(h * 0.60 / (IRIS[2] * W * 1.04), 1.0, g)))
+    c.restore()
 
-    def more(j, cx):
-        if E2.word[j] != 2 or E2.ch[j] == ".":
-            return {"dx": ((hi - mid) * 0.34 + 64) * tease} if E2.ch[j] == "." else {"dx": -34 * tease}
-        return dict(s=grow, dx=(cx - mid) * (grow - 1) + 48 * tease, dy=-10 * tease)
-    E1.draw(c, MX, Y - 118, bend=plus(calm(t, 9, 1100), knock(t, spoken(E1, 13, 8))), each=come(E1, t, 13, color=dim))
 
-    def ground(x):
-        y, k = calm(t, 9, 1100, 0.2)(x)
-        on = 1 / (1 + np.exp(-(x - lo + 30) / 24.0))
-        a = 2 * np.pi * (x / 430.0 - (t - T[18]) * 1.25)
-        h = (5 + 27 * tease) * soft(clamp((t - T[18] + 0.2) / 0.5))
-        return y + on * h * np.sin(a), k + on * h * np.cos(a) * 2 * np.pi / 430.0
-    E2.draw(c, MX, Y + 112, bend=ground, each=come(E2, t, 16, hue=lambda j: HOT if E2.word[j] == 2 and E2.ch[j] != "." else dim, more=more))
+def mix_log(a, b, p):
+    return math.exp(mix(math.log(a), math.log(b), p))
+
+
+def ground(x, y, s):
+    return skia.Paint(Shader=photo(x, y, s)) if EYE else fill(HOT)
 
 
 def four(c, t):
-    """You looked! The colour of the word floods the picture, and the word looks back."""
-    a, b = T[19] - 0.56, T[21] - 0.62
-    if t <= a or t >= b + 1.25:
+    """You looked!"""
+    if not T[19] - 0.4 < t < TURN + 1.3:
         return
-    edge = mix(H + 130, -170, glide(seg(t, a, a + 0.98)))
-    flood(c, HOT, edge, t, 52)
+    near = 1 + 0.045 * (t - DIVE[1])
+    c.save()
+    turn = soft(clamp((t - TURN) / 0.62))
+    if t < DIVE[1]:
+        pass  # the o is still opening under the first letters
+    elif EYE:
+        c.drawPaint(ground(MX, MY - 40 * go(t, DIVE[1], DIVE[1] + 1.2, soft), near))
+        shade = skia.GradientShader.MakeLinear([(0, 560), (0, H)], [0x00100804, 0xB0100804])
+        c.drawPaint(fill(0xFFFFFFFF, soft(clamp((t - DIVE[1]) / 0.5)), shader=shade))
+    else:
+        c.drawPaint(fill(HOT))
+    f, y = (F2, 930) if EYE else (F, Y + 32)
     u = t - T[20]
-    blink = max(math.sin(math.pi * seg(t, T[20] + 0.62, T[20] + 0.86)), math.sin(math.pi * seg(t, T[20] - 0.10, T[20] + 0.14))) ** 1.5
+    blink = 0 if EYE else max(math.sin(math.pi * seg(t, T[20] + 0.62, T[20] + 0.86)), math.sin(math.pi * seg(t, T[20] - 0.10, T[20] + 0.14))) ** 1.5
     look = flow(t, (T[20] - 0.2, -1.0), (T[20] + 0.34, -0.9), (T[20] + 0.74, 0.55), (T[20] + 1.2, 0.35), (T[20] + 2.0, 0.9))
-    ground = plus(calm(t, 12, 1000), knock(t, spoken(F, 19, 16)))
-
-    def more(j, cx):
-        return dict(sy=1 - 0.86 * blink) if j in (4, 5) else {}
-    each = come(F, t, 19, color=PURE, pale=0xFFFFB9A6, more=more, far=96)
-    near = 1 + 0.030 * max(0.0, t - T[19])
-    F.draw(c, MX, Y + 32, bend=ground, each=each, near=near)
-    for j in (4, 5):
-        e = each(j, F.cx[j])
-        if not e:
-            continue
-        h, k = ground(np.array([F.cx[j]]))
-        r = 0.072 * F.size * near
-        x, y = MX + (F.cx[j] + look * 15 + e["dx"] if "dx" in e else F.cx[j] + look * 15) * near, Y + 32 + (F.cy[j] + float(h[0]) + e["dy"] + 5) * near
-        c.save()
-        c.translate(x, y)
-        c.scale(1, max(0.06, 1 - 0.94 * blink))
-        c.drawRoundRect(skia.Rect.MakeLTRB(-r, -r * 1.12, r, r * 1.12), r * 0.92, r * 0.92, fill(PURE, e["a"]))
-        c.restore()
-    if t > b:
-        flood(c, PAGE, mix(H + 130, -170, glide(seg(t, b, b + 1.05))), t + 0.3, 52)
+    each = come(f, t, 19, TURN - 0.06, color=PURE, pale=0xFFFFD9C8, far=96, more=lambda j, cx, e: dict(sy=1 - 0.86 * blink) if j in (4, 5) else None)
+    f.draw(c, MX, y, bend=waves(t, T[19], much=16), each=each, near=1 + 0.02 * max(0, t - T[19]))
+    if not EYE:
+        for j in (4, 5):
+            e = each(j, F.cx[j])
+            if e:
+                k = 1 + 0.02 * max(0, t - T[19])
+                r = 0.072 * F.size * k
+                h, _ = (waves(t, T[19], much=16) or (lambda x: (np.zeros(1), 0)))(np.array([F.cx[j]]))
+                c.save()
+                c.translate(MX + (F.cx[j] + look * 15) * k, y + (F.cy[j] + float(h[0]) + e["dy"] + 5) * k)
+                c.scale(1, max(0.06, 1 - 0.94 * blink))
+                c.drawRoundRect(skia.Rect.MakeLTRB(-r, -r * 1.12, r, r * 1.12), r * 0.92, r * 0.92, fill(PURE, e["a"]))
+                c.restore()
+    if turn > 0:
+        c.drawPaint(fill(PAGE, turn))
+    c.restore()
 
 
 def five(c, t):
-    """See, I never told you what this is about. > No offer. > No big promise."""
+    """See, I never told you what this is about. The picture is still in the letters, and dries to ink. No offer. > No big
+    promise.: the No stays where it is."""
     if T[21] - 0.4 < t < T[30] + 0.6:
-        out_ = T[30] - 0.50
-        G1.draw(c, MX, Y - 96, bend=plus(calm(t, 10, 1200), knock(t, spoken(G1, 21, 7))), each=come(G1, t, 21, out_))
-        G2.draw(c, MX, Y + 92, bend=plus(calm(t, 10, 1200, 0.15), knock(t, spoken(G2, 26, 7))), each=come(G2, t, 26, out_ + 0.06))
-    f = Front(t, T[32] - 0.66, T[34] + 0.36, MX - 860, MX + 900, roll, y=Y + H1.mid, wide=165, fat=19, high=36)
-    if T[30] - 0.4 < t < T[34] + 0.9:
-        with f.right(c):
-            H1.draw(c, MX, Y, bend=plus(calm(t, 11, 1000), knock(t, spoken(H1, 30, 13))), each=come(H1, t, 30, far=92), squash=f.squash(MX) if f.on else None)
-    if f.p > 0 and t < T[35] + 0.6:
-        lo, hi = I1.spot(1)
-        mid = (lo + hi) / 2
-        big = math.sin(math.pi * seg(t, T[33] - 0.16, T[33] + 1.02)) ** 1.6
+        gone = T[30] - 0.50
 
-        def each(j, cx):
-            s = big * 0.42
-            e = dict(s=1 + s, dx=(cx - mid) * s, dy=14 * big) if I1.word[j] == 1 else dict(dx=(-1 if cx < mid else 1) * (hi - lo) / 2 * s)
-            v = t - (T[35] - 0.52) - 0.012 * j
-            if v > 0:
-                q = away(clamp(v / 0.48))
-                e["dy"], e["a"], e["rot"] = e.get("dy", 0) - 240 * q, 1 - soft(clamp((v - 0.12) / 0.30)), 6 * q
+        def still(k):
+            def more(j, cx, e):
+                v = t - T[k] - 0.0010 * (cx + 800) - 0.10
+                e["shader"], e["light"] = (photo(MX, MY - 60, 1.06, 0.72) if EYE else ink(MX, Y, t)), 1 - soft(clamp(v / 0.7))
+            return more
+        G1.draw(c, MX, Y - 96, bend=waves(t, T[21], much=12), each=come(G1, t, 21, gone, more=still(21)))
+        G2.draw(c, MX, Y + 92, bend=waves(t, T[26], much=12), each=come(G2, t, 26, gone + 0.05, more=still(25)))
+    if T[30] - 0.4 < t < T[35] + 0.6:
+        a = T[33] - 0.66
+        q = glide(seg(t, a, a + 1.05))
+        gone = T[35] - 0.50
+        step = H1.cx[0] - I1.cx[0]
+        bend = waves(t, T[30], T[33] - 0.1, much=15)
+
+        def old(j, cx):
+            e = come(H1, t, 30, far=90)(j, cx)
+            if e is None:
+                return None
+            e["dx"] = -step * q
+            if H1.word[j] == 1:
+                v = t - a - 0.02 * H1.nth(j)
+                if v > 0:
+                    e["dy"] -= 170 * away(clamp(v / 0.5))
+                    e["a"] *= 1 - soft(clamp((v - 0.05) / 0.32))
+            elif t > gone:
+                e["dy"] -= 190 * away(clamp((t - gone) / 0.46))
+                e["a"] *= 1 - soft(clamp((t - gone - 0.06) / 0.30))
             return e
-        with f.left(c):
-            I1.draw(c, MX, f.y - I1.mid, bend=plus(calm(t, 11, 1100), knock(t, [(T[33], mid, 12)])), each=each, squash=f.squash(MX) if f.on else None)
-    f.band(c)
+        H1.draw(c, MX, Y, bend=bend, each=old)
+        I1.draw(c, MX, Y, bend=bend, each=lambda j, cx: None if I1.word[j] == 0 else come(I1, t, 32, gone, far=90, more=lambda j, cx, e: dict(dx=step * (1 - q)))(j, cx))
 
 
-_J = [(T[k] + 0.10, sum(J.spot(k - 35)) / 2) for k in (35, 38, 41, 44)]
-GO = T[45] - 0.60  # the long wave runs out of the picture, and the next words come after it
+DARK = (T[35] - 0.62, T[45] - 0.62)
 
 
 def six(c, t):
-    """And you still stayed, just to see how it ends. One long wave, the eye rides along."""
-    if not T[35] - 0.4 < t < GO + 1.1:
+    """And you still stayed, just to see how it ends. It gets dark and quiet, one word after the other."""
+    a, b = DARK
+    if not a < t < b + 0.8:
         return
-    x = flow(t, (T[35] - 0.5, _J[0][1] + 470), (_J[0][0] + 0.15, _J[0][1] + 590), _J[1], _J[2], (_J[3][0] + 0.05, _J[3][1] - 260), (GO + 0.1, _J[3][1] - 90))
-    x += 2300 * away(seg(t, GO - 0.05, GO + 0.85))
-    grow = soft(clamp((t - T[35] + 0.5) / 0.9))
-    J.draw(c, MX - x, Y, bend=plus(sea(t, 88 * (0.35 + 0.65 * grow), 1750, 0.30, 0.0, 0.10)), each=come(J, t, 35, far=96))
+    on = soft(clamp((t - a) / 0.7)) * (1 - soft(clamp((t - b) / 0.7)))
+    if NIGHT:
+        k = 1.06 + 0.03 * (t - a)
+        x = 26 * math.sin(0.5 * (t - a))
+        c.drawImageRect(NIGHT, skia.Rect.MakeXYWH(MX - MX * k + x, MY - MY * k, W * k, H * k), skia.SamplingOptions(skia.CubicResampler.Mitchell()), fill(0xFFFFFFFF, on))
+    else:
+        c.drawPaint(fill(TEXT, on))
+    near = 1 + 0.028 * (t - a)
+    with cam(c, near, MX, MY):
+        for l, k, y in ((J1, 35, Y - 104), (J2, 39, Y + 100)):
+            l.draw(c, MX, y, each=come(l, t, k, b - 0.04, color=PURE, pale=0xFF6B635C, far=34, step=0.022, turn=0))
 
 
 def seven(c, t):
-    """That's what a good brand does. It makes people want > one more second."""
-    if T[45] - 0.4 < t < T[51] + 0.6:
-        out_ = T[51] - 0.50
-        K1.draw(c, MX, Y - 112, bend=plus(calm(t, 10, 1100), knock(t, spoken(K1, 45, 7))), each=come(K1, t, 45, out_, side=620))
-        K2.draw(c, MX, Y + 112, bend=plus(calm(t, 10, 1100, 0.15), knock(t, spoken(K2, 47, 7))), each=come(K2, t, 47, out_ + 0.06, side=620))
-    f = Front(t, T[55] - 0.44, T[57] + 0.46, MX - 920, MX + 920, roll, y=Y + L.mid, wide=165, fat=18, high=34)
-    if T[51] - 0.4 < t < T[57] + 0.9:
-        with f.right(c):
-            L.draw(c, MX, Y, bend=plus(calm(t, 12, 1100), knock(t, spoken(L, 51, 8))), each=come(L, t, 51), squash=f.squash(MX) if f.on else None)
-    # The second that one wants again and again: it multiplies until the whole picture is a sea of it.
-    g = Front(t, T[58] - 0.58, T[59] + 0.42, MX - 900, MX + 920, roll, y=f.y, wide=165, fat=19, high=36)
-    if f.p > 0 and t < T[59] + 0.9:
-        y = f.y - M.mid
-        for r in (3, -3, 2, -2, 1, -1):
-            k = abs(r) - 1
-            on = glide(seg(t, T[57] - 0.10 + 0.09 * k, T[57] + 0.92 + 0.09 * k)) * (1 - glide(seg(t, T[58] - 0.66 - 0.05 * k, T[58] + 0.16 - 0.05 * k)))
-            if on <= 0.002:
-                continue
-            row = sea(t, 24 * on + 6, 1250, 0.55, 0.13 * r, 0.25)
-            h = 0.12 + 0.88 * on
-            MANY.draw(c, MX + (230 if r % 2 else -60) * (1 if r > 0 else -1) - 60 * (t - T[57]), y + 196 * r * on,
-                      bend=row, squash=lambda x, h=h: (h, 0.0), color=tone(PAGE, (0, 0xFFBDBBB6, 0xFFD3D1CC, 0xFFE4E2DD)[abs(r)], soft(clamp(on * 1.6))))
-        swing = plus(calm(t, 12, 1100), knock(t, [(T[57], sum(M.spot(2)) / 2, 13)]), sea(t, 15 * go(t, T[57], T[57] + 0.8, soft) * (1 - go(t, T[58] - 0.6, T[58], soft)), 1250, 0.55, 0.0, 0.25))
-        with f.left(c), g.right(c):
-            M.draw(c, MX, y, bend=swing, squash=(g if g.on else f).squash(MX) if f.on or g.on else None)
-    f.band(c)
-    if g.p > 0 and t < T[63] + 0.6:
+    """That's what a good brand does. Wide apart at first, and they draw together."""
+    if not T[45] - 0.5 < t < T[51] + 0.6:
+        return
+    gone = T[51] - 0.50
+    for l, k, y in ((K1, 45, Y - 112), (K2, 47, Y + 112)):
+        u = t - T[k] + 0.34
+        wide = 0.22 * math.exp(-2.6 * max(0.0, u))
+
         def each(j, cx):
-            v = t - (T[63] - 0.46) - 0.010 * j
-            q = away(clamp(v / 0.48)) if v > 0 else 0
-            return dict(dy=-210 * q, a=1 - soft(clamp((v - 0.10) / 0.30)), rot=5 * q)
-        up = glide(seg(t, T[60] - 0.50, T[60] + 0.55))
-        with g.left(c):
-            N_.draw(c, MX, g.y - N_.mid - 142 * up, bend=plus(calm(t, 12, 1100), knock(t, spoken(N_, 58, 12))), each=each, squash=g.squash(MX) if g.on else None)
-    g.band(c)
-
-
-SIDE, HIGH = 268, 498  # the icon and its middle
-LENS = 2 * 160 * 1.12  # how long the short wave is when its two halves have met
-SHUT = (LAST - 0.04, LAST + 0.78)  # the last words are drawn together
-OPEN = (SECONDS - 1.10, SECONDS - 0.03)
+            v = t - (T[k + l.word[j]] - 0.30 + 0.018 * l.nth(j))
+            if v <= 0:
+                return None
+            e = dict(dx=cx * wide, a=soft(clamp(v / 0.42)), color=tone(PALE, TEXT, soft(clamp((v - 0.05) / 0.55))))
+            if t > gone:
+                e["dy"], e["a"] = -190 * away(clamp((t - gone) / 0.46)), e["a"] * (1 - soft(clamp((t - gone - 0.06) / 0.30)))
+            return e
+        l.draw(c, MX, y, each=each)
 
 
 def eight(c, t):
-    """They felt that about yours. The words are drawn together into one short wave, and that is us."""
-    if T[60] - 0.4 < t < SHUT[1]:
-        up = go(t, LAST - 0.34, LAST + 0.50, glide)
-        O1.draw(c, MX, Y + 116 - 246 * glide(seg(t, T[63] - 0.50, T[63] + 0.55)) - 30 * up, bend=plus(calm(t, 10, 1100), knock(t, spoken(O1, 60, 8))), each=come(O1, t, 60, LAST - 0.32))
-        y = mix(Y + 122, HIGH - O2.mid, up)
-        p = Pair(t, *SHUT, O2.width / 2 + 210, 0, lambda p: ease(p, 0.50, 0.0, 0.62, 0.90), MX, y + O2.mid, wide=160, fat=19, fade=(0.0, 0.0))
-        with p.inside(c):
-            O2.draw(c, MX, y, bend=plus(calm(t, 11 * (1 - p.p), 1100, 0.1), knock(t, spoken(O2, 63, 13))), each=come(O2, t, 63, far=92), squash=p.squash(MX) if p.on else None)
-        if p.on:
-            p.band(c)
-    if SHUT[1] <= t <= OPEN[0]:
-        sign(c, t)
-    if t > OPEN[0]:
-        p = Pair(t, *OPEN, 0, A.width / 2 + 230, lambda p: ease(p, 0.26, 0.20, 0.30, 1.0), MX, mix(HIGH, Y + A.mid, go(t, OPEN[0], OPEN[0] + 0.7, soft)), wide=160, fat=19, grow=(0.0, 0.0), fade=(0.0, 0.16))
-        with p.inside(c):
-            A.draw(c, MX, p.y - A.mid, bend=calm(t, 15), squash=p.squash(MX))
-        p.band(c)
+    """It makes people want one more second. And one more. And one more."""
+    if T[51] - 0.4 < t < T[55] + 1.0:
+        q = glide(seg(t, T[55] - 0.46, T[55] + 0.46))
+        pale, off = soft(clamp((t - T[55] + 0.40) / 0.45)), soft(clamp((t - T[55] - 0.06) / 0.42))
+
+        def more(j, cx, e):
+            e["color"] = tone(e["color"], PALE, pale)
+            e["a"] *= 1 - off
+        L.draw(c, MX, Y - 190 * q, bend=waves(t, T[51], much=13), each=come(L, t, 51, more=more))
+    gone = T[58] - 0.52
+    if T[55] - 0.4 < t < T[58] + 0.7:
+        for r in (3, -3, 2, -2, 1, -1):
+            k = abs(r) - 1
+            on = glide(seg(t, T[57] - 0.12 + 0.10 * k, T[57] + 0.96 + 0.10 * k))
+            a = on * (1 - soft(clamp((t - gone + 0.06 + 0.03 * k) / 0.36)))
+            if a <= 0.004:
+                continue
+            side = 1 if r % 2 else -1
+            MANY.draw(c, MX + side * (250 - 120 * (t - T[57])), Y + 200 * r * on - 190 * away(seg(t, gone, gone + 0.46)),
+                      color=(0, 0xFFC2C0BB, 0xFFD6D4CF, 0xFFE6E4DF)[abs(r)], a=soft(clamp(a * 1.5)))
+        M.draw(c, MX, Y, bend=waves(t, T[55], much=14), each=come(M, t, 55, gone, far=100))
 
 
-def sign(c, t):
-    """The short wave opens into the MTC icon, and closes into a wave again."""
-    a = ease(seg(t, SHUT[1], SHUT[1] + 0.95), 0.22, 0.24, 0.16, 1.0)
-    z = ease(seg(t, OPEN[0] - 0.62, OPEN[0]), 0.55, 0.0, 0.80, 0.72)
-    k = a * (1 - z)
-    u = t - SHUT[1]
-    bounce = 1 + 0.045 * math.exp(-4.0 * max(0, u - 0.25)) * math.sin(8.0 * max(0, u - 0.25)) + 0.028 * max(0.0, u)
-    w, h = mix(LENS, SIDE * bounce, k), mix(38, SIDE * bounce, k ** 1.15)
-    r = min(h / 2, mix(15, 0.27 * SIDE, k))
-    rect = box(MX, HIGH, w, h)
-    ink = 1 - soft(clamp((k - 0.17) / 0.34))
-    if k > 0.17:
-        icon(c, MX, HIGH, SIDE * bounce, t, rect=rect, r=r, mark=soft(clamp((k - 0.40) / 0.45)), shadow=0.5 * k)
-    if ink > 0.001:
-        # From the pointed shape of the wave to the round corners of the icon.
-        u_ = np.linspace(-1, 1, 161)
-        d = np.maximum(np.abs(u_) * w / 2 - (w / 2 - r), 0) / max(r, 1e-6)
-        full = h / 2 - r + np.sqrt(np.maximum(1 - d * d, 0)) * r
-        q = soft(clamp(k / 0.16))
-        f = h / 2 * np.maximum(1 - u_**2, 0) ** 0.85 * (1 - q) + full * q
-        path = skia.Path()
-        path.addPoly([skia.Point(MX + a_ * w / 2, HIGH + b_) for a_, b_ in zip(u_.tolist(), (-f).tolist())] +
-                     [skia.Point(MX + a_ * w / 2, HIGH + b_) for a_, b_ in zip(u_[::-1].tolist(), f[::-1].tolist())], True)
-        c.drawPath(path, fill(TEXT, ink))
+SIDE, HIGH = 268, 498  # the icon and its middle
+OUT = LAST + 0.34  # the last words leave, the icon comes
+BACK = SECONDS - 1.20  # and the first sentence comes again
 
-    def each(j, cx):
-        v = t - (SHUT[1] + 0.30 + 0.030 * j)
-        if v <= 0:
-            return None
-        o = t - (OPEN[0] - 0.56) - 0.012 * j
-        q = away(clamp(o / 0.42)) if o > 0 else 0
-        return dict(dy=46 * swell(v) - 70 * q, a=soft(clamp(v / 0.3)) * (1 - soft(clamp((o - 0.05) / 0.28))), rot=-5 * swell(v))
-    P.draw(c, MX, HIGH + 272 + 5 * max(0, u), bend=sea(t, 5.5, 520, SLOW * 1.0, 0.0), each=each)
+
+def nine(c, t):
+    """Now, imagine they felt that about yours. Line after line climbs up."""
+    if not T[58] - 0.4 < t < OUT + 0.8:
+        return
+    a = glide(seg(t, T[60] - 0.50, T[60] + 0.50))
+    b = glide(seg(t, T[63] - 0.52, T[63] + 0.52))
+    end = lambda k: OUT + 0.05 * k
+    pale = lambda p: (lambda j, cx, e: e.update(color=tone(e["color"], PALE, p)))
+    N_.draw(c, MX, Y - 130 * a - 190 * b, bend=waves(t, T[58], much=18), each=come(N_, t, 58, T[63] - 0.34, far=90, more=pale(b)))
+    O1.draw(c, MX, Y + 100 - 214 * b, bend=waves(t, T[60], much=13), each=come(O1, t, 60, end(0), more=pale(0.75 * b)))
+    O2.draw(c, MX, Y + 132, bend=waves(t, T[63], much=16), each=come(O2, t, 63, end(1), far=90))
+
+
+def ten(c, t):
+    """The MTC icon, whole, and where to find us. Then the first sentence again."""
+    u, v = t - OUT - 0.27, t - BACK
+    if u > 0 and v < 0.7:
+        g = math.exp(-5.2 * u) * math.cos(6.0 * u)
+        up = away(clamp(v / 0.5)) if v > 0 else 0
+        a = soft(clamp(u / 0.26)) * (1 - soft(clamp((v - 0.06) / 0.32)))
+        icon(c, MX, HIGH + 120 * g - 200 * up, SIDE * (1 - 0.22 * g + 0.02 * u), t, a=a, shadow=0.5 * a)
+
+        def each(j, cx):
+            w = u - 0.22 - 0.022 * j
+            if w <= 0:
+                return None
+            return dict(dy=44 * swell(w) - 200 * (away(clamp((v - 0.03) / 0.5)) if v > 0.03 else 0), a=soft(clamp(w / 0.3)) * (1 - soft(clamp((v - 0.06) / 0.32))))
+        P.draw(c, MX, HIGH + 268 + 5 * u, each=each)
+    if v > 0.05:
+        def each(j, cx):
+            w = v - 0.10 - 0.016 * j
+            if w <= 0:
+                return None
+            still = 1 - soft(clamp((v - 0.75) / 0.45))  # exactly the first picture at the very end
+            return dict(dy=90 * swell(w) * still, rot=-5 * swell(w) * still, a=soft(clamp(w / 0.3)), color=tone(PALE, TEXT, soft(clamp((w - 0.04) / 0.45))))
+        A.draw(c, MX, Y, each=each)
 
 
 def draw(c, t):
     c.clear(PAGE)
-    # The camera never rests: it comes nearer, goes back a little, and is where it began when the film begins again.
-    near = flow(t, (0, 1.0), (T[4], 1.035), (T[7] + 0.3, 1.0), (T[10], 1.05), (T[12], 1.02), (T[18], 1.05), (T[19] + 0.4, 1.0), (T[24], 1.02), (T[29], 1.06),
-                (T[31], 1.0), (T[34], 1.045), (T[35] + 0.2, 1.0), (T[44], 1.02), (T[46], 1.0), (T[50], 1.05), (T[53], 1.01), (T[56], 1.05), (T[57] + 0.5, 1.02), (T[59], 1.0), (T[62], 1.03),
-                (T[64], 1.045), (LAST + 1.0, 1.0), (SECONDS, 1.0))
+    # The camera never rests: it comes nearer while a sentence is read and is a little further away for the next one.
+    near = flow(t, (0, 1.0), (SWAP, 1.030), (T[6], 1.055), (T[7] + 0.3, 1.0), (T[11] - 0.4, 1.045), (T[12] + 0.5, 1.07), (T[13] + 0.2, 1.0), (T[18] + 0.3, 1.045), (DIVE[0] + 0.3, 1.05), (DIVE[1], 1.0),
+                (T[21], 1.0), (T[29] + 0.3, 1.06), (T[30] + 0.3, 1.01), (T[34], 1.065), (T[35] + 0.2, 1.0), (T[45] - 0.2, 1.0), (T[50] + 0.2, 1.05), (T[51] + 0.3, 1.0), (T[55], 1.03), (T[57] + 0.9, 1.065), (T[58] + 0.3, 1.0),
+                (T[62], 1.035), (LAST + 0.2, 1.06), (OUT + 0.6, 1.0), (BACK, 1.035), (SECONDS, 1.0))
     with cam(c, near, MX, MY):
-        one(c, t) if t < T[7] + 0.6 else None
+        one(c, t)
         two(c, t)
-        three(c, t)
-        six(c, t)
-        if t > T[45] - 0.5:
-            seven(c, t)
+        if t < DIVE[0] + 0.3:
+            three(c, t)
+    if t >= DIVE[0] + 0.3:
+        with cam(c, near, MX, MY):
+            three(c, t)
+    four(c, t)
+    six(c, t)
+    with cam(c, near, MX, MY):
+        five(c, t)
+        seven(c, t)
         eight(c, t)
-        if t < T[30] + 0.6 and t > T[19] - 0.7:
-            four(c, t)
-        if T[21] - 0.5 < t < T[35] + 0.6:
-            five(c, t)
+        nine(c, t)
+        ten(c, t)

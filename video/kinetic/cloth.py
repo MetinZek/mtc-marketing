@@ -18,7 +18,7 @@ from kit import clamp, fill, fontline, soft
 STEP = 0.030  # em between two points of an outline
 
 
-def _outline(path):
+def _outline(path, step=STEP):
     """The contours of a letter as dense rings of points, in em."""
     rings, now = [], []
     it = skia.Path.Iter(path, True)
@@ -36,7 +36,7 @@ def _outline(path):
         else:
             q = np.array(p)
             long = np.hypot(*np.diff(q, axis=0).T).sum()
-            n = max(1, int(math.ceil(long / STEP)))
+            n = max(1, int(math.ceil(long / step)))
             u = (np.arange(1, n + 1) / n)[:, None]
             if verb == skia.Path.kLine_Verb:
                 e = q[0] + (q[1] - q[0]) * u
@@ -52,7 +52,7 @@ _RINGS = {}
 
 
 class Cloth:
-    def __init__(self, text, size, wght=560, track=-0.04):
+    def __init__(self, text, size, wght=560, track=-0.04, step=STEP):
         self.text, self.size = text, size
         self.l = l = fontline(text, wght, track)
         self.width = l.width * size
@@ -63,9 +63,9 @@ class Cloth:
             if g.ch == " ":
                 k += 1
                 continue
-            key = id(g.path)
+            key = (id(g.path), step)
             if key not in _RINGS:
-                _RINGS[key] = (_outline(g.path), g.path)
+                _RINGS[key] = (_outline(g.path, step), g.path)
             rings = _RINGS[key][0]
             if not rings:
                 continue
@@ -87,7 +87,8 @@ class Cloth:
         return sum(1 for m in range(j) if self.word[m] == self.word[j])
 
     def draw(self, c, x, y, bend=None, each=None, squash=None, color=0xFF17181B, a=1.0, upright=0.0, only=None, near=1.0):
-        """each(j, cx) -> None (not there) or dict(dx, dy, s, sx, sy, rot, a, color) for one letter.
+        """each(j, cx) -> None (not there) or dict(dx, dy, s, sx, sy, rot, a, color) for one letter; melt=(how high, phase):
+        the letter itself bends like a small flag; shader, light: what fills it, and how much of that is seen.
         squash(x) -> (how high, height of the band there). upright: 1 = letters keep standing straight on a slope."""
         for j in range(self.n):
             if only is not None and j not in only:
@@ -97,6 +98,10 @@ class Cloth:
                 continue
             p = self.pts[j]
             cx, cy = self.cx[j], e.get("cy", self.cy[j])
+            if "melt" in e and e["melt"][0]:
+                m, ph = e["melt"]
+                v = (p[:, 0] - cx) / self.size
+                p = np.stack([p[:, 0], p[:, 1] + m * self.size * np.sin(2 * np.pi * 1.05 * v + ph)], 1)
             sx, sy, rot = e.get("s", 1) * e.get("sx", 1), e.get("s", 1) * e.get("sy", 1), e.get("rot", 0)
             if sx != 1 or sy != 1 or rot:
                 q = (p - [cx, cy]) * [sx, sy]
@@ -120,7 +125,11 @@ class Cloth:
             pl = [skia.Point(*q) for q in p.tolist()]
             for m in range(len(cut) - 1):
                 path.addPoly(pl[cut[m] : cut[m + 1]], True)
-            c.drawPath(path, fill(e.get("color", color), e.get("a", 1) * a))
+            light = e.get("light", 1) if e.get("shader") is not None else 0
+            if light < 0.999:
+                c.drawPath(path, fill(e.get("color", color), e.get("a", 1) * a))
+            if light > 0.001:
+                c.drawPath(path, fill(0xFFFFFFFF, e.get("a", 1) * a * light, shader=e["shader"]))
 
 
 # ---------- grounds
