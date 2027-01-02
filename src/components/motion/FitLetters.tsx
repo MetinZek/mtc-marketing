@@ -214,10 +214,10 @@ export function FitNow({ of, maxWide, maxNarrow, narrowLines = 0 }: FitOptions &
 }
 
 type WeightOptions = {
-  /** Letter weight at rest and right under the pointer. */
+  /** Letter weight at rest and right under the point. */
   rest?: number;
   near?: number;
-  /** How far the pointer's pull reaches, in multiples of the font size. */
+  /** How far the point's pull reaches, in multiples of the font size. */
   reach?: number;
 };
 
@@ -231,20 +231,97 @@ type WeightOptions = {
  */
 const STEP = 25;
 
+type Point = { x: number; y: number };
+/** Where the letters' centres lie, within the text box. */
+type Span = { left: number; right: number; top: number; bottom: number };
+/** The point the letters thin toward, in the text box's own coordinates,
+ * or null for none. Gets the text box (in the viewport), the letters' span
+ * and how far the pull reaches, in px. */
+type Locate = (box: DOMRect, span: Span, pull: number) => Point | null;
+
+/**
+ * What the pointer effect (useLetterWeights) and the wave (useLetterWave)
+ * share: the letters (`.fit-char` inside `text`), where each one sits in
+ * the text, and their weights on Inter's weight axis, which drop toward
+ * `near` close to a point and stay at `rest` out of its reach.
+ *
+ * The letters keep their widths (useFitLetters), so where each one sits is
+ * measured once and again only when the fit changes or the real font
+ * arrives; a frame reads the text's box alone and writes only the weights
+ * that changed, in steps of STEP.
+ */
+function letterWeights(text: HTMLElement, size: RefObject<number>, rest: number, near: number, reach: number) {
+  const chars = Array.from(text.querySelectorAll<HTMLElement>(".fit-char"));
+  const weights = chars.map(() => rest);
+
+  // Each letter's centre within the text box, without the intro's lift
+  // (its own translate), where they lie together, and the fit they were
+  // measured at.
+  let centres: Point[] = [];
+  const span: Span = { left: 0, right: 0, top: 0, bottom: 0 };
+  let measuredAt = { size: -1, width: -1 };
+  const measure = (box: DOMRect) => {
+    centres = chars.map((c) => {
+      const r = c.getBoundingClientRect();
+      const lift = getComputedStyle(c).transform;
+      const m = lift && lift !== "none" ? new DOMMatrixReadOnly(lift) : null;
+      return { x: r.left + r.width / 2 - (m?.e ?? 0) - box.left, y: r.top + r.height / 2 - (m?.f ?? 0) - box.top };
+    });
+    span.left = Math.min(...centres.map((c) => c.x));
+    span.right = Math.max(...centres.map((c) => c.x));
+    span.top = Math.min(...centres.map((c) => c.y));
+    span.bottom = Math.max(...centres.map((c) => c.y));
+    measuredAt = { size: size.current, width: box.width };
+  };
+  // The real font changes every letter's width, even where the fit doesn't change size.
+  document.fonts?.ready
+    .then(() => {
+      measuredAt = { size: -1, width: -1 };
+    })
+    .catch(() => {});
+
+  return {
+    count: chars.length,
+    /**
+     * One frame: every weight moves `ease` of the way (1: all of it) to
+     * where the point from `locate` pulls it. True while any letter is
+     * still on its way.
+     */
+    frame(locate: Locate, ease: number) {
+      const box = text.getBoundingClientRect();
+      if (measuredAt.size !== size.current || Math.abs(measuredAt.width - box.width) > 0.5) measure(box);
+      const pull = (size.current || 100) * reach;
+      const point = locate(box, span, pull);
+      let busy = false;
+      chars.forEach((char, i) => {
+        const c = centres[i]!;
+        const t = point ? Math.max(0, 1 - Math.hypot(point.x - c.x, point.y - c.y) / pull) : 0;
+        const target = rest - (rest - near) * t * t * (3 - 2 * t);
+        let weight = weights[i]! + (target - weights[i]!) * ease;
+        if (Math.abs(target - weight) < 0.6) weight = target;
+        else busy = true;
+        weights[i] = weight;
+        const stepped = Math.round(weight / STEP) * STEP;
+        const value = stepped === rest ? "" : String(stepped);
+        if (char.style.fontWeight !== value) char.style.fontWeight = value;
+      });
+      return busy;
+    },
+    /** Every letter back to the weight its CSS gives it. */
+    release() {
+      chars.forEach((c) => c.style.removeProperty("font-weight"));
+    },
+  };
+}
+
 /**
  * Letters (`.fit-char` inside `text`) thin out near the pointer while it
- * is over `area` and fill back in as it moves on, on Inter's weight axis;
- * they settle back when it leaves.
+ * is over `area` and fill back in as it moves on; they settle back when it
+ * leaves. The footer's sign-off.
  *
  * With a mouse or trackpad only: on touch screens, and with reduced
- * motion, the letters keep their weight. (A drift that played the effect
- * by itself on phones restyled the headline on every frame, which cost
- * more than anything else on the page there and fought the scroll.)
- *
- * The letters keep their widths (useFitLetters), so where each one sits in
- * the text is measured once and again only when the fit changes; a frame
- * reads the text's box alone, writes only the weights that changed (in
- * steps of STEP), and the loop stops whenever nothing is moving.
+ * motion, the letters keep their weight. The loop stops whenever nothing
+ * is moving.
  */
 export function useLetterWeights(
   area: RefObject<HTMLElement | null>,
@@ -256,53 +333,16 @@ export function useLetterWeights(
     const areaEl = area.current;
     const textEl = text.current;
     if (!areaEl || !textEl || motionDisabled() || !window.matchMedia(FINE_POINTER).matches) return;
-    const chars = Array.from(textEl.querySelectorAll<HTMLElement>(".fit-char"));
-    if (chars.length === 0) return;
+    const letters = letterWeights(textEl, size, rest, near, reach);
+    if (letters.count === 0) return;
 
-    const weights = chars.map(() => rest);
-    const point = { x: 0, y: 0, active: false };
+    const pointer = { x: 0, y: 0, active: false };
+    const locate: Locate = (box) => (pointer.active ? { x: pointer.x - box.left, y: pointer.y - box.top } : null);
     let frame = 0;
     let running = false;
 
-    // Each letter's centre within the text box, without the intro's lift
-    // (its own translate), and the fit it was measured at.
-    let centres: { x: number; y: number }[] = [];
-    let measuredAt = { size: -1, width: -1 };
-    const measure = (box: DOMRect) => {
-      centres = chars.map((c) => {
-        const r = c.getBoundingClientRect();
-        const lift = getComputedStyle(c).transform;
-        const m = lift && lift !== "none" ? new DOMMatrixReadOnly(lift) : null;
-        return { x: r.left + r.width / 2 - (m?.e ?? 0) - box.left, y: r.top + r.height / 2 - (m?.f ?? 0) - box.top };
-      });
-      measuredAt = { size: size.current, width: box.width };
-    };
-    // The real font changes every letter's width, even where the fit doesn't change size.
-    document.fonts?.ready
-      .then(() => {
-        measuredAt = { size: -1, width: -1 };
-      })
-      .catch(() => {});
-
     const step = () => {
-      const box = textEl.getBoundingClientRect();
-      if (measuredAt.size !== size.current || Math.abs(measuredAt.width - box.width) > 0.5) measure(box);
-      const pull = (size.current || 100) * reach;
-      let busy = false;
-      chars.forEach((char, i) => {
-        const c = centres[i]!;
-        const distance = Math.hypot(point.x - (box.left + c.x), point.y - (box.top + c.y));
-        const t = point.active ? Math.max(0, 1 - distance / pull) : 0;
-        const target = rest - (rest - near) * t * t * (3 - 2 * t);
-        let weight = weights[i]! + (target - weights[i]!) * 0.16;
-        if (Math.abs(target - weight) < 0.6) weight = target;
-        else busy = true;
-        weights[i] = weight;
-        const stepped = Math.round(weight / STEP) * STEP;
-        const value = stepped === rest ? "" : String(stepped);
-        if (char.style.fontWeight !== value) char.style.fontWeight = value;
-      });
-      if (busy) frame = requestAnimationFrame(step);
+      if (letters.frame(locate, 0.16)) frame = requestAnimationFrame(step);
       else running = false;
     };
     const kick = () => {
@@ -312,17 +352,17 @@ export function useLetterWeights(
     };
 
     const onMove = (e: PointerEvent) => {
-      point.x = e.clientX;
-      point.y = e.clientY;
-      point.active = true;
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointer.active = true;
       kick();
     };
     const onLeave = () => {
-      point.active = false;
+      pointer.active = false;
       kick();
     };
     // The page can scroll under a resting pointer.
-    const onScroll = () => point.active && kick();
+    const onScroll = () => pointer.active && kick();
     const onVisibility = () => document.hidden && onLeave();
     areaEl.addEventListener("pointermove", onMove, { passive: true });
     areaEl.addEventListener("pointerleave", onLeave);
@@ -337,7 +377,123 @@ export function useLetterWeights(
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("blur", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);
-      chars.forEach((c) => c.style.removeProperty("font-weight"));
+      letters.release();
     };
   }, [area, text, size, rest, near, reach]);
+}
+
+type WaveOptions = WeightOptions & {
+  /** Seconds the wave takes to cross the text. */
+  pass?: number;
+  /** Seconds at rest between passes. */
+  pause?: number;
+  /** Seconds before the first pass, so the headline's intro plays first. */
+  delay?: number;
+};
+
+/**
+ * Letters (`.fit-char` inside `text`) thin out in a wave that plays by
+ * itself: a point crosses the text at an even pace, from the start of its
+ * first line to the end of its last, and the letters near it thin out and
+ * fill back in behind it; after a short rest at full weight it comes back
+ * the same way, and so on. The hero's headline. Nothing follows the
+ * pointer.
+ *
+ * Kept light:
+ * - frames run only during a pass, and only while the text is on screen
+ *   (a hidden tab gets none); between passes a timer waits;
+ * - frames at least 12 ms apart, so screens faster than 60 Hz (120 Hz and
+ *   up) only draw it on about every other frame;
+ * - each weight follows the point directly, so every letter is back at
+ *   rest the moment a pass ends.
+ *
+ * With a mouse or trackpad (computers) only: on touch screens, and with
+ * reduced motion, the letters keep their weight. (A drift that played the
+ * effect by itself on phones, before the letters kept their widths and
+ * their weights went in steps, restyled the headline on every frame: it
+ * cost more than anything else on the page there and fought the scroll.)
+ */
+export function useLetterWave(
+  text: RefObject<HTMLElement | null>,
+  size: RefObject<number>,
+  { rest = 900, near = 200, reach = 2.4, pass = 3.2, pause = 0.8, delay = 2 }: WaveOptions = {},
+) {
+  useEffect(() => {
+    const textEl = text.current;
+    if (!textEl || motionDisabled() || !window.matchMedia(FINE_POINTER).matches) return;
+    const letters = letterWeights(textEl, size, rest, near, reach);
+    if (letters.count === 0) return;
+
+    let passes = 0;
+    /** Seconds into the pass; -1 between passes. */
+    let into = -1;
+    /** The last frame's time; 0 before the first frame of a run. */
+    let last = 0;
+    let frame = 0;
+    let timer = 0;
+
+    // A pass starts and ends a whole reach away from the nearest letter,
+    // so every letter is at rest at both ends; the way back retraces it.
+    const locate: Locate = (_box, span, pull) => {
+      if (into < 0) return null;
+      const along = Math.min(into / pass, 1);
+      const k = passes % 2 === 0 ? along : 1 - along;
+      return {
+        x: span.left - pull + (span.right - span.left + 2 * pull) * k,
+        y: span.top + (span.bottom - span.top) * k,
+      };
+    };
+
+    const tick = (now: number) => {
+      if (last && now - last < 12) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      // After a stall (a busy moment, a hidden tab) carry on rather than jump.
+      if (last) into += Math.min(now - last, 100) / 1000;
+      last = now;
+      letters.frame(locate, 1);
+      if (into < pass) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      passes++;
+      into = -1;
+      frame = 0;
+      wait();
+    };
+    const begin = () => {
+      timer = 0;
+      into = 0;
+      last = 0;
+      frame = requestAnimationFrame(tick);
+    };
+    const wait = () => {
+      timer = window.setTimeout(begin, (passes === 0 ? delay : pause) * 1000);
+    };
+    const start = () => {
+      if (frame || timer) return;
+      if (into < 0) return wait();
+      last = 0;
+      frame = requestAnimationFrame(tick);
+    };
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      frame = 0;
+      timer = 0;
+    };
+
+    const seen = new IntersectionObserver((entries) => {
+      if (entries[entries.length - 1]?.isIntersecting) start();
+      else stop();
+    });
+    seen.observe(textEl);
+
+    return () => {
+      seen.disconnect();
+      stop();
+      letters.release();
+    };
+  }, [text, size, rest, near, reach, pass, pause, delay]);
 }

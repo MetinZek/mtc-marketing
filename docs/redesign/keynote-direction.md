@@ -124,6 +124,24 @@ this one costs the same as the old widening sheet (headless Chrome, 1920 ×
 1080, a mouse: about 1.75 s of main-thread time over a whole homepage
 scroll, before and after, with no main-thread task over 50 ms).
 
+**Iteration 12** (2027-01-02, owner's words: turn the hero's hover effect
+into a loop and take the hover away). The headline's letters no longer
+follow the pointer: a wave runs through them by itself. It crosses the
+headline at an even pace in 3.2 s, from the start of the first line to the
+end of the last, thinning the letters near it (reach 2.4 times the font
+size, down to weight 200) and filling them back in behind it; after 0.8 s
+at full weight it comes back the same way. The first pass waits 2 s, so the
+intro plays first. It only runs while the headline is on screen, a timer
+waits out the rests, frames come at least 12 ms apart (about every other
+frame on 120 Hz screens), and it is computers only as before: still letters on touch screens and with
+reduced motion. The sign-off keeps the pointer effect. Measured in headless
+Chrome at 1920 × 1080: the wave takes about 60 ms of main-thread time a
+second while the headline is in view and nothing once it has scrolled
+away; the old effect took about 90 ms a second while the mouse moved over
+the headline and nothing otherwise. A loop is not lighter than a hover, it
+is simply always on while in view. With the CPU slowed 4×, frames stay at
+60 a second with no long tasks.
+
 ## What was taken from the references
 
 - **dovvstudio.com**, high-level traits only: a centred, heavy, all-caps
@@ -154,9 +172,11 @@ the page plays: the stickers and the journal's hover line.
 The **headline itself**: "OH LOOK, / YOU FOUND US" in Inter at weight 900,
 fitted so its widest line spans the column (on phones the words wrap, at the
 largest size that keeps them to three lines). Each letter is its own box;
-with a mouse or trackpad the letters near the pointer drop toward weight 200
-and fill back in as it moves on, each in a box of fixed width so the line
-never shifts; on touch screens the letters hold still. Four stickers sit on
+on computers a wave runs through the letters by itself, dropping them toward
+weight 200 as it passes and filling them back in behind it, across the
+headline and back with a short rest in between, each in a box of fixed
+width so the line never shifts. It doesn't follow the pointer; on touch
+screens the letters hold still. Four stickers sit on
 its corners:
 "Say hi!" (red to pink), a 3D eyes emoji (for "Oh look", tilted 20° so
 its leftward gaze falls on that word), a 3D rocket (launches) and "Ready
@@ -220,8 +240,8 @@ through all four. Errors use `#d70015`.
    and "Open for new projects" around it; then the email copy, email and
    phone.
 
-Tell-someone sentence: *it's the site where the headline thins out under your
-mouse and you can pick the stickers up and move them.*
+Tell-someone sentence: *it's the site where a wave runs through the huge
+headline's letters and you can pick the stickers up and move them.*
 
 ## Motion
 
@@ -230,10 +250,12 @@ line and actions, stickers popping in with an overshoot), Draggable for the
 stickers (mouse and trackpad only, so touch scrolling is never caught),
 ScrollTrigger for the night chapter's ground and the lit paragraph, and
 server-split headings that rise in word by word with the unsplit text kept
-for assistive technology. The letter weights (`FitLetters.tsx`) follow the
-pointer in a small requestAnimationFrame loop that stops as soon as every
-letter has settled, in steps of 25 so the browser reuses the same few
-instances of the font; on touch screens there is no loop at all. **Lenis** is the sole smooth-scroll engine
+for assistive technology. The letter weights (`FitLetters.tsx`) go in steps
+of 25 so the browser reuses the same few instances of the font: the hero's
+wave runs in a small requestAnimationFrame loop only during a pass and only
+while the headline is on screen (a timer waits out the rests), and the
+sign-off's letters follow the pointer in a loop that stops as soon as every
+letter has settled; on touch screens there is no loop at all. **Lenis** is the sole smooth-scroll engine
 (chosen over Locomotive Scroll: already in the stack, native scrolling for
 sticky and touch, and Locomotive v5 is itself built on Lenis), driven from
 GSAP's ticker and feeding ScrollTrigger. CSS handles hover, focus and tap
