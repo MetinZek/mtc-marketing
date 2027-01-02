@@ -221,10 +221,12 @@ our own brand and never somebody else's look, never a ball or a circle as the he
 round corners, its gradient may flow), and never a pause in picture or voice. An earlier version, five films of 15
 seconds with a blue ball, is in the history of this folder and was turned down for just that.
 
-**Don't read this** (`films/play.py`, 34 s, 16:9, January 2027) is the newest: a text that plays with its reader. Letters
-change places once ("read" becomes "dare"), after that the words come and go simply (`cloth.py`). The voice comes from
-Google AI Studio; `voice/play_times.py take.wav` fits its rests and writes the word times. `media/eye.jpg` (an eye in the
-middle of a wide photo) goes into the film by itself when it is there; without it that picture is plain coral.
+**Don't read this** (`films/play.py`, 30 s, 16:9, January 2027) is the newest: a text that plays with its reader. Letters
+change places once ("read" becomes "dare"), after that the words come and go simply (`cloth.py`). Their eye photo
+(`media/eye.jpg`) is the big picture behind the letter o and shines through some letters. Out of its pupil comes our blue
+square, still without the M: it hops, shakes its head, opens as a window (`PATH`, `WIN`, `square`) and gets its M at the
+end. The voice comes from Google AI Studio; `voice/play_times.py take.wav` cuts laughs and breaths, fits the rests, makes
+everything after the intro a little faster and writes the word times.
 
 **Follow the line** (`films/follow.py`) stopped after a sample of 9 s (the wave belongs into the text). One glossy black line bends like
 a wire (`wire.py`) and goes from letter to letter by melting into a wave; the words float on the same wave. Its voice

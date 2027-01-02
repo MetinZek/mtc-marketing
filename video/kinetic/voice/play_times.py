@@ -7,6 +7,7 @@ The laughs and the loud breaths are taken out ("she laughs too much"), the rests
 touched. The word times were read off a picture of the sound.
 """
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -23,25 +24,39 @@ you 16.97|what 17.08|this 17.23|is 17.40|about. 17.60 17.95|No 18.46|offer. 18.7
 stayed, 21.80 22.25|just 22.82|to 23.02|see 23.12|how 23.33|it 23.62|ends. 23.70 24.08|That's 24.87|what 25.17|a 25.32|good 25.40|brand 25.57|does. 25.87 26.18|It 26.62|
 makes 26.76|people 27.02|want 27.37|one 27.66|more 28.00|second. 28.33 28.85|Now, 29.71 29.95|imagine 30.40|they 30.76|felt 31.02|that 31.20|about 31.38|yours. 31.58 32.05"""
 # silence, laugh or breath from, to (in the take), and how long the rest is in the film
-REST = [(0.37, 1.45, 0.42), (2.43, 4.61, 0.95), (5.56, 7.28, 0.74), (8.95, 9.66, 0.50), (10.35, 10.95, 0.46), (12.18, 12.93, 1.20), (14.40, 15.42, 0.85),
-        (20.67, 21.235, 0.44), (22.31, 22.79, 0.36), (26.19, 26.60, 0.50), (29.98, 30.37, 0.30)]
+REST = [(0.37, 1.45, 0.40), (2.43, 4.61, 0.95), (5.56, 7.28, 0.62), (8.95, 9.66, 0.30), (10.35, 10.95, 0.28), (12.18, 12.93, 1.05), (14.40, 15.42, 0.72), (17.96, 18.43, 0.34),
+        (20.67, 21.235, 0.34), (22.31, 22.79, 0.22), (24.10, 24.85, 0.46), (26.19, 26.60, 0.34), (28.87, 29.69, 0.62), (29.98, 30.37, 0.20)]
+FAST = (7.28, 1.06)  # after the beginning she talks a little faster
 
 x, sr = sf.read(sys.argv[1], dtype="float32")
 x = x if x.ndim == 1 else x.mean(1)
-parts, at, f = [], 0, int(0.006 * sr)
-for a, b, long in REST:
-    p = x[at:int(a * sr)].copy()
+
+
+def faster(p):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-af", f"rubberband=tempo={FAST[1]}:pitchq=quality:transients=smooth", "-f", "f32le", "-"], input=p.tobytes(), capture_output=True, check=True).stdout
+    return np.frombuffer(r, np.float32).copy()
+
+
+parts, where, at, now, f = [np.zeros(int(LEAD * sr), np.float32)], [], 0.0, LEAD, int(0.006 * sr)
+for a, b, long in [*REST, (len(x) / sr, None, 0.3)]:
+    p = x[int(at * sr):int(a * sr)].copy()
+    k = 1.0
+    if at >= FAST[0] - 0.01:
+        p, k = faster(p), len(p)
+        k = k / len(p)
+    if where:
+        p[:f] *= np.linspace(0, 1, f)
     p[-3 * f:] *= np.linspace(1, 0, 3 * f)
+    where.append((at, now, k))
     parts += [p, np.zeros(int(long * sr), np.float32)]
-    at = int(b * sr)
-parts.append(x[at:].copy())
-for p in parts[2::2]:
-    p[:f] *= np.linspace(0, 1, f)
-y = np.concatenate([np.zeros(int(LEAD * sr), np.float32), *parts, np.zeros(int(0.3 * sr), np.float32)])
+    now += len(p) / sr + long
+    at = b
+y = np.concatenate(parts)
 
 
 def film(t):
-    return round(LEAD + t + sum(long - (b - a) for a, b, long in REST if t >= b - 0.02), 3)
+    a, n, k = [w for w in where if w[0] <= t + 0.02][-1]
+    return round(n + (t - a) / k, 3)
 
 
 rows = [w.split() for w in SAID.replace("\n", "").split("|")]
