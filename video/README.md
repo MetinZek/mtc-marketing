@@ -221,7 +221,12 @@ our own brand and never somebody else's look, never a ball or a circle as the he
 round corners, its gradient may flow), and never a pause in picture or voice. An earlier version, five films of 15
 seconds with a blue ball, is in the history of this folder and was turned down for just that.
 
-**Don't read this** (`films/play.py`, 30 s, 16:9, January 2027) is the newest: a text that plays with its reader. Letters
+**Look twice** (`films/twice.py`, 25 s, 16:9, January 2027) is the newest: the full stop of every sentence is our blue
+square, and nobody sees it until the text says "you missed something. Look again." and all sentences run back through it.
+At the end it is the MTC icon. `films/silk.py` makes the warm folds inside some letters. The word times are still a guess:
+`voice/take_times.py twice take.wav` ties a voice from Google AI Studio to it.
+
+**Don't read this** (`films/play.py`, 30 s, 16:9, January 2027) was the one before (its eye and its laughing voice were turned down): a text that plays with its reader. Letters
 change places once ("read" becomes "dare"), after that the words come and go simply (`cloth.py`). Their eye photo
 (`media/eye.jpg`) is the big picture behind the letter o and shines through some letters. Out of its pupil comes our blue
 square, still without the M: it hops, shakes its head, opens as a window (`PATH`, `WIN`, `square`) and gets its M at the
