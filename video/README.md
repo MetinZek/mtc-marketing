@@ -221,7 +221,11 @@ our own brand and never somebody else's look, never a ball or a circle as the he
 round corners, its gradient may flow), and never a pause in picture or voice. An earlier version, five films of 15
 seconds with a blue ball, is in the history of this folder and was turned down for just that.
 
-**Follow the line** (`films/follow.py`) is being made: so far the first 9 s as a sample. One glossy black line bends like
+**Don't read this** (`films/play.py`, 30 s, 16:9, January 2027) is the newest: a text that plays with its reader, and the
+text itself is the wave (`cloth.py`: the letters are bent point by point, a short wave runs through a line and leaves
+another sentence behind it). Its voice: `voice/friend.py`, then `voice/finish.py`.
+
+**Follow the line** (`films/follow.py`) stopped after a sample of 9 s (the wave belongs into the text). One glossy black line bends like
 a wire (`wire.py`) and goes from letter to letter by melting into a wave; the words float on the same wave. Its voice
 talks as one talks to a friend (`voice/friend.py`).
 

@@ -316,6 +316,10 @@ def words(text, wght=500, track=-0.045):
     return Line(text, font(INTER, wght, track))
 
 
+def fontline(text, wght=560, track=-0.04):
+    return words(text, wght=wght, track=track)
+
+
 def big(s, wght=750):
     return words(s, wght=wght, track=-0.048)
 

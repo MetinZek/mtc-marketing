@@ -26,6 +26,7 @@ def tight(x, sr, keep, over=0.16, floor=-44, log=[]):
         if (b - a) * n / sr < over: continue
         keep = KEEP.pop(0) if KEEP else keep0; log.append((round(a * n / sr, 2), round((b - a) * n / sr, 2), keep)); x1, x2 = a * n + int(keep * .6 * sr), b * n - int(keep * .4 * sr)
         if x2 > x1: parts.append(x[at:x1].copy()); at = x2
+        elif x2 < x1 - 200: m = (a + b) * n // 2; parts.append(np.concatenate([x[at:m], np.zeros(x1 - x2, x.dtype)])); at = m  # a longer rest than it was
     end = runs[-1][0] * n + int(.2 * sr) if runs and runs[-1][1] >= len(e) else len(x); parts.append(x[at:end].copy()); f = int(.010 * sr)
     for i, p in enumerate(parts):
         if i: p[:f] *= np.linspace(0, 1, f)
