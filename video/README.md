@@ -223,8 +223,8 @@ seconds with a blue ball, is in the history of this folder and was turned down f
 
 **Look twice** (`films/twice.py`, 25 s, 16:9, January 2027) is the newest: the full stop of every sentence is our blue
 square, and nobody sees it until the text says "you missed something. Look again." and all sentences run back through it.
-At the end it is the MTC icon. `films/silk.py` makes the warm folds inside some letters. The word times are still a guess:
-`voice/take_times.py twice take.wav` ties a voice from Google AI Studio to it.
+At the end it is the MTC icon. `films/silk.py` makes the warm folds inside some letters. The voice comes from Google AI Studio:
+`voice/take_times.py twice take.wav` fits its rests and writes the word times (read by hand in `voice/twice.rests.json`).
 
 **Don't read this** (`films/play.py`, 30 s, 16:9, January 2027) was the one before (its eye and its laughing voice were turned down): a text that plays with its reader. Letters
 change places once ("read" becomes "dare"), after that the words come and go simply (`cloth.py`). Their eye photo

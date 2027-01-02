@@ -1,2 +1,18 @@
-{"words": "Hey. Don't read this. Don't you dare. And you're still here. Okay. But you missed something. Look again. It was here the whole time. One tiny detail. That's what a good brand does. It makes people look twice. Now, imagine they did that with yours.",
- "rests": {"0": 0.80, "3": 1.05, "6": 0.70, "10": 0.42, "11": 0.34, "15": 0.50, "17": 1.45, "23": 0.46, "26": 0.86, "32": 0.44, "37": 0.62, "38": 0.20}}
+{
+ "words": "Hey. Don't read this. Don't you dare. And you're still here. Okay. But you missed something. Look again. It was here the whole time. One tiny detail. That's what a good brand does. It makes people look twice. Now, imagine they did that with yours.",
+ "rests": {
+  "0": 0.85,
+  "3": 1.15,
+  "6": 0.8,
+  "10": 0.5,
+  "11": 0.4,
+  "15": 0.72,
+  "17": 1.8,
+  "23": 0.72,
+  "26": 1.0,
+  "32": 0.66,
+  "37": 0.85,
+  "38": 0.24
+ },
+ "read": "Hey. 0 .33|Don't 1.04|read 1.21|this. 1.42 1.79|Don't 2.35|you 2.56|dare. 2.735 3.09|And 3.85|you're 4.03|still 4.17|here. 4.52 4.87|Okay. 5.525 5.95|But 6.06|you 6.14|missed 6.215|something. 6.51 7.02|Look 7.58|again. 7.72 8.06|It 8.615|was 8.68|here 8.80|the 9.0|whole 9.08|time. 9.26 9.63|One 9.92|tiny 10.20|detail. 10.49 10.90|That's 11.62|what 12.12|a 12.2|good 12.315|brand 12.50|does. 12.75 13.06|It 13.25|makes 13.31|people 13.60|look 13.80|twice. 14.02 14.50|Now, 15.195 15.42|imagine 15.59|they 15.98|did 16.10|that 16.21|with 16.315|yours. 16.47 16.945"
+}

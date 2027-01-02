@@ -195,17 +195,20 @@ def one(c, t):
         say(c, A, MX, Y, t, bend=bend, each=come(A, t, 1, far=90))
         return
 
+    came = come(A, t, 1, far=90)
+
     def old(j, cx):  # what is not needed any more leaves upwards, one letter after the other
         if A.word[j] < 2:
             return None
         v = t - SWAP - 0.04 - 0.022 * A.nth(j)
         q = clamp(v / 0.52)
-        return dict(dy=-120 * away(q), a=1 - soft(clamp((v - 0.05) / 0.36)), rot=5 * away(q), dx=40 * soft(q))
+        e = came(j, cx)  # it may still swing a little from its arrival
+        return dict(e, dy=e["dy"] - 120 * away(q), a=e["a"] * (1 - soft(clamp((v - 0.05) / 0.36))), rot=e["rot"] + 5 * away(q), dx=40 * soft(q))
     say(c, A, MX, Y, t, bend=bend, each=old)
     bd = [j for j in range(B.n) if B.word[j] == 2]
     ad = [j for j in range(A.n) if A.word[j] == 1]
     small = A.size / B.size
-    way = {bd[0]: (ad[3], 0.0, 1.30, 330), bd[1]: (ad[2], 0.20, 1.30, 150), bd[2]: (ad[0], 0.40, 1.02, -40), bd[3]: (ad[1], 0.32, 1.02, -36)}
+    way = {bd[0]: (ad[3], 0.0, 1.40, 330), bd[1]: (ad[2], 0.13, 1.25, 175), bd[2]: (ad[0], 0.22, 0.94, -44), bd[3]: (ad[1], 0.16, 0.94, -38)}
     for m in range(sum(1 for w in B.word if w == 0)):
         way[m] = (m, 0.0, 1.15, 0)
 
@@ -216,14 +219,15 @@ def one(c, t):
             p = clamp((t - SWAP - t0) / dur)
             g = glide(p)
             # Up first, then across: so they never touch the letters they jump over.
-            x = (glide(clamp((p - 0.02) / 0.66)) if high > 200 else glide(clamp((p - 0.16) / 0.80))) if high > 50 else g
+            x = (glide(clamp((p - 0.20) / 0.80)) if high > 200 else glide(clamp((p - 0.10) / 0.72))) if high > 50 else g
             e = dict(s=mix(small, 1, g), dx=(A.cx[a] - cx) * (1 - x), dy=(A.cy[a] - B.cy[j]) * (1 - g))
+            e["rot"] = came(a, A.cx[a])["rot"]
             up = math.sin(math.pi * ease(p, 0.34, 0.0, 0.36, 1.0)) if high > 50 else math.sin(math.pi * g)
-            e["dy"] -= high * up ** 1.15 if high else 0
+            e["dy"] += came(a, A.cx[a])["dy"] - (high * up ** 1.15 if high else 0)
             if high > 50:
-                e["dx"] += (-150 if high > 200 else 46) * math.sin(math.pi * ease(p, 0.30, 0.0, 0.46, 1.0))  # the d swings out to the left, over the a
+                e["dx"] += (-170 if high > 200 else 60) * math.sin(math.pi * ease(p, 0.30, 0.0, 0.46, 1.0))  # the d swings out to the left, over the a
                 v = math.sin(2 * math.pi * g)
-                e.update(rot=-13 * v - 8 * up, sx=1 + 0.20 * up, sy=1 - 0.24 * up, melt=(0.085 * up, 6.0 * g), light=soft(clamp((t - SWAP - t0 + 0.05) / 0.40)), shader=silk(MX + 300, Y, t))
+                e.update(rot=came(a, A.cx[a])["rot"] - 13 * v - 8 * up, sx=1 + 0.20 * up, sy=1 - 0.24 * up, melt=(0.085 * up, 6.0 * g), light=soft(clamp((t - SWAP - t0 + 0.05) / 0.40)), shader=silk(MX + 300, Y, t))
         else:
             v = t - (T[5] - 0.22 + 0.16 + 0.055 * B.nth(j) if B.word[j] == 1 else T[6] + 0.12)
             if v <= 0:

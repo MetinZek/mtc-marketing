@@ -4,7 +4,8 @@ A voice made in Google AI Studio under a film whose movements hang on its words 
     python voice/take_times.py twice take.wav
 
 Listens for the words (faster-whisper, its model in ASR), finds their exact beginnings in the sound, fits only the rests
-between the sentences (voice/<film>.rests.json: word number, how long the rest after it is) and touches no word. Loud
+between the sentences (voice/<film>.rests.json: word number, how long the rest after it is; "read": the word times of
+this take, read by hand, which are better than what the machine hears) and touches no word. Loud
 breaths and laughs in a rest disappear with it. Writes voice/<film>.wav and voice/<film>.words.json.
 """
 import json
@@ -39,7 +40,13 @@ def heard(path):
 
 
 x = sound(take, SR)
-got = heard(take)
+if "read" in plan:  # read off an enlarged picture of the sound: surer than the machine's ear
+    rows = [w.split() for w in plan["read"].split("|")]
+    got = [[w[0], float(w[1]), float(w[2]) if len(w) > 2 else None] for w in rows]
+    for a, b in zip(got, got[1:]):
+        a[2] = a[2] or b[1]
+else:
+    got = heard(take)
 if [plain(w[0]) for w in got] != [plain(w) for w in words]:
     print("heard:", " ".join(w[0] for w in got))
     import difflib
@@ -68,7 +75,7 @@ def edge(t, way, far):
     return t
 
 
-for i, w in enumerate(got):
+for i, w in enumerate(got if "read" not in plan else []):
     if i == 0 or i - 1 in rests:
         w[1] = edge(w[1], 1, 0.35)
     if i in rests or i == len(got) - 1:
@@ -78,12 +85,12 @@ parts, out, now, f = [np.zeros(int(LEAD * SR), np.float32)], [], LEAD, int(0.006
 first = 0
 for i in range(len(got)):
     if i in rests or i == len(got) - 1:
-        a, b = max(0.0, got[first][1] - 0.035), min(len(x) / SR, got[i][2] + 0.07)
+        a, b = max(0.0, got[first][1] - 0.025), min(len(x) / SR, got[i][2] + 0.03)
         p = x[int(a * SR) : int(b * SR)].copy()
         p[:f] *= np.linspace(0, 1, f)
         p[-4 * f :] *= np.linspace(1, 0, 4 * f)
         out += [[words[k], round(now + got[k][1] - a, 3), round(now + got[k][2] - a, 3)] for k in range(first, i + 1)]
-        rest = max(0.05, rests.get(i, 0.4) - 0.105)
+        rest = max(0.05, rests.get(i, 0.4) - 0.055)
         parts += [p, np.zeros(int(rest * SR), np.float32)]
         now += len(p) / SR + int(rest * SR) / SR
         first = i + 1
