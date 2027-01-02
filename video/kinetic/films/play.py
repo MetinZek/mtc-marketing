@@ -8,12 +8,13 @@ of about 0.6 s with a slow drift, a change of 1 to 1.5 s that sets off softly an
 Everything hangs on the words of the voice (T[i] = when word i is said). media/eye.jpg is the one photo: an eye in the
 middle of a wide picture. Without it the film uses plain coral in its place.
 """
+import json
 import math
 
 import numpy as np
 import skia
 
-from cloth import Cloth, sea
+from cloth import Cloth, knock, plus, sea
 from kit import H, HERE, MX, MY, W, Voice, box, cam, clamp, ease, fade, fill, flow, go, icon, mix, seg, soft, tone
 
 PAGE, TEXT, PALE, PURE = 0xFFF6F5F2, 0xFF17181B, 0xFFCDCBC6, 0xFFFFFFFF
@@ -24,7 +25,8 @@ HOT = 0xFFE2701C if EYE else 0xFFFF5A36
 V = Voice("play")
 T = [w[1] for w in V.said]
 LAST = V.said[-1][2]
-SECONDS = math.ceil((LAST + 3.5) * 30) / 30
+LAUGH = json.loads((HERE / "voice/play.extra.json").read_text())["laugh"]  # when the voice laughs
+SECONDS = math.ceil((LAST + 3.3) * 30) / 30
 LEAST, MOST = 8, 20
 LEAD = 0.24
 Y = 612
@@ -104,11 +106,11 @@ O1, O2 = Cloth("they felt that", 190), Cloth("about yours.", 262)
 P = Cloth("mtcmarketing.co", 60, 520, -0.02)
 
 
-def come(l, t, k, gone=None, way=1.0, out_=1.0, color=TEXT, pale=PALE, far=70.0, hue=None, more=None, step=0.040, turn=5.0):
+def come(l, t, k, gone=None, way=1.0, out_=1.0, color=TEXT, pale=PALE, far=70.0, hue=None, more=None, step=0.040, turn=5.0, lead=LEAD):
     """Every letter with its word (word 0 of the line is word k of the voice): up from below, pale first, and a long rest.
     gone: when the line leaves, faster than it came. way, out_ = -1: from above, to below."""
     def each(j, cx):
-        u = t - (T[k + l.word[j]] - LEAD + step * l.nth(j))
+        u = t - (T[k + l.word[j]] - lead + step * l.nth(j))
         if u <= 0:
             return None
         s = swell(u)
@@ -126,7 +128,7 @@ def come(l, t, k, gone=None, way=1.0, out_=1.0, color=TEXT, pale=PALE, far=70.0,
 
 # ---------- the scenes, one after the other
 
-SWAP = T[4] - 0.58  # read > dare
+SWAP = T[4] - 0.92  # read > dare
 
 
 def one(c, t):
@@ -134,9 +136,10 @@ def one(c, t):
     gone = T[7] - 0.44
     if t > gone + 0.5:
         return
-    bend = waves(t, SWAP + 0.35, SWAP + 1.05, much=17)
+    bend = plus(waves(t, SWAP + 0.35, SWAP + 1.05, much=17), knock(t, [(LAUGH[0] - 0.02, 330, 26), (LAUGH[1] - 0.02, -300, 22)]))
+    bend = plus(bend, knock(t, [(T[k], sum(A.spot(k)) / 2, 17) for k in range(4)]))  # every word rocks the line when it is said
     if t < SWAP:
-        A.draw(c, MX, Y)
+        A.draw(c, MX, Y, bend=bend)
         return
     # What is not needed any more leaves upwards, one letter after the other.
 
@@ -216,8 +219,8 @@ def two(c, t):
 O_ = next(j for j in range(E2.n) if E2.word[j] == 2 and E2.ch[j] == "o")
 RING = min((E2.pts[O_][a:b] for a, b in zip(E2.cuts[O_], E2.cuts[O_][1:])), key=lambda p: np.ptp(p[:, 0]))
 OX, OY = MX + (RING[:, 0].min() + RING[:, 0].max()) / 2, Y + 112 + (RING[:, 1].min() + RING[:, 1].max()) / 2
-DIVE = (T[19] - 1.22, T[19] + 0.02)
-OPENS = T[18] + 0.20  # the o opens its eye
+DIVE = (T[19] - 1.08, T[19] + 0.04)
+OPENS = T[18] + 0.10  # the o opens its eye
 TURN = T[21] - 0.50  # the picture turns into the letters of the next line
 
 
@@ -226,7 +229,7 @@ def three(c, t):
     if not T[13] - 0.4 < t < DIVE[1] + 0.02:
         return
     g = ease(seg(t, *DIVE), 0.62, 0.0, 0.50, 0.96)
-    shy = go(t, T[18] + 0.10, T[18] + 0.75, soft)
+    shy = go(t, T[18] + 0.02, T[18] + 0.60, soft)
     dim = tone(TEXT, PALE, 0.9 * shy)
     z = math.exp(math.log(52) * g)
     sx, sy = mix(OX, MX, soft(clamp(g * 1.5))), mix(OY, MY, soft(clamp(g * 1.5)))
@@ -376,13 +379,13 @@ def seven(c, t):
 def eight(c, t):
     """It makes people want one more second. And one more. And one more."""
     if T[51] - 0.4 < t < T[55] + 1.0:
-        q = glide(seg(t, T[55] - 0.46, T[55] + 0.46))
-        pale, off = soft(clamp((t - T[55] + 0.40) / 0.45)), soft(clamp((t - T[55] - 0.06) / 0.42))
+        q = glide(seg(t, T[55] - 0.30, T[55] + 0.56))
+        pale, off = soft(clamp((t - T[55] + 0.16) / 0.45)), soft(clamp((t - T[55] - 0.34) / 0.45))
 
         def more(j, cx, e):
             e["color"] = tone(e["color"], PALE, pale)
             e["a"] *= 1 - off
-        L.draw(c, MX, Y - 190 * q, bend=waves(t, T[51], much=13), each=come(L, t, 51, more=more))
+        L.draw(c, MX, Y - 200 * q, bend=waves(t, T[51], much=13), each=come(L, t, 51, more=more))
     gone = T[58] - 0.52
     if T[55] - 0.4 < t < T[58] + 0.7:
         for r in (3, -3, 2, -2, 1, -1):
@@ -394,7 +397,7 @@ def eight(c, t):
             side = 1 if r % 2 else -1
             MANY.draw(c, MX + side * (250 - 120 * (t - T[57])), Y + 200 * r * on - 190 * away(seg(t, gone, gone + 0.46)),
                       color=(0, 0xFFC2C0BB, 0xFFD6D4CF, 0xFFE6E4DF)[abs(r)], a=soft(clamp(a * 1.5)))
-        M.draw(c, MX, Y, bend=waves(t, T[55], much=14), each=come(M, t, 55, gone, far=100))
+        M.draw(c, MX, Y, bend=waves(t, T[55], much=14), each=come(M, t, 55, gone, far=100, lead=0.10))
 
 
 SIDE, HIGH = 268, 498  # the icon and its middle
