@@ -8,7 +8,6 @@ of about 0.6 s with a slow drift, a change of 1 to 1.5 s that sets off softly an
 Everything hangs on the words of the voice (T[i] = when word i is said). media/eye.jpg is the one photo: an eye in the
 middle of a wide picture. Without it the film uses plain coral in its place.
 """
-import json
 import math
 
 import numpy as np
@@ -25,7 +24,6 @@ HOT = 0xFFE2701C if EYE else 0xFFFF5A36
 V = Voice("play")
 T = [w[1] for w in V.said]
 LAST = V.said[-1][2]
-LAUGH = json.loads((HERE / "voice/play.extra.json").read_text())["laugh"]  # when the voice laughs
 SECONDS = math.ceil((LAST + 3.3) * 30) / 30
 LEAST, MOST = 8, 20
 LEAD = 0.24
@@ -136,8 +134,7 @@ def one(c, t):
     gone = T[7] - 0.44
     if t > gone + 0.5:
         return
-    bend = plus(waves(t, SWAP + 0.35, SWAP + 1.05, much=17), knock(t, [(LAUGH[0] - 0.02, 330, 26), (LAUGH[1] - 0.02, -300, 22)]))
-    bend = plus(bend, knock(t, [(T[k], sum(A.spot(k)) / 2, 17) for k in range(4)]))  # every word rocks the line when it is said
+    bend = plus(waves(t, SWAP + 0.35, SWAP + 1.05, much=17), knock(t, [(T[k], sum(A.spot(k)) / 2, 17) for k in range(4)]))  # every word rocks the line when it is said
     if t < SWAP:
         A.draw(c, MX, Y, bend=bend)
         return
