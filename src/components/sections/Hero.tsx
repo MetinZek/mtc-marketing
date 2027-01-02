@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { FitNow, Letters, useFitLetters, useLetterWeights } from "@/components/motion/FitLetters";
+import { FitNow, Letters, useFitLetters, useLetterWave } from "@/components/motion/FitLetters";
 import { Button } from "@/components/ui/Button";
 import { Sticker, StickerEmoji, StickerPill, useStickers } from "@/components/ui/Sticker";
 import { gsap, motionDisabled } from "@/lib/gsap";
@@ -28,8 +28,10 @@ type HeroProps = {
  *
  * - The headline is fitted to the column (whole lines from 768px up; below
  *   that the words wrap, in three lines at most), from the first paint on
- *   (FitNow). Its letters thin out near the pointer and fill back in as it
- *   moves on; on touch screens they hold still.
+ *   (FitNow). A wave runs through its letters by itself, thinning them
+ *   as it crosses the headline and back again, with a rest at full weight
+ *   between passes (useLetterWave; it doesn't follow the pointer). On touch
+ *   screens the letters hold still.
  * - Four stickers sit on its corners: two short, upbeat pills in MTC's
  *   colours with a shine, and two 3D emojis (eyes, for "Oh look", tilted
  *   to look down at that word, and a rocket, for launches). They pop in
@@ -47,7 +49,7 @@ export function Hero({ label, headline, supporting, primary, secondary, stickers
   const visualRef = useRef<HTMLSpanElement>(null);
 
   const size = useFitLetters(titleRef, visualRef, FIT);
-  useLetterWeights(rootRef, visualRef, size);
+  useLetterWave(visualRef, size);
   useStickers(rootRef);
 
   // ---- Intro -----------------------------------------------------------

@@ -88,10 +88,12 @@ Homepage (`src/app/[locale]/(site)/page.tsx`):
 1. **Opener** (`Hero`): the headline, "Oh look, you found us", in heavy
    capitals fitted to the column (three lines at most on phones) before the
    first paint, by an inline script (`FitNow`), so the opener doesn't jump
-   when the scripts start or the font arrives; its letters thinning out
-   near the pointer, each in a box of fixed width so
-   nothing shifts, in weight steps of 25 so the browser can reuse the font
-   instances (still on touch screens; `FitLetters`); four colourful
+   when the scripts start or the font arrives; a wave running through its
+   letters by itself, thinning them as it crosses the headline and comes
+   back, with a short rest between passes and only while the headline is on
+   screen, each letter in a box of fixed width so nothing shifts, in weight
+   steps of 25 so the browser can reuse the font instances (computers only,
+   still on touch screens; `FitLetters`); four colourful
    stickers, two of them 3D emojis, that pop in
    and can be dragged (`ui/Sticker`); the two actions; the real client logos
    on a slow loop (`TrustedBy`).
